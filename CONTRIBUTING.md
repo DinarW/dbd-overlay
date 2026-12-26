@@ -32,7 +32,7 @@ bash tools/check_layers.sh
 - `src-tauri/src/platform`: everything specific to Windows, with stand-ins for other systems in `other.rs`.
 - `ui`: the map and settings screens.
 - `ui/maps.json`: the realms and maps in the order shown, with their names in each language. The names have to match the game, because the overlay looks for them on the screen. They come from community sites and haven't all been compared with the game yet.
-- `tools`: prepares the map pictures.
+- `tools`: prepares the map pictures and the font that titles are compared with.
 
 The app may use the core and the platform, and the platform may use the core. The core uses neither. Some values are needed on both sides, such as slider limits and the names of errors. `crates/core/tests/ui.rs` checks that they agree.
 
@@ -52,3 +52,10 @@ python tools/cut_maps.py <folder> ui/maps
 ```
 
 This makes a ground layer, a layer with walls and numbers, and a small picture for the settings.
+
+Titles are found by their shape, so the overlay needs every letter of the names. If a test says that one is missing, make the font again from Roboto Light:
+
+```sh
+pip install fonttools uharfbuzz
+python tools/title_font.py <Roboto-Light.ttf>
+```

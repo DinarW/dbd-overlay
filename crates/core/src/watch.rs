@@ -15,8 +15,6 @@ const FALLBACK: Duration = Duration::from_secs(5);
 /// A black bar that stays this long belongs to a loading screen or to the scene
 /// at the start of a match.
 const SCENE: Duration = Duration::from_secs(3);
-/// Pictures are read about once a second, even while they are taken more often.
-const BETWEEN_READS: Duration = Duration::from_millis(900);
 
 #[derive(Default)]
 pub struct Watch {
@@ -24,8 +22,6 @@ pub struct Watch {
     watching: bool,
     alert_until: Option<Instant>,
     last_read: Option<Instant>,
-    /// A map was seen once and has to be checked right away.
-    unsure: bool,
     /// When the black bar appeared that is there now.
     bar_since: Option<Instant>,
     /// Whether the map was found since then.
@@ -54,12 +50,6 @@ impl Watch {
         !self.found && since.is_some_and(|since| now.duration_since(since) >= SCENE)
     }
 
-    /// Whether a title may be on screen that wasn't read yet. It is worth taking
-    /// more pictures then.
-    pub fn is_searching(&self) -> bool {
-        self.bar_since.is_some() && !self.found
-    }
-
     /// Whether to read this picture. `bar` tells whether it has a black bar, and
     /// `prepared` is what `reader::prepare` made of it.
     pub fn should_read(&mut self, bar: bool, prepared: &[u8], width: usize, now: Instant) -> bool {
@@ -68,13 +58,10 @@ impl Watch {
         }
         self.watching = true;
         let alert = self.alert_until.is_some_and(|until| now < until);
-        let waited = |time| {
-            self.last_read
-                .is_none_or(|last| now.duration_since(last) >= time)
-        };
-        let promising = || alert || bar || has_large_text(prepared, width);
-        let read = self.unsure || waited(FALLBACK) || waited(BETWEEN_READS) && promising();
-        self.unsure = false;
+        let overdue = self
+            .last_read
+            .is_none_or(|last| now.duration_since(last) >= FALLBACK);
+        let read = alert || overdue || bar || has_large_text(prepared, width);
         if read {
             self.last_read = Some(now);
         }
@@ -83,8 +70,7 @@ impl Watch {
 
     /// Takes into account what the reader found.
     pub fn found(&mut self, sighting: Sighting, now: Instant) {
-        self.unsure = sighting == Sighting::Unsure;
-        self.found |= !self.unsure;
+        self.found |= sighting != Sighting::Unsure;
         self.alert_until = match sighting {
             Sighting::Unsure => self.alert_until.max(Some(now + CONFIRM_WITHIN)),
             // The map is known until the next match.
@@ -95,18 +81,24 @@ impl Watch {
 
 /// While the title is shown, the game has a black bar along the top and the
 /// bottom of the screen, as in a film. Most loading screens are black there too.
-/// `bgra` is the picture that the title is looked for in.
-pub fn has_black_bar(bgra: &[u8], width: usize) -> bool {
-    /// The bar is about 60 rows high at the reading size.
+/// Programs that change the game's colors can give the bar another dark one, but
+/// it is still the same everywhere. `bgra` is the picture that the title is
+/// looked for in.
+pub fn has_dark_bar(bgra: &[u8], width: usize) -> bool {
+    /// The bar is about 50 rows high at the reading size.
     const ROWS: usize = 40;
-    const BLACK: u8 = 16;
+    const DARK: u8 = 80;
+    const SAME: u8 = 6;
     let (pixels, _) = bgra.as_chunks::<4>();
     let bottom = &pixels[pixels.len().saturating_sub(ROWS * width)..];
-    let black = bottom
-        .iter()
-        .filter(|[b, g, r, _]| *b.max(g).max(r) <= BLACK)
-        .count();
-    black * 100 >= bottom.len() * 98
+    let usual = [0, 1, 2].map(|channel| {
+        let mut values: Vec<u8> = bottom.iter().map(|pixel| pixel[channel]).collect();
+        let middle = values.len() / 2;
+        *values.select_nth_unstable(middle).1
+    });
+    let same = |pixel: &&[u8; 4]| (0..3).all(|c| pixel[c].abs_diff(usual[c]) <= SAME);
+    usual.iter().all(|value| *value <= DARK)
+        && bottom.iter().filter(same).count() * 100 >= bottom.len() * 98
 }
 
 /// Whether this could be the bottom of the match details: a line of text and
@@ -126,7 +118,7 @@ pub fn has_lone_text(prepared: &[u8], width: usize) -> bool {
 /// Whether there could be a line of letters as large as in a title: several
 /// rows in a block that each cross many thin strokes. `prepared` has dark text
 /// on white.
-pub fn has_large_text(prepared: &[u8], width: usize) -> bool {
+fn has_large_text(prepared: &[u8], width: usize) -> bool {
     /// The shortest map name crosses at least 9.
     const STROKES: usize = 5;
     /// Letters of the smallest title are 22 rows high. Not every row of a
@@ -234,16 +226,21 @@ mod tests {
     }
 
     #[test]
-    fn everything_is_read_above_a_black_bar() {
+    fn everything_is_read_above_a_dark_bar() {
         let (mut watch, now) = calm();
         let mut scene = picture(90);
         scene[15 * WIDTH * 4..].fill(0);
-        assert!(has_black_bar(&scene, WIDTH));
+        assert!(has_dark_bar(&scene, WIDTH));
         let mut read = |s| watch.should_read(true, &strokes(0, 0), WIDTH, now + seconds(s));
         assert!((1..20).all(&mut read));
+        // Purple, as with some color filters.
+        for pixel in scene[15 * WIDTH * 4..].as_chunks_mut::<4>().0 {
+            *pixel = [61, 0, 38, 255];
+        }
+        assert!(has_dark_bar(&scene, WIDTH));
         // A dark corner isn't a bar.
         scene[50 * WIDTH * 4..].fill(90);
-        assert!(!has_black_bar(&scene, WIDTH));
+        assert!(!has_dark_bar(&scene, WIDTH));
         assert!(!look(&mut watch, now + seconds(20)));
     }
 
@@ -265,27 +262,16 @@ mod tests {
     }
 
     #[test]
-    fn frequent_pictures_are_not_all_read() {
-        let (mut watch, now) = calm();
-        let pictures = (1..=30).map(|n| now + n * Duration::from_millis(300));
-        let read = pictures.filter(|now| watch.should_read(true, &strokes(0, 0), WIDTH, *now));
-        assert_eq!(read.count(), 10);
-    }
-
-    #[test]
     fn notices_a_match_without_a_map() {
         // The bar is there for some seconds, and then it is gone.
         let ends = |lasts: u64, sighting: Option<Sighting>| {
             let (mut watch, now) = calm();
             assert!(!watch.see_bar(false, now));
-            assert!(!watch.is_searching());
             for second in 0..=lasts {
                 assert!(!watch.see_bar(true, now + seconds(second)));
             }
-            assert!(watch.is_searching());
             if let Some(sighting) = sighting {
                 watch.found(sighting, now + seconds(lasts));
-                assert_eq!(watch.is_searching(), sighting == Sighting::Unsure);
             }
             let missed = watch.see_bar(false, now + seconds(lasts + 1));
             assert!(!watch.see_bar(false, now + seconds(lasts + 2)), "only once");

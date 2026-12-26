@@ -5,6 +5,7 @@ pub mod layout;
 pub mod maps;
 pub mod reader;
 pub mod settings;
+pub mod title;
 pub mod visible;
 pub mod watch;
 

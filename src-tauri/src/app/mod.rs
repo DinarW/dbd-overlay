@@ -9,7 +9,7 @@ use self::{map_window::move_map, tray::TrayMenu};
 use crate::platform::{self, ActiveWindow, KeyPress, Keys, Readable};
 use overlay_core::{
     layout::{place_drawer, place_map, Rect, DRAWER_CLOSING},
-    reader::{self, Line, Sighting, Sightings, Spot},
+    reader::{Sighting, Sightings, Spot},
     settings::{Language, Settings},
     visible::{Show, Visible},
 };
@@ -259,14 +259,8 @@ fn wants_reading(app: &AppHandle, spot: Spot, area: Rect) -> bool {
     state.settings.read_screen && !covered
 }
 
-/// Handles what was read from the screen. `bar` tells whether the picture has the
-/// black bar of a match that starts. Returns how the map in it was seen, if there
-/// is one.
-fn on_lines(app: &AppHandle, spot: Spot, found: &[Vec<Line>], bar: bool) -> Option<Sighting> {
-    let map = found.iter().find_map(|lines| match spot {
-        Spot::Title => reader::find_map(lines, bar),
-        Spot::Details => reader::find_in_details(lines),
-    })?;
+/// Handles a map that was found on the screen. Returns how it was seen.
+fn on_map(app: &AppHandle, spot: Spot, map: &'static str) -> Sighting {
     let game = platform::active_window().filter(|window| window.is_game());
     let announcement = {
         let overlay = app.state::<Overlay>();
@@ -279,11 +273,11 @@ fn on_lines(app: &AppHandle, spot: Spot, found: &[Vec<Line>], bar: bool) -> Opti
             if was_old {
                 refresh(app);
             }
-            return Some(Sighting::Known);
+            return Sighting::Known;
         }
         let sighting = state.sightings.see(map, Instant::now());
         if sighting != Sighting::New {
-            return Some(sighting);
+            return sighting;
         }
         state.map = Some(map.to_owned());
         state.map_is_old = false;
@@ -308,7 +302,7 @@ fn on_lines(app: &AppHandle, spot: Spot, found: &[Vec<Line>], bar: bool) -> Opti
             refresh(app);
         });
     }
-    Some(Sighting::New)
+    Sighting::New
 }
 
 /// A match may have started without its map being found, so the last map may be
@@ -382,7 +376,7 @@ fn setup(app: &AppHandle) -> tauri::Result<()> {
     let (asked, found, missed) = (app.clone(), app.clone(), app.clone());
     let readable = platform::start_reader(
         move |spot, area| wants_reading(&asked, spot, area),
-        move |spot, lines, bar| on_lines(&found, spot, lines, bar),
+        move |spot, map| on_map(&found, spot, map),
         move || on_missed(&missed),
     );
     app.state::<Overlay>().lock().readable = readable;

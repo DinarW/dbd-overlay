@@ -16,3 +16,7 @@ too_many_lines = "warn"
 [profile.release]
 strip = true
 lto = "thin"
+
+[profile.dev.package.overlay-core]
+# Its tests read thousands of titles and pictures.
+opt-level = 2

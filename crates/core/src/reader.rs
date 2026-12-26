@@ -7,7 +7,6 @@ use crate::{
     maps::{self, Map, Names},
 };
 use std::{
-    collections::VecDeque,
     sync::LazyLock,
     time::{Duration, Instant},
 };
@@ -88,19 +87,12 @@ const FAINT: u8 = 25;
 /// Turns a picture of BGRA pixels into dark text on white. Only thin, bright
 /// and colorless shapes remain, so the text also stands out on snow or fog.
 pub fn prepare(bgra: &[u8], width: usize) -> Vec<u8> {
-    keep_letters(&whiteness(bgra), width)
-}
-
-/// The weakest color channel. It is high for white and gray, but not for colors.
-fn whiteness(bgra: &[u8]) -> Vec<u8> {
     let (pixels, _) = bgra.as_chunks::<4>();
-    pixels.iter().map(|[b, g, r, _]| *b.min(g).min(r)).collect()
-}
-
-fn keep_letters(light: &[u8], width: usize) -> Vec<u8> {
+    // The weakest color channel is high for white and gray, but not for colors.
+    let light: Vec<u8> = pixels.iter().map(|[b, g, r, _]| *b.min(g).min(r)).collect();
     // Shrinking bright shapes and growing them again removes the thin ones,
     // which leaves the background.
-    let background = spread(&spread(light, width, u8::min), width, u8::max);
+    let background = spread(&spread(&light, width, u8::min), width, u8::max);
     let contrast = light
         .iter()
         .zip(&background)
@@ -138,50 +130,6 @@ fn spread(image: &[u8], width: usize, pick: impl Fn(u8, u8) -> u8) -> Vec<u8> {
         }
     }
     result
-}
-
-/// The last few pictures of a scene, laid over each other so that only what is
-/// bright in all of them stays bright. The title keeps its place while the camera
-/// moves, so this frees it from snow and grass behind it.
-#[derive(Default)]
-pub struct Layers(VecDeque<Vec<u8>>);
-
-impl Layers {
-    /// More of them hide the scenery better. But the title is only there for 4
-    /// to 5 seconds, and a picture without it would erase it.
-    const COUNT: usize = 6;
-
-    pub fn add(&mut self, bgra: &[u8]) {
-        let light = whiteness(bgra);
-        // The window has another size now.
-        if self.0.back().is_some_and(|last| last.len() != light.len()) {
-            self.clear();
-        }
-        if self.0.len() == Self::COUNT {
-            self.0.pop_front();
-        }
-        self.0.push_back(light);
-    }
-
-    pub fn clear(&mut self) {
-        self.0.clear();
-    }
-
-    /// Does the same as `prepare` for all pictures together, once there are
-    /// enough of them.
-    pub fn prepare(&self, width: usize) -> Option<Vec<u8>> {
-        if self.0.len() < Self::COUNT {
-            return None;
-        }
-        let mut pictures = self.0.iter();
-        let mut darkest = pictures.next()?.clone();
-        for picture in pictures {
-            for (value, other) in darkest.iter_mut().zip(picture) {
-                *value = (*value).min(*other);
-            }
-        }
-        Some(keep_letters(&darkest, width))
-    }
 }
 
 /// A line of recognised text and where it is in the picture.
@@ -284,36 +232,6 @@ pub fn find_map(lines: &[Line], bar: bool) -> Option<&'static str> {
     }
     best.filter(|(score, _)| score - runner_up > 0.02)
         .map(|(_, id)| id)
-        .or_else(|| bar.then(|| find_part(&texts)).flatten())
-}
-
-/// The only map with a name that one of the texts is a large part of. On snow,
-/// the white letters are lost wherever the ground is white too.
-fn find_part(texts: &[(String, Rect, i32)]) -> Option<&'static str> {
-    // How many letters of the text are wrong, in percent, for the name it fits
-    // best, and whether it is a large part of that name.
-    let compare = |text: &str, names: &SimpleNames| {
-        let part = text.chars().count();
-        let fits = names.each_ref().map(|name| {
-            let large = part * 100 >= name.chars().count() * 45;
-            (distance_within(text, name) * 100 / part, !large)
-        });
-        fits.into_iter().min().unwrap()
-    };
-    texts
-        .iter()
-        .filter(|(text, _, letters)| *letters >= SMALLEST_TITLE && text.chars().count() >= 8)
-        .find_map(|(text, ..)| {
-            let maps = SIMPLE_REALMS.iter().flat_map(|realm| &realm.maps);
-            let mut fits: Vec<_> = maps
-                .map(|(map, names)| (compare(text, names), map.id.as_str()))
-                .collect();
-            fits.sort_unstable();
-            let ((best, small), id) = fits[0];
-            // Any other name has to be clearly worse.
-            let clear = fits[1].0 .0 >= best + 20;
-            (best <= 15 && !small && clear).then_some(id)
-        })
 }
 
 /// The map in the match details, where a line has the realm and the map, such as
@@ -511,20 +429,8 @@ fn similarity(a: &str, b: &str) -> f64 {
 /// How many letters have to be added, removed or replaced to get from one text
 /// to the other.
 fn distance(a: &str, b: &str) -> usize {
-    let start = (0..=b.chars().count()).collect();
-    *last_distances(a, b, start).last().unwrap()
-}
-
-/// The same for the part of `b` that is closest to `a`.
-fn distance_within(a: &str, b: &str) -> usize {
-    let start = vec![0; b.chars().count() + 1];
-    *last_distances(a, b, start).iter().min().unwrap()
-}
-
-/// The distances from `a` to every beginning of `b`. `row` has those from an
-/// empty text.
-fn last_distances(a: &str, b: &str, mut row: Vec<usize>) -> Vec<usize> {
     let b: Vec<char> = b.chars().collect();
+    let mut row: Vec<usize> = (0..=b.len()).collect();
     for (i, x) in a.chars().enumerate() {
         let mut diagonal = row[0];
         row[0] = i + 1;
@@ -534,7 +440,7 @@ fn last_distances(a: &str, b: &str, mut row: Vec<usize>) -> Vec<usize> {
             row[j + 1] = replaced.min(diagonal + 1).min(row[j] + 1);
         }
     }
-    row
+    row[b.len()]
 }
 
 #[cfg(test)]
@@ -566,37 +472,6 @@ mod tests {
     }
 
     const TREATMENT: Option<&str> = Some("treatment-theatre");
-
-    #[test]
-    fn layers_free_the_title_from_a_moving_scene() {
-        const WIDTH: usize = 120;
-        const HEIGHT: usize = 40;
-        // A bright letter stroke that stays, and a blade of grass that moves.
-        let picture = |grass: usize| {
-            let mut bgra = vec![60; WIDTH * HEIGHT * 4];
-            for y in 0..HEIGHT {
-                for x in [20, 21, grass, grass + 1] {
-                    bgra[(y * WIDTH + x) * 4..][..4].fill(240);
-                }
-            }
-            bgra
-        };
-        let dark = |prepared: &[u8]| -> Vec<usize> {
-            (0..WIDTH)
-                .filter(|x| prepared[20 * WIDTH + x] < 128)
-                .collect()
-        };
-        assert_eq!(dark(&prepare(&picture(50), WIDTH)), [20, 21, 50, 51]);
-        let mut layers = Layers::default();
-        for step in 0..Layers::COUNT {
-            assert_eq!(layers.prepare(WIDTH), None);
-            layers.add(&picture(50 + step * 10));
-        }
-        assert_eq!(dark(&layers.prepare(WIDTH).unwrap()), [20, 21]);
-        // Another size starts again.
-        layers.add(&vec![0; 400]);
-        assert_eq!(layers.prepare(WIDTH), None);
-    }
 
     #[test]
     fn finds_every_map_in_every_language() {
@@ -644,26 +519,6 @@ mod tests {
         // Chat and menus are smaller, and short names could be anything.
         assert_eq!(find_map(&[line("COAL TOWER", 90, 184, 19)], true), None);
         assert_eq!(find_map(&[line("THE GAME", 90, 184, 24)], true), None);
-    }
-
-    #[test]
-    fn a_large_part_of_a_name_is_enough_above_a_black_bar() {
-        let resort = Some("mount-ormond-resort");
-        for text in ["«ГОРА ОРМОНД»", "КУРОРТ «ГОРА ОР", "OUNT ORMOND RES"]
-        {
-            let shown = [line(text, 90, 184, 34)];
-            assert_eq!(find_map(&shown, true), resort, "{text}");
-            assert_eq!(find_map(&shown, false), None, "{text}");
-        }
-        // Too short, in several names, or too small.
-        for (text, height) in [("ОРМОНД", 34), ("RACCOON CITY", 34), ("«ГОРА ОРМОНД»", 19)]
-        {
-            assert_eq!(
-                find_map(&[line(text, 90, 184, height)], true),
-                None,
-                "{text}"
-            );
-        }
     }
 
     #[test]
