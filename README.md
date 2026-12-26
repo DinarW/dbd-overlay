@@ -16,9 +16,9 @@ You need Windows 10 or 11 (64-bit).
 
 The overlay doesn't look for updates itself.
 
-1. Close the overlay with **Quit the overlay** in its settings.
-2. Download the newer installer from the releases page and run it.
-3. If it asks what to do with the installed version, choose **Do not uninstall**. Your settings stay.
+1. Download the newer installer from the releases page and run it.
+2. When it says that the overlay is already installed, choose **Do not uninstall**. The other choice is selected at first. Your settings stay.
+3. If the overlay is still running, the installer offers to close it. Choose **OK**.
 
 To remove the overlay, uninstall "DBD Overlay" in the Windows settings.
 
