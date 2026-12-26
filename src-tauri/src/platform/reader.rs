@@ -6,7 +6,7 @@ use super::{active_window, Readable};
 use overlay_core::{
     layout::Rect,
     reader::{prepare, read_width, title_area, Line, Sighting, READ_HEIGHT},
-    watch::Watch,
+    watch::{has_black_bar, Watch},
 };
 use std::{
     mem::{size_of, zeroed},
@@ -36,10 +36,11 @@ const SECOND_LOOK: Duration = Duration::from_millis(300);
 
 /// Starts reading in the background and tells which alphabets are possible.
 /// `wanted` is asked before each picture of an area is taken. `on_lines` gets
-/// what each alphabet found and returns which map that was, if any.
+/// what each alphabet found and whether the picture has a black bar, and returns
+/// which map that was, if any.
 pub fn start_reader(
     wanted: impl Fn(Rect) -> bool + Send + 'static,
-    on_lines: impl Fn(&[Vec<Line>]) -> Option<Sighting> + Send + 'static,
+    on_lines: impl Fn(&[Vec<Line>], bool) -> Option<Sighting> + Send + 'static,
 ) -> Readable {
     let (send, readable) = channel();
     thread::spawn(move || {
@@ -74,14 +75,15 @@ pub fn start_reader(
                 continue;
             };
             let pixels = prepare(&picture, width);
-            if !watch.should_read(&picture, &pixels, width, Instant::now()) {
+            let bar = has_black_bar(&picture, width);
+            if !watch.should_read(bar, &pixels, width, Instant::now()) {
                 continue;
             }
             let found: Vec<Vec<Line>> = engines
                 .iter()
                 .filter_map(|e| read(e, &pixels, width).ok())
                 .collect();
-            if let Some(sighting) = on_lines(&found) {
+            if let Some(sighting) = on_lines(&found, bar) {
                 watch.found(sighting, Instant::now());
                 if sighting == Sighting::Unsure {
                     pause = SECOND_LOOK;

@@ -474,31 +474,35 @@ output {
   background: var(--accent);
 }
 
-#language {
+.choice {
   display: flex;
   padding: 3px;
   background: var(--sunken);
   border-radius: 10px;
 }
 
-#language label {
+.choice label {
   padding: 5px 12px;
   border-radius: 7px;
   transition: background-color 180ms;
 }
 
-#language input {
+.choice input {
   position: absolute;
   opacity: 0;
 }
 
-#language label:has(:checked) {
+.choice label:has(:checked) {
   background: var(--accent);
   color: var(--on-accent);
   font-weight: 600;
 }
 
-#language label:has(:focus-visible) {
+.choice:has(:disabled) {
+  opacity: 0.45;
+}
+
+.choice label:has(:focus-visible) {
   outline: 2px solid #fff;
 }
 

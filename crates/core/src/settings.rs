@@ -1,6 +1,7 @@
 use crate::{
     keys::{Chord, KeyError, Mods},
     layout::Position,
+    visible::AutoOpen,
 };
 use serde::{Deserialize, Serialize};
 use std::{fs, io, ops::RangeInclusive, path::Path};
@@ -30,6 +31,8 @@ pub struct Settings {
     pub only_in_game: bool,
     /// Look for the map name on the screen when a match starts.
     pub read_screen: bool,
+    /// What happens once that name was read.
+    pub auto_open: AutoOpen,
 }
 
 impl Default for Settings {
@@ -48,6 +51,7 @@ impl Default for Settings {
             language: Language::En,
             only_in_game: true,
             read_screen: true,
+            auto_open: AutoOpen::Briefly,
         }
     }
 }
@@ -117,6 +121,7 @@ mod tests {
             opacity: 35,
             language: Language::Ru,
             position: Position::BottomLeft,
+            auto_open: AutoOpen::Stay,
             ..Settings::default()
         };
         settings.save(&path).unwrap();

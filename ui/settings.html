@@ -36,6 +36,14 @@
           <span data-text="readScreen"></span>
           <input id="read-screen" type="checkbox" role="switch" />
         </label>
+        <div class="row" role="radiogroup" aria-labelledby="auto-open-label">
+          <span id="auto-open-label" data-text="autoOpen"></span>
+          <div id="auto-open" class="choice">
+            <label><input type="radio" name="auto-open" value="never" /><span data-text="never"></span></label>
+            <label><input type="radio" name="auto-open" value="briefly" /><span data-text="briefly"></span></label>
+            <label><input type="radio" name="auto-open" value="stay" /><span data-text="stay"></span></label>
+          </div>
+        </div>
       </section>
 
       <section>
@@ -76,7 +84,7 @@
         </div>
         <div class="row" role="radiogroup" aria-labelledby="language-label">
           <span id="language-label" data-text="language"></span>
-          <div id="language">
+          <div id="language" class="choice">
             <label><input type="radio" name="language" value="en" />English</label>
             <label><input type="radio" name="language" value="de" />Deutsch</label>
             <label><input type="radio" name="language" value="ru" />Русский</label>

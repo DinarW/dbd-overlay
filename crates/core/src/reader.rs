@@ -19,9 +19,12 @@ const WIDEST: i32 = 1536;
 
 /// The part of the game window that holds the title. It is generous, because
 /// the exact spot depends on the screen shape and the game's interface scale.
+/// On screens wider than 16:9, the title may start at the edge or where a 16:9
+/// picture in the middle would, so both fit.
 pub fn title_area(game: Rect) -> Rect {
     let height = game.height * 35 / 100;
-    let width = (height * WIDEST / READ_HEIGHT).min(game.width);
+    let beside = (game.width - game.height * 16 / 9).max(0) / 2;
+    let width = (height * WIDEST / READ_HEIGHT + beside).min(game.width);
     Rect {
         x: game.x,
         y: game.y + game.height - height,
@@ -120,16 +123,19 @@ impl Line {
 /// smallest interface scale shrinks that to about 24. Chat and menu text is
 /// smaller still.
 const SMALLEST_TITLE: i32 = 22;
-/// Letters from this height on are only used for titles.
+/// Letters from this height on are only used for titles. Above the black bar that
+/// the game shows with a title, smaller ones are enough.
 const SURE_TITLE: i32 = 28;
 
-/// The map whose title is in the picture, if there clearly is one.
+/// The map whose title is in the picture, if there clearly is one. `bar` tells
+/// whether the picture has the black bar of a match that starts.
 ///
 /// A map name alone isn't enough, because it can also be in the chat or a menu.
 /// It has to look like the title: large letters, with the right realm in
 /// smaller letters directly below. The gray realm can't be read on snow or fog,
 /// so a clearly read name in letters as large as a title's also counts.
-pub fn find_map(lines: &[Line]) -> Option<&'static str> {
+pub fn find_map(lines: &[Line], bar: bool) -> Option<&'static str> {
+    let sure_size = if bar { SMALLEST_TITLE } else { SURE_TITLE };
     // A long name may be split over two lines, or torn into two pieces.
     let pairs = lines
         .iter()
@@ -166,7 +172,7 @@ pub fn find_map(lines: &[Line]) -> Option<&'static str> {
                     .map(|(score, _)| *score)
                     .fold(0.0, f64::max);
                 // Short names such as "The Game" could be part of other text.
-                let sure = name_score >= 0.85 && *letters >= SURE_TITLE && names[0].len() >= 9;
+                let sure = name_score >= 0.85 && *letters >= sure_size && names[0].len() >= 9;
                 if name_score < 0.7
                     || (realm_score == 0.0 && !sure)
                     || !realm.sets_apart(text, names)
@@ -370,6 +376,11 @@ fn distance(a: &str, b: &str) -> usize {
 mod tests {
     use super::*;
 
+    /// The map found in the middle of a match, without a black bar.
+    fn seen(lines: &[Line]) -> Option<&'static str> {
+        find_map(lines, false)
+    }
+
     fn line(text: &str, x: i32, y: i32, height: i32) -> Line {
         let width = text.chars().count() as i32 * height * 6 / 10;
         let area = Rect {
@@ -401,7 +412,7 @@ mod tests {
                         &name(&map.name).to_uppercase(),
                         &name(&realm.name).to_uppercase(),
                     );
-                    assert_eq!(find_map(&shown), Some(map.id.as_str()), "{shown:?}");
+                    assert_eq!(seen(&shown), Some(map.id.as_str()), "{shown:?}");
                 }
             }
         }
@@ -410,14 +421,14 @@ mod tests {
     #[test]
     fn copes_with_recognition_mistakes() {
         let shown = title("ЛЕЧЕБНЫИ ЗАЛ", "МЕМОРИАЛЬНЬIЙ ИНСТИТУТ ЛЗРИ");
-        assert_eq!(find_map(&shown), TREATMENT);
+        assert_eq!(seen(&shown), TREATMENT);
         let shown = title("C0AL T0WER", "MACMILLAN ESTAT");
-        assert_eq!(find_map(&shown), Some("coal-tower"));
+        assert_eq!(seen(&shown), Some("coal-tower"));
         // Scenery that was taken for text.
         let mut shown = title("ЛЕЧЕБНЫЙ ЗАЛ", "МЕМОРИАЛЬНЫЙ ИНСТИТУТ ЛЭРИ");
         shown.insert(0, line("-- | l", 400, 30, 12));
         shown.push(line("ııl.", 700, 330, 25));
-        assert_eq!(find_map(&shown), TREATMENT);
+        assert_eq!(seen(&shown), TREATMENT);
     }
 
     #[test]
@@ -426,7 +437,17 @@ mod tests {
             line("ИГРА", 90, 184, 24),
             line("МЯСОКОМБИНАТ ГИДЕОН", 90, 222, 13),
         ];
-        assert_eq!(find_map(&shown), Some("the-game"));
+        assert_eq!(seen(&shown), Some("the-game"));
+    }
+
+    #[test]
+    fn small_interface_scale_works_without_the_realm_above_a_black_bar() {
+        let shown = [line("COAL TOWER", 90, 184, 24)];
+        assert_eq!(find_map(&shown, true), Some("coal-tower"));
+        assert_eq!(find_map(&shown, false), None);
+        // Chat and menus are smaller, and short names could be anything.
+        assert_eq!(find_map(&[line("COAL TOWER", 90, 184, 19)], true), None);
+        assert_eq!(find_map(&[line("THE GAME", 90, 184, 24)], true), None);
     }
 
     #[test]
@@ -451,13 +472,13 @@ mod tests {
             line("WEST WING", 90, 184, 34),
             realm,
         ];
-        assert_eq!(find_map(&wrapped), Some("rpd-west-wing"));
+        assert_eq!(seen(&wrapped), Some("rpd-west-wing"));
         let torn = [
             line("COAL", 90, 184, 34),
             line("TOWER", 192, 184, 34),
             line("MACMILLAN ESTATE", 90, 238, 19),
         ];
-        assert_eq!(find_map(&torn), Some("coal-tower"));
+        assert_eq!(seen(&torn), Some("coal-tower"));
     }
 
     /// The longest names are nearly the same, and the game draws a title letter
@@ -470,7 +491,7 @@ mod tests {
             "ЗАПАДНОЕ КРЫЛО ПОЛИЦЕЙСКОГО УЧАСТКА РАККУН-СИ",
             "РАККУН-СИТИ",
         );
-        assert_eq!(find_map(&shown), Some("rpd-west-wing"));
+        assert_eq!(seen(&shown), Some("rpd-west-wing"));
         for wing in wings {
             for (name, realm) in [
                 (&wing.name.en, "RACCOON CITY"),
@@ -485,14 +506,14 @@ mod tests {
                         let middle: String =
                             letters[..start].iter().chain(&letters[end..]).collect();
                         for text in [ends, middle] {
-                            let found = find_map(&title(&text, realm));
+                            let found = seen(&title(&text, realm));
                             assert!(found.is_none_or(|id| id == wing.id), "{text}: {found:?}");
                         }
                     }
                 }
                 // Nearly complete is enough.
                 let most: String = letters[..letters.len() * 9 / 10].iter().collect();
-                assert_eq!(find_map(&title(&most, realm)), Some(wing.id.as_str()));
+                assert_eq!(seen(&title(&most, realm)), Some(wing.id.as_str()));
             }
         }
     }
@@ -500,29 +521,29 @@ mod tests {
     #[test]
     fn ignores_names_outside_a_title() {
         let (name, realm) = ("ЛЕЧЕБНЫЙ ЗАЛ", "МЕМОРИАЛЬНЫЙ ИНСТИТУТ ЛЭРИ");
-        assert_eq!(find_map(&[]), None);
+        assert_eq!(seen(&[]), None);
         // Only one of the two, unless the name is as large as in a title.
-        assert_eq!(find_map(&[line(name, 90, 184, 34)]), TREATMENT);
-        assert_eq!(find_map(&[line(name, 90, 184, 25)]), None);
-        assert_eq!(find_map(&[line("THE GAME", 90, 184, 34)]), None);
-        assert_eq!(find_map(&[line(realm, 90, 238, 19)]), None);
+        assert_eq!(seen(&[line(name, 90, 184, 34)]), TREATMENT);
+        assert_eq!(seen(&[line(name, 90, 184, 25)]), None);
+        assert_eq!(seen(&[line("THE GAME", 90, 184, 34)]), None);
+        assert_eq!(seen(&[line(realm, 90, 238, 19)]), None);
         // Chat lines are all the same size.
         let chat = [line(name, 90, 200, 19), line(realm, 90, 225, 19)];
-        assert_eq!(find_map(&chat), None);
+        assert_eq!(seen(&chat), None);
         // Too far apart, side by side, or in the wrong order.
         let apart = [line(name, 90, 50, 25), line(realm, 90, 238, 19)];
-        assert_eq!(find_map(&apart), None);
+        assert_eq!(seen(&apart), None);
         let beside = [line(name, 90, 184, 25), line(realm, 500, 190, 19)];
-        assert_eq!(find_map(&beside), None);
+        assert_eq!(seen(&beside), None);
         let swapped = [line(realm, 90, 150, 19), line(name, 90, 184, 25)];
-        assert_eq!(find_map(&swapped), None);
+        assert_eq!(seen(&swapped), None);
         // A realm the map isn't in.
         let other = [line(name, 90, 184, 25), line("ФЕРМА КОЛДВИНД", 90, 222, 14)];
-        assert_eq!(find_map(&other), None);
+        assert_eq!(seen(&other), None);
         // The shared half of the two police station names.
         let half = title("RACCOON CITY POLICE STATION", "RACCOON CITY");
-        assert_eq!(find_map(&half), None);
-        assert_eq!(find_map(&title("ИГРАТЬ", "ИГРАТЬ: СОБЫТИЕ")), None);
+        assert_eq!(seen(&half), None);
+        assert_eq!(seen(&title("ИГРАТЬ", "ИГРАТЬ: СОБЫТИЕ")), None);
     }
 
     #[test]
@@ -572,12 +593,12 @@ mod tests {
             Rect {
                 x: 100,
                 y: 986,
-                width: 2048,
+                width: 2488,
                 height: 504
             }
         );
         // Text keeps its shape, also where the game is narrower than the area.
-        assert_eq!(read_width(title_area(wide)), 1536);
+        assert_eq!(read_width(title_area(wide)), 1866);
         let narrow = Rect {
             width: 1024,
             height: 768,

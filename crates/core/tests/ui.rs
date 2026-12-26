@@ -4,6 +4,7 @@ use overlay_core::{
     keys::KeyError,
     layout::{Position, DRAWER_CLOSING, MAP_CLOSING},
     settings::{Language, SaveError, OPACITY, SIZE},
+    visible::{AutoOpen, BRIEFLY},
 };
 use serde::Serialize;
 use std::{ops::RangeInclusive, time::Duration};
@@ -78,6 +79,17 @@ fn every_language_can_be_chosen() {
         let choice = format!("name=\"language\" value=\"{language}\"");
         assert!(SETTINGS.contains(&choice), "{language}");
     }
+}
+
+#[test]
+fn every_way_to_open_the_map_can_be_chosen() {
+    for open in [AutoOpen::Never, AutoOpen::Briefly, AutoOpen::Stay].map(name) {
+        assert!(is_translated(&open), "{open}");
+        let choice = format!("name=\"auto-open\" value=\"{open}\"");
+        assert!(SETTINGS.contains(&choice), "{open}");
+    }
+    let time = format!("briefly: \"{} ", BRIEFLY.as_secs());
+    assert_eq!(TEXTS.matches(&time).count(), LANGUAGES.len());
 }
 
 #[test]

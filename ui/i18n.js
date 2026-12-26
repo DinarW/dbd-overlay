@@ -10,6 +10,10 @@ const TEXT = {
     find: "Find a map",
     noneFound: "No map with that name",
     readScreen: "Read the map name from the screen",
+    autoOpen: "Open the map by itself",
+    never: "Off",
+    briefly: "10 s",
+    stay: "Stay open",
     notes: {
       off: "Choose the map yourself before or during the match.",
       cannotRead:
@@ -62,6 +66,10 @@ const TEXT = {
     find: "Karte suchen",
     noneFound: "Keine Karte mit diesem Namen",
     readScreen: "Kartennamen vom Bildschirm lesen",
+    autoOpen: "Karte von selbst öffnen",
+    never: "Aus",
+    briefly: "10 s",
+    stay: "Bleibt offen",
     notes: {
       off: "Wähle die Karte vor oder während des Matches selbst.",
       cannotRead:
@@ -114,6 +122,10 @@ const TEXT = {
     find: "Найти карту",
     noneFound: "Такой карты нет",
     readScreen: "Считывать название карты с экрана",
+    autoOpen: "Открывать карту автоматически",
+    never: "Нет",
+    briefly: "10 с",
+    stay: "Не закрывать",
     notes: {
       off: "Выбирайте карту вручную до или во время матча.",
       cannotRead:

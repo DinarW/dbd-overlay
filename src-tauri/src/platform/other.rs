@@ -44,7 +44,7 @@ pub fn hide(window: &WebviewWindow) -> tauri::Result<()> {
 
 pub fn start_reader(
     _wanted: impl Fn(Rect) -> bool + Send + 'static,
-    _on_lines: impl Fn(&[Vec<Line>]) -> Option<Sighting> + Send + 'static,
+    _on_lines: impl Fn(&[Vec<Line>], bool) -> Option<Sighting> + Send + 'static,
 ) -> Readable {
     Readable {
         latin: true,

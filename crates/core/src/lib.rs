@@ -5,6 +5,7 @@ pub mod layout;
 pub mod maps;
 pub mod reader;
 pub mod settings;
+pub mod visible;
 pub mod watch;
 
 /// Whether a window title belongs to the game. The real title has trailing

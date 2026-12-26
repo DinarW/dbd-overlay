@@ -143,6 +143,8 @@ function render() {
   }
   $(`#position input[value=${settings.position}]`).checked = true;
   $(`#language input[value=${settings.language}]`).checked = true;
+  $(`#auto-open input[value=${settings.auto_open}]`).checked = true;
+  for (const input of $$("#auto-open input")) input.disabled = !settings.read_screen;
   $("#error").hidden = !error;
   $("#error").textContent = error ? t.errors[error] : "";
 }
@@ -250,6 +252,7 @@ for (const name of ["opacity", "size"]) {
 }
 $("#position").addEventListener("change", (event) => change({ position: event.target.value }));
 $("#language").addEventListener("change", (event) => change({ language: event.target.value }));
+$("#auto-open").addEventListener("change", (event) => change({ auto_open: event.target.value }));
 $("#only-in-game").addEventListener("change", (event) => change({ only_in_game: event.target.checked }));
 $("#show-name").addEventListener("change", (event) => change({ show_name: event.target.checked }));
 $("#read-screen").addEventListener("change", (event) => change({ read_screen: event.target.checked }));

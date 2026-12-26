@@ -27,15 +27,9 @@ impl Watch {
         self.watching = false;
     }
 
-    /// Whether to read this picture. `bgra` is the picture itself and
+    /// Whether to read this picture. `bar` tells whether it has a black bar, and
     /// `prepared` is what `reader::prepare` made of it.
-    pub fn should_read(
-        &mut self,
-        bgra: &[u8],
-        prepared: &[u8],
-        width: usize,
-        now: Instant,
-    ) -> bool {
+    pub fn should_read(&mut self, bar: bool, prepared: &[u8], width: usize, now: Instant) -> bool {
         if !self.watching {
             self.alert_until = Some(now + ALERT);
         }
@@ -44,8 +38,7 @@ impl Watch {
         let overdue = self
             .last_read
             .is_none_or(|last| now.duration_since(last) >= FALLBACK);
-        let read =
-            alert || overdue || has_black_bar(bgra, width) || has_large_text(prepared, width);
+        let read = alert || overdue || bar || has_large_text(prepared, width);
         if read {
             self.last_read = Some(now);
         }
@@ -64,7 +57,8 @@ impl Watch {
 
 /// While the title is shown, the game has a black bar along the top and the
 /// bottom of the screen, as in a film. Most loading screens are black there too.
-fn has_black_bar(bgra: &[u8], width: usize) -> bool {
+/// `bgra` is the picture that the title is looked for in.
+pub fn has_black_bar(bgra: &[u8], width: usize) -> bool {
     /// The bar is about 60 rows high at the reading size.
     const ROWS: usize = 40;
     const BLACK: u8 = 16;
@@ -137,7 +131,7 @@ mod tests {
 
     /// Whether an ordinary scene without text is read.
     fn look(watch: &mut Watch, now: Instant) -> bool {
-        watch.should_read(&picture(90), &strokes(0, 0), WIDTH, now)
+        watch.should_read(false, &strokes(0, 0), WIDTH, now)
     }
 
     fn seconds(count: u64) -> Duration {
@@ -164,7 +158,7 @@ mod tests {
     fn a_title_is_read_without_any_other_sign() {
         let (mut watch, now) = calm();
         let now = now + seconds(1);
-        assert!(watch.should_read(&picture(90), &strokes(9, 34), WIDTH, now));
+        assert!(watch.should_read(false, &strokes(9, 34), WIDTH, now));
     }
 
     #[test]
@@ -172,11 +166,13 @@ mod tests {
         let (mut watch, now) = calm();
         let mut scene = picture(90);
         scene[15 * WIDTH * 4..].fill(0);
-        let mut read = |s| watch.should_read(&scene, &strokes(0, 0), WIDTH, now + seconds(s));
+        assert!(has_black_bar(&scene, WIDTH));
+        let mut read = |s| watch.should_read(true, &strokes(0, 0), WIDTH, now + seconds(s));
         assert!((1..20).all(&mut read));
         // A dark corner isn't a bar.
         scene[50 * WIDTH * 4..].fill(90);
-        assert!(!watch.should_read(&scene, &strokes(0, 0), WIDTH, now + seconds(20)));
+        assert!(!has_black_bar(&scene, WIDTH));
+        assert!(!look(&mut watch, now + seconds(20)));
     }
 
     #[test]

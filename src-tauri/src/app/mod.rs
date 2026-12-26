@@ -11,6 +11,7 @@ use overlay_core::{
     layout::{place_drawer, place_map, Rect, DRAWER_CLOSING},
     reader::{self, Line, Sighting, Sightings},
     settings::{Language, Settings},
+    visible::{Show, Visible},
 };
 use serde::Serialize;
 use std::{
@@ -28,8 +29,6 @@ const MAP: &str = "map";
 const SETTINGS: &str = "settings";
 /// Width of the settings drawer before screen scaling.
 const DRAWER_WIDTH: f64 = 500.0;
-/// How long the name of a map that was just read stays on screen.
-const NOTICE: Duration = Duration::from_millis(2600);
 
 struct Overlay {
     settings_file: PathBuf,
@@ -45,11 +44,9 @@ struct State {
     map: Option<String>,
     sightings: Sightings,
     readable: Readable,
-    map_open: bool,
-    /// Shows the name of a map that was just read.
-    notice: bool,
-    /// Counts the notices, so an old one can't end a new one early.
-    notices: u32,
+    visible: Visible,
+    /// Where the next match shows the name of its map.
+    title_area: Option<Rect>,
     /// Where the map is drawn while it is visible.
     map_area: Option<Rect>,
     /// One percent of the screen height, as a share of the map window's height.
@@ -62,23 +59,12 @@ struct State {
     map_window: Option<Rect>,
     /// Counts the changes of `map_target`, so a new one ends older animations.
     map_moves: u32,
-    settings_open: bool,
     /// Set when another program had the settings key at startup.
     settings_key_taken: bool,
     /// A point on the screen the game is on.
     screen_point: Option<(i32, i32)>,
     /// What to return to when the settings close.
     previous: Option<ActiveWindow>,
-}
-
-/// What the map window shows.
-#[derive(Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-enum Show {
-    Nothing,
-    Map,
-    /// Only the name of the map that was just read.
-    Notice,
 }
 
 /// What the two windows draw.
@@ -96,15 +82,10 @@ struct View {
 }
 
 impl State {
-    fn show(&self) -> Show {
-        // The map stays visible beside the settings as a preview.
-        if self.map_open || self.settings_open {
-            Show::Map
-        } else if self.notice {
-            Show::Notice
-        } else {
-            Show::Nothing
-        }
+    /// Whether the map is where the next match shows the name of its map.
+    fn hides_title(&self) -> bool {
+        let areas = self.map_area.zip(self.title_area);
+        areas.is_some_and(|(map, title)| map.overlaps(title))
     }
 }
 
@@ -116,10 +97,10 @@ impl Overlay {
     fn view(&self) -> View {
         let state = self.lock();
         View {
-            show: state.show(),
+            show: state.visible.show(),
             unit: state.map_unit,
             caption: state.map_caption,
-            settings_open: state.settings_open,
+            settings_open: state.visible.settings(),
             settings: state.settings.clone(),
             map: state.map.clone(),
             cannot_read: match state.settings.language {
@@ -141,9 +122,9 @@ fn refresh(app: &AppHandle) {
         let (from, target, moves) = {
             let mut state = overlay.lock();
             let place = screen
-                .filter(|_| state.show() != Show::Nothing)
+                .filter(|_| state.visible.show() != Show::Nothing)
                 .map(|(screen, scale)| {
-                    let taken = if state.settings_open {
+                    let taken = if state.visible.settings() {
                         place_drawer(screen, DRAWER_WIDTH * scale).width
                     } else {
                         0
@@ -203,18 +184,11 @@ fn toggle_map(app: &AppHandle) {
     {
         let overlay = app.state::<Overlay>();
         let mut state = overlay.lock();
-        // The settings show the map anyway, and the key may be typed there to
-        // search for a map.
-        if state.settings_open {
-            return;
-        }
-        // Closing always works, so the map can't get stuck on the desktop.
         let in_game = active.is_some_and(ActiveWindow::is_game);
-        if !state.map_open && state.settings.only_in_game && !in_game {
+        let may_open = in_game || !state.settings.only_in_game;
+        if !state.visible.toggle(may_open) {
             return;
         }
-        state.map_open = !state.map_open;
-        state.notice = false;
         state.screen_point = active.and_then(ActiveWindow::center);
     }
     refresh(app);
@@ -224,9 +198,7 @@ fn open_settings(app: &AppHandle) {
     let point = {
         let overlay = app.state::<Overlay>();
         let mut state = overlay.lock();
-        if !state.settings_open {
-            state.settings_open = true;
-            state.notice = false;
+        if state.visible.set_settings(true) {
             state.previous = platform::active_window();
             state.screen_point = state.previous.and_then(ActiveWindow::center);
         }
@@ -249,10 +221,9 @@ fn hide_settings(app: &AppHandle) {
     let overlay = app.state::<Overlay>();
     let previous = {
         let mut state = overlay.lock();
-        if !state.settings_open {
+        if !state.visible.set_settings(false) {
             return;
         }
-        state.settings_open = false;
         state.previous.take()
     };
     overlay.keys.pause(false);
@@ -265,7 +236,7 @@ fn hide_settings(app: &AppHandle) {
     });
     refresh(app);
     after(app, DRAWER_CLOSING, |app| {
-        let reopened = app.state::<Overlay>().lock().settings_open;
+        let reopened = app.state::<Overlay>().lock().visible.settings();
         if let (false, Some(window)) = (reopened, app.get_webview_window(SETTINGS)) {
             let _ = platform::hide(&window);
         }
@@ -275,17 +246,21 @@ fn hide_settings(app: &AppHandle) {
 /// Whether to look for a title in this part of the screen now.
 fn wants_reading(app: &AppHandle, area: Rect) -> bool {
     let overlay = app.state::<Overlay>();
-    let state = overlay.lock();
+    let mut state = overlay.lock();
+    state.title_area = Some(area);
     // The map would cover the title, or be read itself.
-    let covered = state.map_area.is_some_and(|map| map.overlaps(area));
-    state.settings.read_screen && !covered
+    state.settings.read_screen && !state.hides_title()
 }
 
-/// Handles what was read from the screen. Returns how the map in it was seen,
-/// if there is one.
-fn on_lines(app: &AppHandle, found: &[Vec<Line>]) -> Option<Sighting> {
-    let map = found.iter().find_map(|lines| reader::find_map(lines))?;
-    let notice = {
+/// Handles what was read from the screen. `bar` tells whether the picture has the
+/// black bar of a match that starts. Returns how the map in it was seen, if there
+/// is one.
+fn on_lines(app: &AppHandle, found: &[Vec<Line>], bar: bool) -> Option<Sighting> {
+    let map = found
+        .iter()
+        .find_map(|lines| reader::find_map(lines, bar))?;
+    let game = platform::active_window().filter(|window| window.is_game());
+    let announcement = {
         let overlay = app.state::<Overlay>();
         let mut state = overlay.lock();
         let sighting = state.sightings.see(map, Instant::now());
@@ -293,20 +268,23 @@ fn on_lines(app: &AppHandle, found: &[Vec<Line>]) -> Option<Sighting> {
             return Some(sighting);
         }
         state.map = Some(map.to_owned());
-        state.notice = state.show() != Show::Map;
-        state.notices += 1;
-        state.notice.then_some(state.notices)
+        let open = state.settings.auto_open;
+        let announcement = state.visible.announce(open);
+        if announcement.is_some() {
+            // Nobody pressed a key, so this may be the first time that the
+            // screen with the game matters.
+            state.screen_point = game.and_then(ActiveWindow::center).or(state.screen_point);
+        }
+        announcement
     };
     refresh(app);
-    if let Some(notice) = notice {
-        after(app, NOTICE, move |app| {
+    if let Some(announcement) = announcement {
+        after(app, announcement.lasts, move |app| {
             {
                 let overlay = app.state::<Overlay>();
                 let mut state = overlay.lock();
-                if state.notices != notice {
-                    return;
-                }
-                state.notice = false;
+                let hides_title = state.hides_title();
+                state.visible.end(announcement, hides_title);
             }
             refresh(app);
         });
@@ -317,7 +295,9 @@ fn on_lines(app: &AppHandle, found: &[Vec<Line>]) -> Option<Sighting> {
 fn on_press(app: &AppHandle, press: KeyPress) {
     match press {
         KeyPress::Map => toggle_map(app),
-        KeyPress::Settings if app.state::<Overlay>().lock().settings_open => hide_settings(app),
+        KeyPress::Settings if app.state::<Overlay>().lock().visible.settings() => {
+            hide_settings(app)
+        }
         KeyPress::Settings => open_settings(app),
     }
 }
@@ -376,7 +356,7 @@ fn setup(app: &AppHandle) -> tauri::Result<()> {
     let (asked, found) = (app.clone(), app.clone());
     let readable = platform::start_reader(
         move |area| wants_reading(&asked, area),
-        move |lines| on_lines(&found, lines),
+        move |lines, bar| on_lines(&found, lines, bar),
     );
     app.state::<Overlay>().lock().readable = readable;
 

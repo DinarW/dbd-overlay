@@ -1,6 +1,6 @@
 # DBD Overlay
 
-A free Windows overlay that shows a callout map of your current Dead by Daylight match over the game. It recognises the map when the match starts, and M shows or hides it.
+A free Windows overlay that shows a callout map of your current Dead by Daylight match over the game. It recognises the map when the match starts and shows it for a moment. M shows or hides it at any time.
 
 ![The settings: a list of realms and maps, keys, opacity, size and position](docs/settings.png)
 
@@ -16,7 +16,7 @@ The overlay doesn't look for updates itself. To update, download the newer insta
 
 ## Use
 
-Start the overlay. The settings open, and the app stays next to the clock in the taskbar. When a match starts, the overlay reads the map's name at the bottom left of the screen and shortly shows which map it recognised. You can also choose the map in the settings.
+Start the overlay. The settings open, and the app stays next to the clock in the taskbar. When a match starts, the overlay reads the map's name at the bottom left of the screen and opens the map for 10 seconds. In the settings, you can keep it open until you press M, or see only its name. You can also choose the map there.
 
 | Default key | Action |
 | --- | --- |
@@ -27,7 +27,7 @@ In the settings you can change both keys, the map's opacity, size and position, 
 
 ### If something doesn't work
 
-- **The map isn't recognised.** The settings tell you if Windows has no text recognition for your language. Add the language in the Windows settings under Time & language. Don't leave the map open at the bottom left between matches, because it would cover the name.
+- **The map isn't recognised.** The settings tell you if Windows has no text recognition for your language. Add the language in the Windows settings under Time & language. Names appear at the bottom left, so a map you opened there has to be closed before the next match. One that opened by itself there closes after 10 seconds.
 - **The keys do nothing in the game.** Check whether the game runs as administrator. If it does, the overlay has to as well.
 - **The map doesn't appear over the game.** Choose Windowed Fullscreen in the game's graphics options.
 
