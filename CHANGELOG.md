@@ -2,7 +2,7 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
-## [Unreleased]
+## [0.0.2]
 
 - Removes the map when the match is over, so the last one can't be mistaken for the next.
 - A map that you choose between two matches isn't marked with "Last match?" any more.
