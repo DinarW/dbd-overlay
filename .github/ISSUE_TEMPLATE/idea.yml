@@ -1,0 +1,15 @@
+name: Suggest an idea
+description: Something the overlay could do, or do better
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like, and when would it help you?
+    validations:
+      required: true
+  - type: dropdown
+    id: help
+    attributes:
+      label: Could you help to test it?
+      description: A new game language, for example, needs a player who uses it.
+      options: ["Yes", "No"]

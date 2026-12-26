@@ -23,4 +23,9 @@ if [ -z "${changes//[[:space:]]/}" ]; then
   exit 1
 fi
 
-echo "$changes" > "$file"
+repository=https://github.com/DinarW/dbd-overlay
+cat > "$file" <<NOTES
+$changes
+
+**Install or update:** download \`dbd-overlay-$version-setup.exe\` below and follow [these steps]($repository#install). [Check your download]($repository/blob/v$version/SECURITY.md#check-your-download) shows how to make sure that GitHub built it.
+NOTES
