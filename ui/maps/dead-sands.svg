@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="80 385 1835 1575">
+  <title>Dead Sands</title>
+  <g class="ground" fill="#8d95ec" stroke="#141424" stroke-width="5">
+    <path d="M365 410V925H105V1675H620V1935H1630V1675H1890V670H1375V410Z"/>
+  </g>
+  <g class="buildings" fill="#0a0a12">
+    <rect x="800" y="1075" width="225" height="225"/>
+  </g>
+  <g class="labels" fill="#fff" font-family="Onest, sans-serif" font-weight="800" text-anchor="middle">
+    <g class="landmarks" font-size="200">
+      <text x="910" y="1260">S</text>
+    </g>
+    <g class="numbers" font-size="200">
+      <text x="1290" y="600">1</text>
+      <text x="1560" y="840">2</text>
+      <text x="1755" y="1185">3</text>
+      <text x="1740" y="1615">4</text>
+      <text x="1490" y="1900">5</text>
+      <text x="1090" y="1900">6</text>
+      <text x="720" y="1900">7</text>
+      <text x="460" y="1665">8</text>
+      <text x="190" y="1350">9</text>
+      <text x="460" y="1075">10</text>
+      <text x="460" y="610">11</text>
+      <text x="920" y="600">12</text>
+    </g>
+  </g>
+</svg>

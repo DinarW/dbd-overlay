@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="260 240 1480 1970">
+  <title>Torment Creek</title>
+  <g class="ground" fill="#8d95ec" stroke="#141424" stroke-width="5">
+    <path d="M525 265V510H285V1940H525V2185H1470V1940H1715V750H1470V510H1230V265Z"/>
+  </g>
+  <g class="buildings" fill="#0a0a12">
+    <rect x="670" y="570" width="425" height="420"/>
+    <rect x="1200" y="1685" width="225" height="225"/>
+  </g>
+  <g class="labels" fill="#fff" font-family="Onest, sans-serif" font-weight="800" text-anchor="middle">
+    <g class="landmarks" font-size="200">
+      <text x="880" y="850">M</text>
+      <text x="1310" y="1870">S</text>
+    </g>
+    <g class="numbers" font-size="200">
+      <text x="1345" y="705">1</text>
+      <text x="1565" y="950">2</text>
+      <text x="1625" y="1340">3</text>
+      <text x="1575" y="1870">4</text>
+      <text x="1315" y="2155">5</text>
+      <text x="1000" y="2155">6</text>
+      <text x="620" y="2150">7</text>
+      <text x="465" y="1825">8</text>
+      <text x="390" y="1410">9</text>
+      <text x="420" y="1025">10</text>
+      <text x="420" y="705">11</text>
+      <text x="880" y="435">12</text>
+    </g>
+  </g>
+</svg>

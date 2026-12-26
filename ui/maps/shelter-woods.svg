@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="100 285 1785 1770">
+  <title>Shelter Woods</title>
+  <g class="ground" fill="#8d95ec" stroke="#141424" stroke-width="5">
+    <path d="M125 310V1785H375V2030H1360V1785H1620V1530H1860V550H1620V310Z"/>
+  </g>
+  <g class="buildings" fill="#0a0a12">
+    <rect x="705" y="825" width="400" height="400"/>
+    <rect x="800" y="1535" width="225" height="225"/>
+  </g>
+  <g class="labels" fill="#fff" font-family="Onest, sans-serif" font-weight="800" text-anchor="middle">
+    <g class="landmarks" font-size="200">
+      <text x="905" y="1095">M</text>
+      <text x="910" y="1720">S</text>
+    </g>
+    <g class="numbers" font-size="200">
+      <text x="1410" y="510">1</text>
+      <text x="1695" y="760">2</text>
+      <text x="1700" y="1075">3</text>
+      <text x="1680" y="1450">4</text>
+      <text x="1355" y="1760">5</text>
+      <text x="915" y="2000">6</text>
+      <text x="435" y="1760">7</text>
+      <text x="270" y="1520">8</text>
+      <text x="230" y="1170">9</text>
+      <text x="275" y="760">10</text>
+      <text x="435" y="555">11</text>
+      <text x="940" y="480">12</text>
+    </g>
+  </g>
+</svg>

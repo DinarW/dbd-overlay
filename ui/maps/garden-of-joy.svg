@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-5 285 1945 1675">
+  <title>Garden of Joy</title>
+  <g class="ground" fill="#8d95ec" stroke="#141424" stroke-width="5">
+    <path d="M20 585V1935H1915V310H290V585Z"/>
+  </g>
+  <g class="buildings" fill="#0a0a12">
+    <rect x="770" y="500" width="415" height="415"/>
+    <rect x="1555" y="1560" width="225" height="225"/>
+  </g>
+  <g class="walls" fill="none" stroke="#0a0a12" stroke-width="12">
+    <path d="M156 1319H1812"/>
+    <path d="M185 1459H1776"/>
+  </g>
+  <g class="labels" fill="#fff" font-family="Onest, sans-serif" font-weight="800" text-anchor="middle">
+    <g class="landmarks" font-size="200">
+      <text x="980" y="780">M</text>
+      <text x="1670" y="1740">S</text>
+    </g>
+    <g class="areas" font-size="150">
+      <text x="990" y="1165">MID</text>
+    </g>
+    <g class="numbers" font-size="200">
+      <text x="1590" y="535">1</text>
+      <text x="1835" y="810">2</text>
+      <text x="1840" y="1170">3</text>
+      <text x="1825" y="1535">4</text>
+      <text x="1430" y="1885">5</text>
+      <text x="980" y="1905">6</text>
+      <text x="540" y="1885">7</text>
+      <text x="155" y="1595">8</text>
+      <text x="140" y="1205">9</text>
+      <text x="190" y="815">10</text>
+      <text x="475" y="500">11</text>
+      <text x="1005" y="465">12</text>
+    </g>
+  </g>
+</svg>

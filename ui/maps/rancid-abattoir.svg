@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="85 420 1830 1570">
+  <title>Rancid Abattoir</title>
+  <g class="ground" fill="#8d95ec" stroke="#141424" stroke-width="5">
+    <path d="M1890 445H1130V695H365V950H110V1965H1380V1710H1890Z"/>
+  </g>
+  <g class="buildings" fill="#0a0a12">
+    <rect x="710" y="820" width="640" height="320"/>
+    <rect x="1550" y="1400" width="225" height="220"/>
+  </g>
+  <g class="labels" fill="#fff" font-family="Onest, sans-serif" font-weight="800" text-anchor="middle">
+    <g class="landmarks" font-size="200">
+      <text x="1030" y="1050">M</text>
+      <text x="1660" y="1580">S</text>
+    </g>
+    <g class="numbers" font-size="200">
+      <text x="1755" y="690">1</text>
+      <text x="1810" y="955">2</text>
+      <text x="1790" y="1325">3</text>
+      <text x="1475" y="1660">4</text>
+      <text x="1195" y="1905">5</text>
+      <text x="860" y="1910">6</text>
+      <text x="510" y="1905">7</text>
+      <text x="215" y="1800">8</text>
+      <text x="215" y="1455">9</text>
+      <text x="250" y="1135">10</text>
+      <text x="510" y="885">11</text>
+      <text x="1285" y="690">12</text>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="175 265 1615 1870">
+  <title>Fractured Cowshed</title>
+  <g class="ground" fill="#8d95ec" stroke="#141424" stroke-width="5">
+    <path d="M200 290V2110H985V1850H1510V1580H1765V290Z"/>
+  </g>
+  <g class="buildings" fill="#0a0a12">
+    <rect x="850" y="740" width="360" height="360"/>
+    <rect x="340" y="1755" width="225" height="225"/>
+  </g>
+  <g class="labels" fill="#fff" font-family="Onest, sans-serif" font-weight="800" text-anchor="middle">
+    <g class="landmarks" font-size="200">
+      <text x="1030" y="990">M</text>
+      <text x="450" y="1940">S</text>
+    </g>
+    <g class="numbers" font-size="200">
+      <text x="1475" y="490">1</text>
+      <text x="1585" y="800">2</text>
+      <text x="1635" y="1170">3</text>
+      <text x="1505" y="1505">4</text>
+      <text x="1235" y="1795">5</text>
+      <text x="800" y="2010">6</text>
+      <text x="330" y="1580">8</text>
+      <text x="325" y="1170">9</text>
+      <text x="340" y="810">10</text>
+      <text x="505" y="490">11</text>
+      <text x="1005" y="465">12</text>
+    </g>
+  </g>
+</svg>

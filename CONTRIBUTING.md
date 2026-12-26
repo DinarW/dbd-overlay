@@ -32,7 +32,8 @@ bash tools/check_layers.sh
 - `src-tauri/src/platform`: everything specific to Windows, with stand-ins for other systems in `other.rs`.
 - `ui`: the map and settings screens.
 - `ui/maps.json`: the realms and maps in the order shown, with their names in each language. The names have to match the game, because the overlay looks for them on the screen. They come from community sites and haven't all been compared with the game yet.
-- `tools`: prepares the map pictures and the font that titles are compared with.
+- `ui/maps`: the drawings of the maps. `maps.js` puts them on the screens and `maps.css` colors them.
+- `tools`: prepares the fonts that titles and buttons are compared with.
 
 The app may use the core and the platform, and the platform may use the core. The core uses neither. Some values are needed on both sides, such as slider limits and the names of errors. `crates/core/tests/ui.rs` checks that they agree.
 
@@ -42,16 +43,22 @@ The app may use the core and the platform, and the platform may use the core. Th
 
 ## Map pictures
 
-The map pictures are in `ui/maps`. The build stops if one is missing.
+Each map is one drawing, `ui/maps/<map id>.svg`, with the id from `ui/maps.json`. The build stops if one is missing.
 
-To add a map, enter it in `ui/maps.json` first. To make or replace its pictures, put the original in a folder as `<map id>.webp`, with the id from `ui/maps.json`, and run:
+You can edit the drawings in a text editor, or in Inkscape or Figma. Install the font [Onest](https://fonts.google.com/specimen/Onest) first, so that the text looks as it does in the app. Keep the groups and their classes, because the app finds the parts of a map by them:
 
-```sh
-pip install pillow numpy opencv-python-headless
-python tools/cut_maps.py <folder> ui/maps
-```
+| Class | What it holds |
+| --- | --- |
+| `ground` | the ground and its outline |
+| `light`, `dim` | lighter and darker parts of the ground |
+| `buildings`, `walls`, `stairs`, `steps` | what stands on the ground |
+| `labels` | all text: `landmarks` (such as M), `areas` (such as MID), `small` and `numbers` |
 
-This makes a ground layer, a layer with walls and numbers, and a small picture for the settings.
+Drawing programs can rename or drop classes when they save, so look at the file afterwards. Leave out `style` attributes and ids: the app doesn't allow the first, and one map can be on the screen more than once.
+
+The colors in the files are only for drawing programs. The app takes them from `ui/maps.css`, where a realm can also get its own.
+
+To add a map, enter it in `ui/maps.json` and copy an existing drawing. Most numbers have the size 200, so keep to that scale.
 
 Titles and the button after a match are found by their shape, so the overlay needs every letter of them. If a test says that one is missing, make the fonts again from Roboto Light and Bold:
 

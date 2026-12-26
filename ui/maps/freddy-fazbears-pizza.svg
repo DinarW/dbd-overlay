@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="85 395 1810 1565">
+  <title>Freddy Fazbear's Pizza</title>
+  <g class="ground" fill="#8d95ec" stroke="#141424" stroke-width="5">
+    <path d="M355 420V665H110V1440H355V1690H605V1935H1625V1690H1870V665H1625V420Z"/>
+  </g>
+  <g class="light" fill="#fff" fill-opacity="0.38">
+    <rect x="246" y="800" width="248" height="248"/>
+    <rect x="494" y="1298" width="249" height="249"/>
+    <rect x="991" y="1548" width="249" height="247"/>
+  </g>
+  <g class="buildings" fill="#0a0a12">
+    <rect x="745" y="555" width="740" height="745"/>
+    <rect x="1240" y="1550" width="250" height="245"/>
+  </g>
+  <g class="labels" fill="#fff" font-family="Onest, sans-serif" font-weight="800" text-anchor="middle">
+    <g class="landmarks" font-size="185">
+      <text x="1115" y="990">M</text>
+      <text x="1325" y="1735">S</text>
+    </g>
+    <g class="numbers" font-size="180">
+      <text x="1485" y="640">1</text>
+      <text x="1685" y="955">2</text>
+      <text x="1685" y="1215">3</text>
+      <text x="1680" y="1480">4</text>
+      <text x="1480" y="1775">5</text>
+      <text x="1105" y="1835">6</text>
+      <text x="800" y="1775">7</text>
+      <text x="560" y="1560">8</text>
+      <text x="305" y="1275">9</text>
+      <text x="305" y="900">10</text>
+      <text x="550" y="650">11</text>
+      <text x="965" y="580">12</text>
+    </g>
+  </g>
+</svg>

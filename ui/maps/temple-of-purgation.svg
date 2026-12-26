@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="65 230 1925 1950">
+  <title>The Temple of Purgation</title>
+  <g class="ground" fill="#8d95ec" stroke="#141424" stroke-width="5">
+    <path d="M360 255V520H90V1615H360V2155H1160V1880H1700V1355H1965V805H1700V255Z"/>
+  </g>
+  <g class="buildings" fill="#0a0a12">
+    <rect x="810" y="690" width="495" height="495"/>
+    <rect x="215" y="1240" width="225" height="225"/>
+  </g>
+  <g class="labels" fill="#fff" font-family="Onest, sans-serif" font-weight="800" text-anchor="middle">
+    <g class="landmarks" font-size="200">
+      <text x="1060" y="1010">M</text>
+      <text x="330" y="1420">S</text>
+    </g>
+    <g class="areas" font-size="150">
+      <text x="940" y="1445">MID</text>
+    </g>
+    <g class="numbers" font-size="200">
+      <text x="1495" y="450">1</text>
+      <text x="1580" y="855">2</text>
+      <text x="1790" y="1175">3</text>
+      <text x="1525" y="1505">4</text>
+      <text x="1255" y="1825">5</text>
+      <text x="950" y="2100">6</text>
+      <text x="515" y="2070">7</text>
+      <text x="495" y="1680">8</text>
+      <text x="255" y="1130">9</text>
+      <text x="330" y="780">10</text>
+      <text x="530" y="520">11</text>
+      <text x="940" y="450">12</text>
+    </g>
+  </g>
+</svg>

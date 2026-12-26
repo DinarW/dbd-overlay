@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="165 255 1670 1940">
+  <title>The Pale Rose</title>
+  <g class="ground" fill="#8d95ec" stroke="#141424" stroke-width="5">
+    <path d="M190 280V2170H1265V2030H1675V1625H1810V280Z"/>
+  </g>
+  <g class="buildings" fill="#0a0a12">
+    <rect x="338" y="620" width="613" height="253" transform="rotate(-45 644 746)"/>
+    <rect x="1370" y="1720" width="225" height="225"/>
+  </g>
+  <g class="labels" fill="#fff" font-family="Onest, sans-serif" font-weight="800" text-anchor="middle">
+    <g class="landmarks" font-size="200">
+      <g transform="rotate(-45 644 746)"><text x="644" y="816">M</text></g>
+      <text x="1480" y="1900">S</text>
+    </g>
+    <g class="areas" font-size="150">
+      <text x="1065" y="720" font-size="118">TOP<tspan x="1065" dy="110">MID</tspan></text>
+      <text x="1015" y="1180">MID</text>
+      <text x="1180" y="1485" font-size="118">BOT<tspan x="1180" dy="110">MID</tspan></text>
+    </g>
+    <g class="numbers" font-size="200">
+      <text x="1560" y="490">1</text>
+      <text x="1650" y="770">2</text>
+      <text x="1705" y="1150">3</text>
+      <text x="1590" y="1595">4</text>
+      <text x="1290" y="2005">5</text>
+      <text x="950" y="2145">6</text>
+      <text x="540" y="2105">7</text>
+      <text x="300" y="1595">8</text>
+      <text x="300" y="1180">9</text>
+      <text x="335" y="730">10</text>
+      <text x="535" y="490">11</text>
+      <text x="1040" y="465">12</text>
+    </g>
+  </g>
+</svg>

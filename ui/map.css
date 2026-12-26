@@ -91,7 +91,7 @@ body[data-show="notice"] #notice {
 }
 
 /* One map. --ratio is its width divided by its height. */
-.layers {
+.map {
   position: relative;
   grid-area: 1 / 1;
   width: min(var(--space) / 1.1, var(--space) * var(--ratio));
@@ -99,7 +99,7 @@ body[data-show="notice"] #notice {
   animation: appear 180ms linear;
 }
 
-.layers.gone {
+.map.gone {
   position: absolute;
   top: 0;
   opacity: 0;
@@ -110,22 +110,6 @@ body[data-show="notice"] #notice {
   from {
     opacity: 0;
   }
-}
-
-.layers > * {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-/* Lower opacity mostly fades the ground, so walls and numbers stay readable. */
-.floor {
-  opacity: var(--opacity);
-}
-
-.marks {
-  opacity: calc(0.8 + 0.2 * var(--opacity));
 }
 
 .plate {

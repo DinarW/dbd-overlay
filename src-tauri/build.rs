@@ -2,20 +2,15 @@ use overlay_core::maps;
 use std::path::Path;
 
 fn main() {
-    check_pictures();
+    check_drawings();
     tauri_build::build()
 }
 
-/// Stops the build if a map picture is missing.
-fn check_pictures() {
+/// Stops the build if a map's drawing is missing.
+fn check_drawings() {
     println!("cargo:rerun-if-changed=../ui/maps");
     for map in maps::realms().iter().flat_map(|realm| &realm.maps) {
-        for layer in ["floor", "marks", "thumb"] {
-            let file = format!("../ui/maps/{}-{layer}.webp", map.id);
-            assert!(
-                Path::new(&file).exists(),
-                "the map picture {file} is missing"
-            );
-        }
+        let file = format!("../ui/maps/{}.svg", map.id);
+        assert!(Path::new(&file).exists(), "the drawing {file} is missing");
     }
 }

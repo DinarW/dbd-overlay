@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="165 375 1670 1670">
+  <title>Disturbed Ward</title>
+  <g class="ground" fill="#8d95ec" stroke="#141424" stroke-width="5">
+    <path d="M190 630V2020H1110V1785H1575V1320H1810V865H1350V630H1110V400H425V630Z"/>
+  </g>
+  <g class="buildings" fill="#0a0a12">
+    <path d="M663 919H874L1027 1068V1282L874 1432H663L513 1282V1068Z"/>
+    <circle cx="947" cy="992" r="108"/>
+    <rect x="665" y="675" width="210" height="80"/>
+    <rect x="1250" y="1430" width="205" height="205"/>
+  </g>
+  <g class="walls" fill="none" stroke="#0a0a12" stroke-width="12">
+    <path d="M650 1786V2020"/>
+    <path d="M1345 1320H1575"/>
+  </g>
+  <g class="labels" fill="#fff" font-family="Onest, sans-serif" font-weight="800" text-anchor="middle">
+    <g class="landmarks" font-size="185">
+      <text x="770" y="1240">M</text>
+      <text x="1350" y="1595">S</text>
+    </g>
+    <g class="small" font-size="85">
+      <text x="770" y="730" font-size="46">GARDEN</text>
+    </g>
+    <g class="numbers" font-size="180">
+      <text x="1000" y="625">1</text>
+      <text x="1220" y="830">2</text>
+      <text x="1375" y="1100">3</text>
+      <text x="1335" y="1360">4</text>
+      <text x="1225" y="1665">5</text>
+      <text x="885" y="1890">6</text>
+      <text x="485" y="1800">7</text>
+      <text x="280" y="1575">8</text>
+      <text x="280" y="1265">9</text>
+      <text x="320" y="980">10</text>
+      <text x="440" y="740">11</text>
+      <text x="720" y="565">12</text>
+    </g>
+  </g>
+</svg>

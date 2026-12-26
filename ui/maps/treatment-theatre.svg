@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="440 220 1135 1965">
+  <title>Treatment Theater</title>
+  <g class="ground" fill="#8d95ec" stroke="#141424" stroke-width="5">
+    <path d="M465 245V2160H1550V245Z"/>
+  </g>
+  <g class="walls" fill="none" stroke="#0a0a12" stroke-width="16">
+    <rect x="579" y="340" width="225" height="225"/>
+    <rect x="894" y="340" width="227" height="226"/>
+    <rect x="1206" y="340" width="225" height="225"/>
+    <rect x="573" y="632" width="225" height="224"/>
+    <rect x="1206" y="622" width="226" height="226"/>
+    <rect x="572" y="919" width="225" height="225"/>
+    <rect x="888" y="920" width="227" height="227"/>
+    <rect x="1200" y="920" width="225" height="224"/>
+    <rect x="567" y="1213" width="225" height="519"/>
+    <rect x="1041" y="1359" width="231" height="230"/>
+    <rect x="569" y="1791" width="225" height="225"/>
+    <rect x="881" y="1797" width="562" height="224"/>
+    <path d="M894 565L797 632M1120 565L1206 622M797 855L888 920M1206 848L1114 920"/>
+    <path d="M895 1215H1112V1288H978V1402H895Z"/>
+    <path d="M1202 1218H1416V1410H1334V1290H1202Z"/>
+    <path d="M1336 1535H1416V1716H1200V1644H1336Z"/>
+    <path d="M889 1532H971V1655H1103V1722H889Z"/>
+  </g>
+  <g class="labels" fill="#fff" font-family="Onest, sans-serif" font-weight="800" text-anchor="middle">
+    <g class="areas" font-size="150">
+      <text x="1005" y="795">TV</text>
+      <text x="1010" y="1015" font-size="108">TOP<tspan x="1010" dy="110">MID</tspan></text>
+      <text x="1010" y="1310">MID</text>
+      <text x="1155" y="1515" font-size="120">LIB</text>
+      <text x="1000" y="1645" font-size="108">BOT<tspan x="1000" dy="110">MID</tspan></text>
+    </g>
+    <g class="numbers" font-size="190">
+      <text x="1320" y="520">1</text>
+      <text x="1320" y="800">2</text>
+      <text x="1310" y="1100">3</text>
+      <text x="1360" y="1350">4</text>
+      <text x="1375" y="1700">5</text>
+      <text x="1160" y="1975">6</text>
+      <text x="680" y="1970">7</text>
+      <text x="680" y="1540">8</text>
+      <text x="685" y="1100">9</text>
+      <text x="685" y="810">10</text>
+      <text x="690" y="520">11</text>
+      <text x="1005" y="520">12</text>
+    </g>
+  </g>
+</svg>

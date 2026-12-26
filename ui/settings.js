@@ -1,11 +1,11 @@
 import { chordText, texts } from "./i18n.js";
+import { drawing, realms } from "./maps.js";
 
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => document.querySelectorAll(selector);
-const realms = await (await fetch("maps.json")).json();
 
 let { settings, settings_open, map, cannot_read, settings_key_taken } = await invoke("get_state");
 let error = settings_key_taken ? "key_taken" : null;
@@ -36,11 +36,9 @@ const tiles = realms.flatMap((realm, realmIndex) =>
   realm.maps.map(({ id, name }) => {
     const button = document.createElement("button");
     Object.assign(button, { type: "button", className: "tile" });
-    const image = new Image();
-    Object.assign(image, { alt: "", draggable: false, loading: "lazy" });
-    image.src = `maps/${id}-thumb.webp`;
     const label = document.createElement("span");
-    button.append(image, label);
+    button.append(label);
+    drawing(id).then((picture) => button.prepend(picture));
     // Choosing the current map again clears it.
     button.addEventListener("click", () => invoke("choose_map", { map: id === map ? null : id }));
     const words = [...Object.values(name), ...Object.values(realm.name)].join(" ").toLowerCase();

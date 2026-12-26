@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="200 400 1635 1605">
+  <title>The Shattered Square</title>
+  <g class="ground" fill="#8d95ec" stroke="#141424" stroke-width="5">
+    <path d="M225 425V1980H1810V425Z"/>
+  </g>
+  <g class="buildings" fill="#0a0a12">
+    <rect x="1290" y="620" width="340" height="275"/>
+    <rect x="335" y="1685" width="225" height="225"/>
+  </g>
+  <g class="labels" fill="#fff" font-family="Onest, sans-serif" font-weight="800" text-anchor="middle">
+    <g class="landmarks" font-size="200">
+      <text x="1460" y="830">M</text>
+      <text x="450" y="1870">S</text>
+    </g>
+    <g class="areas" font-size="150">
+      <text x="1000" y="1260">MID</text>
+    </g>
+    <g class="numbers" font-size="200">
+      <text x="1430" y="605">1</text>
+      <text x="1690" y="850">2</text>
+      <text x="1715" y="1275">3</text>
+      <text x="1700" y="1680">4</text>
+      <text x="1410" y="1930">5</text>
+      <text x="1020" y="1930">6</text>
+      <text x="630" y="1925">7</text>
+      <text x="355" y="1520">8</text>
+      <text x="355" y="1170">9</text>
+      <text x="365" y="820">10</text>
+      <text x="600" y="605">11</text>
+      <text x="1020" y="605">12</text>
+    </g>
+  </g>
+</svg>

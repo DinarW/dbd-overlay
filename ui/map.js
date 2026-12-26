@@ -1,31 +1,11 @@
 import { chordText, texts } from "./i18n.js";
+import { drawing, realms } from "./maps.js";
 
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
 
 const $ = (selector) => document.querySelector(selector);
-const realms = await (await fetch("maps.json")).json();
 const maps = new Map(realms.flatMap((realm) => realm.maps).map((map) => [map.id, map]));
-
-async function load(id, layer) {
-  const image = new Image();
-  image.alt = "";
-  image.className = layer;
-  image.src = `maps/${id}-${layer}.webp`;
-  await image.decode();
-  return image;
-}
-
-/** The map's two layers. */
-async function layers(id) {
-  const box = document.createElement("div");
-  box.className = "layers";
-  box.dataset.map = id;
-  const images = await Promise.all([load(id, "floor"), load(id, "marks")]);
-  box.style.setProperty("--ratio", images[0].naturalWidth / images[0].naturalHeight);
-  box.append(...images);
-  return box;
-}
 
 let wanted = null;
 
@@ -33,7 +13,7 @@ let wanted = null;
 async function showPicture(id) {
   if (id === wanted) return;
   wanted = id;
-  const next = id && (await layers(id));
+  const next = id && (await drawing(id));
   // The player may have chosen another map while this one was loading.
   if (id !== wanted) return;
   for (const old of $("#picture").children) {

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="155 360 1695 1695">
+  <title>Ormond Lake Mine</title>
+  <g class="ground" fill="#8d95ec" stroke="#141424" stroke-width="5">
+    <path d="M180 385V1760H450V2030H1550V1480H1825V385Z"/>
+  </g>
+  <g class="buildings" fill="#0a0a12">
+    <rect x="705" y="490" width="645" height="425"/>
+    <rect x="280" y="525" width="200" height="200"/>
+    <rect x="1210" y="1710" width="235" height="240"/>
+  </g>
+  <g class="labels" fill="#fff" font-family="Onest, sans-serif" font-weight="800" text-anchor="middle">
+    <g class="landmarks" font-size="200">
+      <text x="380" y="680" font-size="160">T</text>
+      <text x="1030" y="800" font-size="285">M</text>
+      <text x="1330" y="1900">S</text>
+    </g>
+    <g class="areas" font-size="150">
+      <text x="1030" y="1280">MID</text>
+    </g>
+    <g class="numbers" font-size="200">
+      <text x="1380" y="550">1</text>
+      <text x="1700" y="755">2</text>
+      <text x="1705" y="1155">3</text>
+      <text x="1490" y="1495">4</text>
+      <text x="980" y="1985">6</text>
+      <text x="580" y="1945">7</text>
+      <text x="305" y="1660">8</text>
+      <text x="280" y="1280">9</text>
+      <text x="330" y="965">10</text>
+      <text x="545" y="560">11</text>
+    </g>
+  </g>
+</svg>

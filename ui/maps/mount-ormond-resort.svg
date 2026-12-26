@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="70 335 1845 1850">
+  <title>Mount Ormond Resort</title>
+  <g class="ground" fill="#8d95ec" stroke="#141424" stroke-width="5">
+    <path d="M95 360V860H350V2160H1890V1655H1630V360Z"/>
+  </g>
+  <g class="buildings" fill="#0a0a12">
+    <rect x="1155" y="710" width="200" height="200"/>
+    <rect x="740" y="995" width="515" height="515"/>
+    <rect x="1540" y="1810" width="225" height="225"/>
+  </g>
+  <g class="labels" fill="#fff" font-family="Onest, sans-serif" font-weight="800" text-anchor="middle">
+    <g class="landmarks" font-size="200">
+      <text x="1255" y="865" font-size="160">H</text>
+      <text x="1000" y="1320">M</text>
+      <text x="1650" y="1990">S</text>
+    </g>
+    <g class="numbers" font-size="200">
+      <text x="1355" y="570">1</text>
+      <text x="1515" y="860">2</text>
+      <text x="1515" y="1260">3</text>
+      <text x="1525" y="1640">4</text>
+      <text x="1465" y="2060">5</text>
+      <text x="1105" y="2105">6</text>
+      <text x="560" y="2100">7</text>
+      <text x="455" y="1710">8</text>
+      <text x="430" y="1260">9</text>
+      <text x="430" y="880">10</text>
+      <text x="365" y="535">11</text>
+      <text x="950" y="525">12</text>
+    </g>
+  </g>
+</svg>

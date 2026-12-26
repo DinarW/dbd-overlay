@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="20 225 1950 1955">
+  <title>Dead Dawg Saloon</title>
+  <g class="ground" fill="#8d95ec" stroke="#141424" stroke-width="5">
+    <path d="M45 250V2155H1945V565H1305V250Z"/>
+  </g>
+  <g class="buildings" fill="#0a0a12">
+    <rect x="690" y="710" width="140" height="285"/>
+    <rect x="1230" y="720" width="565" height="565"/>
+    <rect x="620" y="1090" width="225" height="225"/>
+  </g>
+  <g class="walls" fill="none" stroke="#0a0a12" stroke-width="12">
+    <path d="M871 667V1333H166"/>
+    <path d="M1187 667V1333H1850"/>
+    <rect x="227" y="1104" width="306" height="186"/>
+    <path d="M160 1653H1851"/>
+    <rect x="440" y="1713" width="1352" height="275"/>
+  </g>
+  <g class="labels" fill="#fff" font-family="Onest, sans-serif" font-weight="800" text-anchor="middle">
+    <g class="landmarks" font-size="200">
+      <text x="760" y="910" font-size="160">P</text>
+      <text x="1510" y="1070">M</text>
+      <text x="730" y="1270">S</text>
+      <text x="275" y="1865" font-size="160">T</text>
+    </g>
+    <g class="numbers" font-size="200">
+      <text x="1525" y="710">1</text>
+      <text x="1865" y="1100">2</text>
+      <text x="1845" y="1545">3</text>
+      <text x="1850" y="1940">4</text>
+      <text x="1505" y="2145">5</text>
+      <text x="1000" y="2145">6</text>
+      <text x="595" y="2140">7</text>
+      <text x="200" y="2095">8</text>
+      <text x="240" y="1565">9</text>
+      <text x="295" y="1020">10</text>
+      <text x="310" y="535">11</text>
+      <text x="960" y="465">12</text>
+    </g>
+  </g>
+</svg>

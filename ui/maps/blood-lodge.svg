@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="140 205 1695 1970">
+  <title>Blood Lodge</title>
+  <g class="ground" fill="#8d95ec" stroke="#141424" stroke-width="5">
+    <path d="M165 505V2150H1550V1870H1810V230H720V505Z"/>
+  </g>
+  <g class="buildings" fill="#0a0a12">
+    <rect x="890" y="1030" width="225" height="225"/>
+    <rect x="510" y="1760" width="225" height="225"/>
+  </g>
+  <g class="labels" fill="#fff" font-family="Onest, sans-serif" font-weight="800" text-anchor="middle">
+    <g class="landmarks" font-size="200">
+      <text x="1000" y="1210">M</text>
+      <text x="620" y="1940">S</text>
+    </g>
+    <g class="numbers" font-size="200">
+      <text x="1525" y="465">1</text>
+      <text x="1660" y="770">2</text>
+      <text x="1665" y="1175">3</text>
+      <text x="1660" y="1645">4</text>
+      <text x="1390" y="2055">5</text>
+      <text x="965" y="2115">6</text>
+      <text x="585" y="2135">7</text>
+      <text x="310" y="1830">8</text>
+      <text x="310" y="1370">9</text>
+      <text x="360" y="915">10</text>
+      <text x="690" y="670">11</text>
+      <text x="1080" y="465">12</text>
+    </g>
+  </g>
+</svg>

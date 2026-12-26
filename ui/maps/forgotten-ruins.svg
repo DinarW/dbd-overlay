@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="100 340 1780 1780">
+  <title>Forgotten Ruins</title>
+  <g class="ground" fill="#8d95ec" stroke="#141424" stroke-width="5">
+    <path d="M475 365V1060H125V2095H1855V365Z"/>
+  </g>
+  <g class="buildings" fill="#0a0a12">
+    <rect x="1110" y="540" width="510" height="515"/>
+    <rect x="255" y="1775" width="225" height="225"/>
+  </g>
+  <g class="labels" fill="#fff" font-family="Onest, sans-serif" font-weight="800" text-anchor="middle">
+    <g class="landmarks" font-size="200">
+      <text x="1365" y="870">M</text>
+      <text x="370" y="1960">S</text>
+    </g>
+    <g class="areas" font-size="150">
+      <text x="1000" y="1525">MID</text>
+    </g>
+    <g class="numbers" font-size="200">
+      <text x="1690" y="555">1</text>
+      <text x="1755" y="915">2</text>
+      <text x="1740" y="1315">3</text>
+      <text x="1690" y="1770">4</text>
+      <text x="1480" y="2060">5</text>
+      <text x="1060" y="2060">6</text>
+      <text x="590" y="2060">7</text>
+      <text x="255" y="1655">8</text>
+      <text x="430" y="1245">9</text>
+      <text x="660" y="905">10</text>
+      <text x="660" y="540">11</text>
+      <text x="1195" y="520">12</text>
+    </g>
+  </g>
+</svg>

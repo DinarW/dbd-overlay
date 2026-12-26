@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="40 265 1910 1915">
+  <title>Sanctum of Wrath</title>
+  <g class="ground" fill="#8d95ec" stroke="#141424" stroke-width="5">
+    <path d="M330 290V1080H605V1365H65V2155H1660V1365H1390V1080H1925V290Z"/>
+  </g>
+  <g class="buildings" fill="#0a0a12">
+    <rect x="1025" y="355" width="245" height="245"/>
+    <rect x="1625" y="770" width="225" height="225"/>
+    <rect x="810" y="905" width="375" height="615"/>
+    <rect x="710" y="1840" width="245" height="245"/>
+    <rect x="1370" y="1855" width="225" height="225"/>
+  </g>
+  <g class="labels" fill="#fff" font-family="Onest, sans-serif" font-weight="800" text-anchor="middle">
+    <g class="landmarks" font-size="200">
+      <text x="1150" y="535" font-size="160">P</text>
+      <text x="1740" y="950">S</text>
+      <text x="1000" y="1280">M</text>
+      <text x="830" y="2020" font-size="160">P</text>
+      <text x="1480" y="2040">S</text>
+    </g>
+    <g class="areas" font-size="150">
+      <text x="1035" y="740" font-size="118">TOP<tspan x="1035" dy="110">MID</tspan></text>
+      <text x="995" y="1675" font-size="118">BOT<tspan x="995" dy="110">MID</tspan></text>
+    </g>
+    <g class="numbers" font-size="200">
+      <text x="1595" y="495">1</text>
+      <text x="1545" y="955">2</text>
+      <text x="1320" y="1280">3</text>
+      <text x="1495" y="1600">4</text>
+      <text x="1320" y="2110">5</text>
+      <text x="1030" y="2110">6</text>
+      <text x="310" y="2085">7</text>
+      <text x="300" y="1595">8</text>
+      <text x="710" y="1280">9</text>
+      <text x="480" y="995">10</text>
+      <text x="480" y="520">11</text>
+      <text x="900" y="475">12</text>
+    </g>
+  </g>
+</svg>

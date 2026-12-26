@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="30 325 1935 1665">
+  <title>Eyrie of Crows</title>
+  <g class="ground" fill="#8d95ec" stroke="#141424" stroke-width="5">
+    <path d="M325 350V895H55V1965H1670V1695H1940V620H1395V350Z"/>
+  </g>
+  <g class="buildings" fill="#0a0a12">
+    <rect x="755" y="440" width="410" height="410"/>
+    <rect x="140" y="1665" width="225" height="225"/>
+  </g>
+  <g class="labels" fill="#fff" font-family="Onest, sans-serif" font-weight="800" text-anchor="middle">
+    <g class="landmarks" font-size="200">
+      <text x="960" y="715">M</text>
+      <text x="250" y="1850">S</text>
+    </g>
+    <g class="areas" font-size="150">
+      <text x="1000" y="1340">MID</text>
+    </g>
+    <g class="numbers" font-size="200">
+      <text x="1290" y="630">1</text>
+      <text x="1705" y="850">2</text>
+      <text x="1755" y="1205">3</text>
+      <text x="1640" y="1610">4</text>
+      <text x="1370" y="1890">5</text>
+      <text x="960" y="1890">6</text>
+      <text x="550" y="1890">7</text>
+      <text x="140" y="1605">8</text>
+      <text x="170" y="1230">9</text>
+      <text x="455" y="925">10</text>
+      <text x="460" y="555">11</text>
+      <text x="955" y="500">12</text>
+    </g>
+  </g>
+</svg>

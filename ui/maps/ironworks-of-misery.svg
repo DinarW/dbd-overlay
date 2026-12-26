@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="195 320 1600 1860">
+  <title>Ironworks of Misery</title>
+  <g class="ground" fill="#8d95ec" stroke="#141424" stroke-width="5">
+    <path d="M220 345V1900H480V2155H1510V1900H1770V345Z"/>
+  </g>
+  <g class="buildings" fill="#0a0a12">
+    <rect x="905" y="620" width="450" height="450"/>
+    <rect x="380" y="630" width="270" height="270"/>
+    <rect x="1165" y="1590" width="270" height="270"/>
+    <rect x="585" y="1845" width="225" height="225"/>
+  </g>
+  <g class="labels" fill="#fff" font-family="Onest, sans-serif" font-weight="800" text-anchor="middle">
+    <g class="landmarks" font-size="200">
+      <text x="515" y="815" font-size="140">WT</text>
+      <text x="1130" y="915">M</text>
+      <text x="1300" y="1775" font-size="140">WT</text>
+      <text x="700" y="2030">S</text>
+    </g>
+    <g class="areas" font-size="150">
+      <text x="1000" y="1385">MID</text>
+    </g>
+    <g class="numbers" font-size="200">
+      <text x="1490" y="525">1</text>
+      <text x="1665" y="785">2</text>
+      <text x="1665" y="1155">3</text>
+      <text x="1650" y="1480">4</text>
+      <text x="1590" y="1865">5</text>
+      <text x="1020" y="2100">6</text>
+      <text x="460" y="1855">7</text>
+      <text x="350" y="1590">8</text>
+      <text x="300" y="1295">9</text>
+      <text x="325" y="955">10</text>
+      <text x="490" y="555">11</text>
+      <text x="1070" y="505">12</text>
+    </g>
+  </g>
+</svg>

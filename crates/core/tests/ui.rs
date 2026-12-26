@@ -3,6 +3,7 @@
 use overlay_core::{
     keys::KeyError,
     layout::{Position, DRAWER_CLOSING, MAP_CLOSING},
+    maps,
     overlay::Overlay,
     settings::{Language, SaveError, Settings, OPACITY, SIZE},
     visible::{AutoOpen, BRIEFLY},
@@ -128,5 +129,27 @@ fn the_screens_know_everything_they_get() {
             words.into_iter().any(|word| word == name)
         };
         assert!(known(MAP_CODE) || known(SETTINGS_CODE), "{name}");
+    }
+}
+
+#[test]
+fn every_drawing_fits_the_screens() {
+    for map in maps::realms().iter().flat_map(|realm| &realm.maps) {
+        let file = format!(
+            "{}/../../ui/maps/{}.svg",
+            env!("CARGO_MANIFEST_DIR"),
+            map.id
+        );
+        let drawing = std::fs::read_to_string(&file).unwrap();
+        for class in ["ground", "labels", "numbers"] {
+            let group = format!("<g class=\"{class}\"");
+            assert_eq!(drawing.matches(&group).count(), 1, "{class} in {file}");
+        }
+        assert!(drawing.contains(" viewBox=\""), "{file}");
+        // The app's security rules block the first. The second would clash,
+        // because a map can be on the screen more than once.
+        for attribute in [" style=", " id="] {
+            assert!(!drawing.contains(attribute), "{attribute} in {file}");
+        }
     }
 }

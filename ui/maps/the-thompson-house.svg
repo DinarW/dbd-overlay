@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="25 250 1945 1950">
+  <title>The Thompson House</title>
+  <g class="ground" fill="#8d95ec" stroke="#141424" stroke-width="5">
+    <path d="M50 275V1075H320V1895H1140V2175H1670V1075H1945V275Z"/>
+  </g>
+  <g class="buildings" fill="#0a0a12">
+    <rect x="745" y="455" width="505" height="500"/>
+    <rect x="620" y="1535" width="260" height="260"/>
+    <rect x="1290" y="1835" width="220" height="220"/>
+  </g>
+  <g class="labels" fill="#fff" font-family="Onest, sans-serif" font-weight="800" text-anchor="middle">
+    <g class="landmarks" font-size="200">
+      <text x="1000" y="775">M</text>
+      <text x="750" y="1715" font-size="138">C|H</text>
+      <text x="1400" y="2015">S</text>
+    </g>
+    <g class="numbers" font-size="200">
+      <text x="1700" y="510">1</text>
+      <text x="1785" y="955">2</text>
+      <text x="1590" y="1240">3</text>
+      <text x="1575" y="1565">4</text>
+      <text x="1425" y="1795">5</text>
+      <text x="1040" y="1865">6</text>
+      <text x="485" y="1865">7</text>
+      <text x="430" y="1535">8</text>
+      <text x="415" y="1195">9</text>
+      <text x="175" y="850">10</text>
+      <text x="415" y="450">11</text>
+      <text x="1000" y="435">12</text>
+    </g>
+  </g>
+</svg>

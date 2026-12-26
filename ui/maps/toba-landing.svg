@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="90 420 1815 1570">
+  <title>Toba Landing</title>
+  <g class="ground" fill="#8d95ec" stroke="#141424" stroke-width="5">
+    <path d="M115 445V1345L750 1965H1880V1090L1495 715H1020L750 445Z"/>
+  </g>
+  <g class="buildings" fill="#0a0a12">
+    <rect x="755" y="885" width="475" height="475"/>
+    <rect x="765" y="1615" width="225" height="225"/>
+  </g>
+  <g class="labels" fill="#fff" font-family="Onest, sans-serif" font-weight="800" text-anchor="middle">
+    <g class="landmarks" font-size="200">
+      <text x="990" y="1235" font-size="325">M</text>
+      <text x="880" y="1800">S</text>
+    </g>
+    <g class="numbers" font-size="200">
+      <text x="1330" y="890">1</text>
+      <text x="1600" y="1055">2</text>
+      <text x="1775" y="1365">3</text>
+      <text x="1725" y="1680">4</text>
+      <text x="1535" y="1940">5</text>
+      <text x="1120" y="1950">6</text>
+      <text x="650" y="1770">7</text>
+      <text x="400" y="1525">8</text>
+      <text x="215" y="1235">9</text>
+      <text x="255" y="890">10</text>
+      <text x="485" y="635">11</text>
+      <text x="920" y="865">12</text>
+    </g>
+  </g>
+</svg>

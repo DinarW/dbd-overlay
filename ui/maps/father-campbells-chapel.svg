@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="265 250 1465 1950">
+  <title>Father Campbell's Chapel</title>
+  <g class="ground" fill="#8d95ec" stroke="#141424" stroke-width="5">
+    <path d="M765 275V990H530V1470H290V1935H530V2175H1230V1935H1470V1695H1705V515H1470V275Z"/>
+  </g>
+  <g class="buildings" fill="#0a0a12">
+    <rect x="890" y="990" width="480" height="475"/>
+    <rect x="595" y="1895" width="225" height="220"/>
+  </g>
+  <g class="labels" fill="#fff" font-family="Onest, sans-serif" font-weight="800" text-anchor="middle">
+    <g class="landmarks" font-size="200">
+      <text x="1130" y="1300">M</text>
+      <text x="710" y="2075">S</text>
+    </g>
+    <g class="numbers" font-size="200">
+      <text x="1405" y="630">1</text>
+      <text x="1615" y="845">2</text>
+      <text x="1615" y="1220">3</text>
+      <text x="1615" y="1535">4</text>
+      <text x="1350" y="1865">5</text>
+      <text x="960" y="2145">6</text>
+      <text x="505" y="1795">7</text>
+      <text x="660" y="1480">8</text>
+      <text x="680" y="1180">9</text>
+      <text x="890" y="860">10</text>
+      <text x="865" y="590">11</text>
+      <text x="1130" y="450">12</text>
+    </g>
+  </g>
+</svg>

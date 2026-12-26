@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="304 317 1425 1841">
+  <title>The Underground Complex</title>
+  <g class="ground" fill="#8d95ec" stroke="#141424" stroke-width="5">
+    <path d="M863 342H1248V625H863Z"/>
+    <path d="M825 640H1248V759H1526V1353L1566 1393H1597L1636 1354H1704V1498H1636L1597 1457H1566L1526 1499V2093H1208V2133H1103V1736H932V2093H508V1498L466 1454H436L399 1494H329V1350H399L436 1390H466L508 1348V759H825Z"/>
+  </g>
+  <g class="walls" fill="none" stroke="#0a0a12" stroke-width="18">
+    <path d="M936 640V750"/>
+    <path d="M1136 640V1345L1096 1386H938L898 1345V750H1136M898 831H1136"/>
+    <path d="M938 1466H1096L1136 1506V1703H898V1506Z"/>
+    <path d="M622 831H817V1024L777 1068H622L580 1026V873Z"/>
+    <path d="M1216 831H1411L1453 873V1026L1411 1068H1258L1216 1026Z"/>
+    <path d="M622 1149H776L818 1191V1704H622L580 1662V1191Z"/>
+    <path d="M1258 1149H1411L1453 1191V1662L1411 1704H1216V1191Z"/>
+    <path d="M817 2093V1784H622L581 1826V1979L622 2021H817"/>
+    <path d="M1216 1784H1411L1453 1826V1979L1411 2021H1216Z"/>
+  </g>
+  <g class="stairs" fill="none" stroke="#0a0a12" stroke-width="9">
+    <path d="M870 1745H932M870 1765H932M870 1785H932M870 1805H932M870 1825H932M870 1845H932M870 1865H932"/>
+    <path d="M1103 1960H1163M1103 1980H1163M1103 2000H1163M1103 2020H1163M1103 2040H1163M1103 2060H1163M1103 2080H1163"/>
+    <path d="M920 342V394M940 342V394M960 342V394M980 342V394M1000 342V394M1020 342V394M1040 342V394"/>
+  </g>
+  <g class="labels" fill="#fff" font-family="Onest, sans-serif" font-weight="800" text-anchor="middle">
+    <g class="areas" font-size="150">
+      <text x="1020" y="935" font-size="108">TOP<tspan x="1020" dy="110">MID</tspan></text>
+      <text x="1020" y="1580" font-size="108">BOT<tspan x="1020" dy="110">MID</tspan></text>
+    </g>
+    <g class="numbers" font-size="180">
+      <text x="1335" y="1010">1</text>
+      <text x="1340" y="1310">2</text>
+      <text x="1475" y="1490">3</text>
+      <text x="1330" y="1660">4</text>
+      <text x="1335" y="1965">5</text>
+      <text x="700" y="1965">7</text>
+      <text x="695" y="1675">8</text>
+      <text x="560" y="1490">9</text>
+      <text x="705" y="1310">10</text>
+      <text x="700" y="1010">11</text>
+      <text x="1055" y="545">12</text>
+    </g>
+  </g>
+</svg>

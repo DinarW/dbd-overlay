@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 450 2000 1510">
+  <title>Wreckers' Yard</title>
+  <g class="ground" fill="#8d95ec" stroke="#141424" stroke-width="5">
+    <path d="M515 475V720H270V965H25V1445H270V1935H1485V1690H1730V1445H1975V965H1485V475Z"/>
+  </g>
+  <g class="buildings" fill="#0a0a12">
+    <rect x="890" y="1090" width="225" height="220"/>
+  </g>
+  <g class="labels" fill="#fff" font-family="Onest, sans-serif" font-weight="800" text-anchor="middle">
+    <g class="landmarks" font-size="200">
+      <text x="1000" y="1270">S</text>
+    </g>
+    <g class="areas" font-size="150">
+      <text x="1005" y="895" font-size="118">TOP<tspan x="1005" dy="110">MID</tspan></text>
+      <text x="1005" y="1475" font-size="118">BOT<tspan x="1005" dy="110">MID</tspan></text>
+    </g>
+    <g class="numbers" font-size="200">
+      <text x="1325" y="685">1</text>
+      <text x="1410" y="1065">2</text>
+      <text x="1765" y="1275">3</text>
+      <text x="1575" y="1630">4</text>
+      <text x="1345" y="1865">5</text>
+      <text x="960" y="1905">6</text>
+      <text x="650" y="1865">7</text>
+      <text x="380" y="1630">8</text>
+      <text x="220" y="1275">9</text>
+      <text x="430" y="920">10</text>
+      <text x="665" y="685">11</text>
+      <text x="1000" y="665">12</text>
+    </g>
+  </g>
+</svg>

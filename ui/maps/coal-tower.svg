@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="285 220 1415 1965">
+  <title>Coal Tower</title>
+  <g class="ground" fill="#8d95ec" stroke="#141424" stroke-width="5">
+    <path d="M310 245V1885H590V2160H1400V1885H1675V245Z"/>
+  </g>
+  <g class="buildings" fill="#0a0a12">
+    <rect x="845" y="400" width="310" height="315"/>
+    <rect x="660" y="1270" width="255" height="250"/>
+    <rect x="1010" y="1845" width="225" height="225"/>
+  </g>
+  <g class="labels" fill="#fff" font-family="Onest, sans-serif" font-weight="800" text-anchor="middle">
+    <g class="landmarks" font-size="200">
+      <text x="1000" y="630">M</text>
+      <text x="790" y="1445" font-size="140">WT</text>
+      <text x="1120" y="2030">S</text>
+    </g>
+    <g class="areas" font-size="150">
+      <text x="990" y="1080">MID</text>
+    </g>
+    <g class="numbers" font-size="200">
+      <text x="1530" y="440">1</text>
+      <text x="1560" y="785">2</text>
+      <text x="1565" y="1135">3</text>
+      <text x="1550" y="1480">4</text>
+      <text x="1510" y="1815">5</text>
+      <text x="780" y="2100">6</text>
+      <text x="475" y="1795">7</text>
+      <text x="470" y="1430">8</text>
+      <text x="470" y="1110">9</text>
+      <text x="495" y="760">10</text>
+      <text x="490" y="440">11</text>
+      <text x="1010" y="390">12</text>
+    </g>
+  </g>
+</svg>

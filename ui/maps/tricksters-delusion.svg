@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="108 290 1807 1740">
+  <title>Trickster's Delusion</title>
+  <g class="ground" fill="#8d95ec" stroke="#141424" stroke-width="5">
+    <path d="M260 497H503L565 467H907V347H1208V375H1490V315H1735L1795 375H1858V1485H1890V2005H195V1450L133 1392V650L260 532Z"/>
+  </g>
+  <g class="dim" fill="#0a0a12" fill-opacity="0.35">
+    <rect x="250" y="615" width="250" height="347"/>
+    <rect x="221" y="1051" width="186" height="186"/>
+    <rect x="1304" y="1760" width="218" height="159"/>
+    <path d="M628 561L930 561L930 774L868 835L628 835Z"/>
+    <path d="M654 928L901 928L960 986L960 1237L472 1237L472 1051L654 1051Z"/>
+    <path d="M1149 1082L1305 1082L1305 1300L1395 1300L1395 1361L1551 1361L1551 1668L1305 1668L1242 1603L1242 1298L1149 1298Z"/>
+    <path d="M1397 1113L1458 1052L1798 1052L1798 1205L1769 1205L1769 1483L1644 1483L1644 1205L1397 1205Z"/>
+    <path d="M1613 1637L1675 1575L1798 1575L1798 1884L1613 1884Z"/>
+  </g>
+  <g class="buildings" fill="#0a0a12">
+    <path d="M1213 528L1735 528L1735 925L1302 925L1213 836Z"/>
+    <rect x="285" y="1330" width="250" height="250"/>
+  </g>
+  <g class="labels" fill="#fff" font-family="Onest, sans-serif" font-weight="800" text-anchor="middle">
+    <g class="landmarks" font-size="180">
+      <text x="1490" y="770">M</text>
+      <text x="430" y="1520">S</text>
+    </g>
+    <g class="small" font-size="85">
+      <text x="880" y="1580">MARKET</text>
+    </g>
+    <g class="numbers" font-size="180">
+      <text x="1545" y="460">1</text>
+      <text x="1765" y="745">2</text>
+      <text x="1775" y="1110">3</text>
+      <text x="1780" y="1600">4</text>
+      <text x="1460" y="1940">5</text>
+      <text x="1000" y="1960">6</text>
+      <text x="490" y="1920">7</text>
+      <text x="260" y="1490">8</text>
+      <text x="210" y="1100">9</text>
+      <text x="310" y="740">10</text>
+      <text x="665" y="625">11</text>
+      <text x="1030" y="500">12</text>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,67 @@
+/* The look of the map drawings in `maps`. A realm can have its own colors:
+   set these again for [data-realm="its id"]. */
+:root {
+  --map-ground: #8d95ec;
+  --map-outline: #141424;
+  --map-building: #0a0a12;
+  --map-wall: #0a0a12;
+  --map-number: #fff;
+  /* Letters on buildings, such as M for the main building. */
+  --map-landmark: #fff;
+  /* Words for parts of the ground, such as MID. */
+  --map-area: #fff;
+  /* The shadow that keeps text readable on any ground. */
+  --map-halo: rgb(38 40 72 / 85%);
+}
+
+/* --opacity is the player's setting. It mostly fades the ground, so walls and
+   numbers stay readable. */
+.map {
+  --marks: calc(0.8 + 0.2 * var(--opacity, 1));
+}
+
+.map .ground {
+  fill: var(--map-ground);
+  fill-opacity: var(--opacity, 1);
+  stroke: var(--map-outline);
+  stroke-opacity: var(--marks);
+}
+
+/* Parts of the ground that differ a little. The second takes the buildings'
+   color, so that it also shows on a dark ground. */
+.map .light {
+  fill-opacity: calc(0.38 * var(--opacity, 1));
+}
+
+.map .dim {
+  fill: var(--map-building);
+  fill-opacity: calc(0.35 * var(--opacity, 1));
+}
+
+.map :is(.buildings, .walls, .stairs, .steps, .labels) {
+  opacity: var(--marks);
+}
+
+.map .buildings {
+  fill: var(--map-building);
+}
+
+.map :is(.walls, .stairs) {
+  stroke: var(--map-wall);
+}
+
+.map .labels {
+  filter: drop-shadow(0 0 9px var(--map-halo)) drop-shadow(0 0 3px var(--map-halo));
+}
+
+.map .numbers {
+  fill: var(--map-number);
+}
+
+.map .landmarks {
+  fill: var(--map-landmark);
+}
+
+.map :is(.areas, .small) {
+  fill: var(--map-area);
+}

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="375 205 1250 1975">
+  <title>Suffocation Pit</title>
+  <g class="ground" fill="#8d95ec" stroke="#141424" stroke-width="5">
+    <path d="M400 230V2155H1600V230Z"/>
+  </g>
+  <g class="buildings" fill="#0a0a12">
+    <rect x="820" y="365" width="365" height="370"/>
+    <rect x="1245" y="935" width="245" height="245"/>
+    <rect x="1115" y="1525" width="245" height="245"/>
+    <rect x="890" y="1800" width="225" height="225"/>
+  </g>
+  <g class="walls" fill="none" stroke="#0a0a12" stroke-width="14">
+    <path d="M400 1191H878"/>
+    <path d="M1351 1434H1600"/>
+  </g>
+  <g class="labels" fill="#fff" font-family="Onest, sans-serif" font-weight="800" text-anchor="middle">
+    <g class="landmarks" font-size="200">
+      <text x="1000" y="620">M</text>
+      <text x="1370" y="1105" font-size="140">WT</text>
+      <text x="1240" y="1695" font-size="140">WT</text>
+      <text x="1000" y="1980">S</text>
+    </g>
+    <g class="areas" font-size="150">
+      <text x="1000" y="945" font-size="118">TOP<tspan x="1000" dy="110">MID</tspan></text>
+      <text x="1015" y="1340">MID</text>
+      <text x="985" y="1605" font-size="118">BOT<tspan x="985" dy="110">MID</tspan></text>
+    </g>
+    <g class="numbers" font-size="200">
+      <text x="1410" y="480">1</text>
+      <text x="1490" y="850">2</text>
+      <text x="1490" y="1370">3</text>
+      <text x="1440" y="1690">4</text>
+      <text x="1425" y="2095">5</text>
+      <text x="885" y="2125">6</text>
+      <text x="560" y="2095">7</text>
+      <text x="505" y="1715">8</text>
+      <text x="555" y="1370">9</text>
+      <text x="560" y="990">10</text>
+      <text x="575" y="510">11</text>
+      <text x="1010" y="405">12</text>
+    </g>
+  </g>
+</svg>

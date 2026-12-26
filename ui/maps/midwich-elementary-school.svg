@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="90 190 1790 1700">
+  <title>Midwich Elementary School</title>
+  <g class="ground" fill="#8d95ec" stroke="#141424" stroke-width="5">
+    <path d="M115 215V1865H1855V215Z"/>
+  </g>
+  <g class="buildings" fill="#0a0a12">
+    <rect x="1105" y="1135" width="280" height="280"/>
+  </g>
+  <g class="walls" fill="none" stroke="#0a0a12" stroke-width="16">
+    <path d="M415 215V1865"/>
+    <path d="M115 500H415"/>
+    <path d="M115 1040H415"/>
+    <path d="M115 1585H415"/>
+    <path d="M115 1720H415"/>
+    <path d="M555 215V507H1855"/>
+    <path d="M850 215V507"/>
+    <path d="M1140 215V507"/>
+    <path d="M1567 507V1865"/>
+    <path d="M1567 1050H1855"/>
+    <path d="M1567 1590H1855"/>
+    <path d="M928 647H560V1449H926"/>
+    <path d="M1070 647H1425V1449H1067"/>
+    <path d="M560 1865V1595H1420V1865"/>
+    <path d="M848 1595V1865"/>
+    <path d="M1135 1595V1865"/>
+  </g>
+  <g class="stairs" fill="none" stroke="#0a0a12" stroke-width="9">
+    <path d="M303 248V460M326 269V447M348 282V433M368 304V416M387 325V401"/>
+    <path d="M1588 1690V1767M1608 1676V1787M1627 1658V1809M1649 1645V1823M1672 1632V1842"/>
+  </g>
+  <g class="labels" fill="#fff" font-family="Onest, sans-serif" font-weight="800" text-anchor="middle">
+    <g class="landmarks" font-size="200">
+      <text x="1245" y="1335" font-size="165">CT</text>
+    </g>
+    <g class="numbers" font-size="220">
+      <text x="1355" y="425">1</text>
+      <text x="1710" y="430">2</text>
+      <text x="1710" y="855">3</text>
+      <text x="1710" y="1395">4</text>
+      <text x="1280" y="1805">5</text>
+      <text x="990" y="1805">6</text>
+      <text x="705" y="1805">7</text>
+      <text x="265" y="1800">8</text>
+      <text x="265" y="1390">9</text>
+      <text x="265" y="845">10</text>
+      <text x="700" y="440">11</text>
+      <text x="995" y="440">12</text>
+    </g>
+  </g>
+</svg>
