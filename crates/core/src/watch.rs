@@ -12,6 +12,11 @@ use std::time::{Duration, Instant};
 const ALERT: Duration = Duration::from_secs(60);
 /// The longest time without reading, in case a title goes unnoticed.
 const FALLBACK: Duration = Duration::from_secs(5);
+/// A black bar that stays this long belongs to a loading screen or to the scene
+/// at the start of a match.
+const SCENE: Duration = Duration::from_secs(3);
+/// Pictures are read about once a second, even while they are taken more often.
+const BETWEEN_READS: Duration = Duration::from_millis(900);
 
 #[derive(Default)]
 pub struct Watch {
@@ -19,12 +24,40 @@ pub struct Watch {
     watching: bool,
     alert_until: Option<Instant>,
     last_read: Option<Instant>,
+    /// A map was seen once and has to be checked right away.
+    unsure: bool,
+    /// When the black bar appeared that is there now.
+    bar_since: Option<Instant>,
+    /// Whether the map was found since then.
+    found: bool,
 }
 
 impl Watch {
     /// The game can't be seen, so the start of a match may be missed.
     pub fn lose_sight(&mut self) {
         self.watching = false;
+        self.bar_since = None;
+    }
+
+    /// Takes into account whether there is a black bar. Returns true when a
+    /// scene has just ended in which no map was found. The next match may have
+    /// started then.
+    pub fn see_bar(&mut self, bar: bool, now: Instant) -> bool {
+        if bar {
+            if self.bar_since.is_none() {
+                self.bar_since = Some(now);
+                self.found = false;
+            }
+            return false;
+        }
+        let since = self.bar_since.take();
+        !self.found && since.is_some_and(|since| now.duration_since(since) >= SCENE)
+    }
+
+    /// Whether a title may be on screen that wasn't read yet. It is worth taking
+    /// more pictures then.
+    pub fn is_searching(&self) -> bool {
+        self.bar_since.is_some() && !self.found
     }
 
     /// Whether to read this picture. `bar` tells whether it has a black bar, and
@@ -35,10 +68,13 @@ impl Watch {
         }
         self.watching = true;
         let alert = self.alert_until.is_some_and(|until| now < until);
-        let overdue = self
-            .last_read
-            .is_none_or(|last| now.duration_since(last) >= FALLBACK);
-        let read = alert || overdue || bar || has_large_text(prepared, width);
+        let waited = |time| {
+            self.last_read
+                .is_none_or(|last| now.duration_since(last) >= time)
+        };
+        let promising = || alert || bar || has_large_text(prepared, width);
+        let read = self.unsure || waited(FALLBACK) || waited(BETWEEN_READS) && promising();
+        self.unsure = false;
         if read {
             self.last_read = Some(now);
         }
@@ -47,6 +83,8 @@ impl Watch {
 
     /// Takes into account what the reader found.
     pub fn found(&mut self, sighting: Sighting, now: Instant) {
+        self.unsure = sighting == Sighting::Unsure;
+        self.found |= !self.unsure;
         self.alert_until = match sighting {
             Sighting::Unsure => self.alert_until.max(Some(now + CONFIRM_WITHIN)),
             // The map is known until the next match.
@@ -71,22 +109,47 @@ pub fn has_black_bar(bgra: &[u8], width: usize) -> bool {
     black * 100 >= bottom.len() * 98
 }
 
+/// Whether this could be the bottom of the match details: a line of text and
+/// hardly anything else. `prepared` has dark text on white.
+pub fn has_lone_text(prepared: &[u8], width: usize) -> bool {
+    /// A line has a realm and a map, so it is never short.
+    const STROKES: usize = 12;
+    /// Letters are about 27 rows high, or 19 with a small interface scale.
+    const BLOCK: usize = 14;
+    const ROWS: usize = 9;
+    /// In percent. The two lines cover less than 2.
+    const MOST_INK: usize = 5;
+    let ink = prepared.iter().filter(|pixel| **pixel < 128).count();
+    ink * 100 <= prepared.len() * MOST_INK && has_text_rows(prepared, width, STROKES, BLOCK, ROWS)
+}
+
 /// Whether there could be a line of letters as large as in a title: several
 /// rows in a block that each cross many thin strokes. `prepared` has dark text
 /// on white.
-fn has_large_text(prepared: &[u8], width: usize) -> bool {
+pub fn has_large_text(prepared: &[u8], width: usize) -> bool {
     /// The shortest map name crosses at least 9.
     const STROKES: usize = 5;
     /// Letters of the smallest title are 22 rows high. Not every row of a
     /// letter crosses all of its strokes.
     const BLOCK: usize = 16;
     const ROWS: usize = 12;
+    has_text_rows(prepared, width, STROKES, BLOCK, ROWS)
+}
+
+/// Whether enough rows in a block cross that many strokes.
+fn has_text_rows(
+    prepared: &[u8],
+    width: usize,
+    strokes: usize,
+    block: usize,
+    enough: usize,
+) -> bool {
     let rows: Vec<bool> = prepared
         .chunks_exact(width)
-        .map(|row| count_strokes(row) >= STROKES)
+        .map(|row| count_strokes(row) >= strokes)
         .collect();
-    rows.windows(BLOCK)
-        .any(|block| block.iter().filter(|crosses| **crosses).count() >= ROWS)
+    rows.windows(block)
+        .any(|block| block.iter().filter(|crosses| **crosses).count() >= enough)
 }
 
 /// The number of thin dark stretches in a row of pixels.
@@ -148,6 +211,15 @@ mod tests {
     }
 
     #[test]
+    fn match_details_are_text_on_an_empty_ground() {
+        // 15 letters in 13 rows cover 5 percent of this small picture.
+        assert!(has_lone_text(&strokes(15, 13), WIDTH));
+        assert!(!has_lone_text(&strokes(6, 13), WIDTH), "too short");
+        assert!(!has_lone_text(&strokes(15, 45), WIDTH), "too much");
+        assert!(!has_lone_text(&vec![255; WIDTH * HEIGHT], WIDTH));
+    }
+
+    #[test]
     fn ordinary_scenes_are_rarely_read() {
         let (mut watch, now) = calm();
         let read = (1..=60).filter(|s| look(&mut watch, now + seconds(*s)));
@@ -190,6 +262,40 @@ mod tests {
         let (mut watch, now) = calm();
         watch.lose_sight();
         assert!((1..60).all(|s| look(&mut watch, now + seconds(s))));
+    }
+
+    #[test]
+    fn frequent_pictures_are_not_all_read() {
+        let (mut watch, now) = calm();
+        let pictures = (1..=30).map(|n| now + n * Duration::from_millis(300));
+        let read = pictures.filter(|now| watch.should_read(true, &strokes(0, 0), WIDTH, *now));
+        assert_eq!(read.count(), 10);
+    }
+
+    #[test]
+    fn notices_a_match_without_a_map() {
+        // The bar is there for some seconds, and then it is gone.
+        let ends = |lasts: u64, sighting: Option<Sighting>| {
+            let (mut watch, now) = calm();
+            assert!(!watch.see_bar(false, now));
+            assert!(!watch.is_searching());
+            for second in 0..=lasts {
+                assert!(!watch.see_bar(true, now + seconds(second)));
+            }
+            assert!(watch.is_searching());
+            if let Some(sighting) = sighting {
+                watch.found(sighting, now + seconds(lasts));
+                assert_eq!(watch.is_searching(), sighting == Sighting::Unsure);
+            }
+            let missed = watch.see_bar(false, now + seconds(lasts + 1));
+            assert!(!watch.see_bar(false, now + seconds(lasts + 2)), "only once");
+            missed
+        };
+        assert!(ends(5, None));
+        assert!(ends(5, Some(Sighting::Unsure)));
+        assert!(!ends(5, Some(Sighting::New)));
+        assert!(!ends(5, Some(Sighting::Known)));
+        assert!(!ends(1, None), "too short");
     }
 
     #[test]

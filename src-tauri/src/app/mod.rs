@@ -9,7 +9,7 @@ use self::{map_window::move_map, tray::TrayMenu};
 use crate::platform::{self, ActiveWindow, KeyPress, Keys, Readable};
 use overlay_core::{
     layout::{place_drawer, place_map, Rect, DRAWER_CLOSING},
-    reader::{self, Line, Sighting, Sightings},
+    reader::{self, Line, Sighting, Sightings, Spot},
     settings::{Language, Settings},
     visible::{Show, Visible},
 };
@@ -42,6 +42,8 @@ struct State {
     settings: Settings,
     /// The chosen map. Not saved, because it is wrong once the match is over.
     map: Option<String>,
+    /// Another match may have started since the map was read.
+    map_is_old: bool,
     sightings: Sightings,
     readable: Readable,
     visible: Visible,
@@ -76,6 +78,7 @@ struct View {
     settings_open: bool,
     settings: Settings,
     map: Option<String>,
+    map_is_old: bool,
     settings_key_taken: bool,
     /// Windows lacks text recognition for the chosen language.
     cannot_read: bool,
@@ -103,6 +106,7 @@ impl Overlay {
             settings_open: state.visible.settings(),
             settings: state.settings.clone(),
             map: state.map.clone(),
+            map_is_old: state.map_is_old,
             cannot_read: match state.settings.language {
                 Language::Ru => !state.readable.cyrillic,
                 Language::En | Language::De => !state.readable.latin,
@@ -243,31 +247,46 @@ fn hide_settings(app: &AppHandle) {
     });
 }
 
-/// Whether to look for a title in this part of the screen now.
-fn wants_reading(app: &AppHandle, area: Rect) -> bool {
+/// Whether to look for a map name in this part of the screen now.
+fn wants_reading(app: &AppHandle, spot: Spot, area: Rect) -> bool {
     let overlay = app.state::<Overlay>();
     let mut state = overlay.lock();
-    state.title_area = Some(area);
-    // The map would cover the title, or be read itself.
-    state.settings.read_screen && !state.hides_title()
+    if spot == Spot::Title {
+        state.title_area = Some(area);
+    }
+    // The map would cover the name, or be read itself.
+    let covered = state.map_area.is_some_and(|map| map.overlaps(area));
+    state.settings.read_screen && !covered
 }
 
 /// Handles what was read from the screen. `bar` tells whether the picture has the
 /// black bar of a match that starts. Returns how the map in it was seen, if there
 /// is one.
-fn on_lines(app: &AppHandle, found: &[Vec<Line>], bar: bool) -> Option<Sighting> {
-    let map = found
-        .iter()
-        .find_map(|lines| reader::find_map(lines, bar))?;
+fn on_lines(app: &AppHandle, spot: Spot, found: &[Vec<Line>], bar: bool) -> Option<Sighting> {
+    let map = found.iter().find_map(|lines| match spot {
+        Spot::Title => reader::find_map(lines, bar),
+        Spot::Details => reader::find_in_details(lines),
+    })?;
     let game = platform::active_window().filter(|window| window.is_game());
     let announcement = {
         let overlay = app.state::<Overlay>();
         let mut state = overlay.lock();
+        // The details can be opened at any time. They only matter if the title
+        // was missed.
+        if spot == Spot::Details && state.map.as_deref() == Some(map) {
+            let was_old = std::mem::take(&mut state.map_is_old);
+            drop(state);
+            if was_old {
+                refresh(app);
+            }
+            return Some(Sighting::Known);
+        }
         let sighting = state.sightings.see(map, Instant::now());
         if sighting != Sighting::New {
             return Some(sighting);
         }
         state.map = Some(map.to_owned());
+        state.map_is_old = false;
         let open = state.settings.auto_open;
         let announcement = state.visible.announce(open);
         if announcement.is_some() {
@@ -290,6 +309,13 @@ fn on_lines(app: &AppHandle, found: &[Vec<Line>], bar: bool) -> Option<Sighting>
         });
     }
     Some(Sighting::New)
+}
+
+/// A match may have started without its map being found, so the last map may be
+/// the wrong one.
+fn on_missed(app: &AppHandle) {
+    app.state::<Overlay>().lock().map_is_old = true;
+    refresh(app);
 }
 
 fn on_press(app: &AppHandle, press: KeyPress) {
@@ -353,10 +379,11 @@ fn setup(app: &AppHandle) -> tauri::Result<()> {
             hide_settings(&handle);
         }
     });
-    let (asked, found) = (app.clone(), app.clone());
+    let (asked, found, missed) = (app.clone(), app.clone(), app.clone());
     let readable = platform::start_reader(
-        move |area| wants_reading(&asked, area),
-        move |lines, bar| on_lines(&found, lines, bar),
+        move |spot, area| wants_reading(&asked, spot, area),
+        move |spot, lines, bar| on_lines(&found, spot, lines, bar),
+        move || on_missed(&missed),
     );
     app.state::<Overlay>().lock().readable = readable;
 

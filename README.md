@@ -27,7 +27,7 @@ In the settings you can change both keys, the map's opacity, size and position, 
 
 ### If something doesn't work
 
-- **The map isn't recognised.** The settings tell you if Windows has no text recognition for your language. Add the language in the Windows settings under Time & language. Names appear at the bottom left, so a map you opened there has to be closed before the next match. One that opened by itself there closes after 10 seconds.
+- **The map isn't recognised.** Open the match details with Tab for a moment. The overlay reads the name there too. Until then, a map from before is marked "Last match?". The settings tell you if Windows has no text recognition for your language. Add the language in the Windows settings under Time & language. Names appear at the bottom left, so a map you opened there has to be closed before the next match. One that opened by itself there closes after 10 seconds.
 - **The keys do nothing in the game.** Check whether the game runs as administrator. If it does, the overlay has to as well.
 - **The map doesn't appear over the game.** Choose Windowed Fullscreen in the game's graphics options.
 

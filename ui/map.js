@@ -56,7 +56,7 @@ function fitName() {
 }
 window.addEventListener("resize", fitName);
 
-function render({ settings, map: id, show, unit, caption }) {
+function render({ settings, map: id, map_is_old, show, unit, caption }) {
   const t = texts(settings.language);
   const map = maps.get(id);
   document.documentElement.lang = settings.language;
@@ -74,6 +74,8 @@ function render({ settings, map: id, show, unit, caption }) {
     $("figcaption").hidden = !settings.show_name;
     $("figcaption").textContent = map?.name[settings.language] ?? "";
     fitName();
+    $("#old").hidden = !(map && map_is_old);
+    $("#old").textContent = t.oldMap;
     $("#notice-label").textContent = map ? t.recognised : t.noMap;
     $("#notice-text").textContent = map ? map.name[settings.language] : t.noMapHint;
     $("kbd").textContent = chordText(map ? settings.map_key : settings.settings_key, t);

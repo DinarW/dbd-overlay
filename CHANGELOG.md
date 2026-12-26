@@ -5,6 +5,9 @@ Versions follow [Semantic Versioning](https://semver.org).
 ## [Unreleased]
 
 - The map opens by itself when it is recognised: for 10 seconds, until you close it, or not at all.
+- Recognises names in front of snow and grass, such as on Mount Ormond.
+- If the name was missed, opening the match details with Tab is enough to recognise the map.
+- Marks the map with "Last match?" when a new match may have started and its map wasn't recognised.
 - Recognises maps more reliably when the game's interface scale is small, and on ultrawide screens.
 - On a computer with several screens, the map opens on the one with the game.
 

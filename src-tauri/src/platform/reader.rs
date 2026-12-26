@@ -2,11 +2,11 @@
 //! Windows. It takes an ordinary picture of the screen and doesn't ask the game
 //! for anything.
 
-use super::{active_window, Readable};
+use super::{active_window, ActiveWindow, Readable};
 use overlay_core::{
     layout::Rect,
-    reader::{prepare, read_width, title_area, Line, Sighting, READ_HEIGHT},
-    watch::{has_black_bar, Watch},
+    reader::{prepare, Layers, Line, Sighting, Spot},
+    watch::{has_black_bar, has_large_text, has_lone_text, Watch},
 };
 use std::{
     mem::{size_of, zeroed},
@@ -30,17 +30,19 @@ use windows_sys::Win32::{
 
 /// The title is on screen for a few seconds, so this gives several tries.
 const INTERVAL: Duration = Duration::from_secs(1);
-/// The pause before looking again at a title that was just seen for the first
-/// time.
-const SECOND_LOOK: Duration = Duration::from_millis(300);
+/// The pause while a title may be on screen, and before looking again at one that
+/// was just seen for the first time.
+const SHORT_INTERVAL: Duration = Duration::from_millis(300);
 
 /// Starts reading in the background and tells which alphabets are possible.
 /// `wanted` is asked before each picture of an area is taken. `on_lines` gets
-/// what each alphabet found and whether the picture has a black bar, and returns
-/// which map that was, if any.
+/// what each alphabet found there and whether the picture has a black bar, and
+/// returns how the map in it was seen, if there is one. `on_missed` is told when
+/// a match may have started without its map being found.
 pub fn start_reader(
-    wanted: impl Fn(Rect) -> bool + Send + 'static,
-    on_lines: impl Fn(&[Vec<Line>], bool) -> Option<Sighting> + Send + 'static,
+    wanted: impl Fn(Spot, Rect) -> bool + Send + 'static,
+    on_lines: impl Fn(Spot, &[Vec<Line>], bool) -> Option<Sighting> + Send + 'static,
+    on_missed: impl Fn() + Send + 'static,
 ) -> Readable {
     let (send, readable) = channel();
     thread::spawn(move || {
@@ -61,33 +63,65 @@ pub fn start_reader(
             return;
         }
         let mut watch = Watch::default();
+        let mut layers = Layers::default();
         let mut pause = INTERVAL;
+        let look = |spot: Spot, game: Rect| {
+            let area = Some(spot.area(game)).filter(|area| wanted(spot, *area))?;
+            let (picture, width) = photograph(spot, area)?;
+            let pixels = prepare(&picture, width);
+            Some((picture, pixels, width))
+        };
+        let read_all = |pixels: &[u8], width| -> Vec<Vec<Line>> {
+            engines
+                .iter()
+                .filter_map(|e| read(e, pixels, width).ok())
+                .collect()
+        };
         loop {
             thread::sleep(pause);
             pause = INTERVAL;
-            let picture = active_window()
+            let game = active_window()
                 .filter(|window| window.is_game())
-                .and_then(|game| game.picture().map(title_area))
-                .filter(|area| wanted(*area))
-                .and_then(photograph);
-            let Some((picture, width)) = picture else {
+                .and_then(ActiveWindow::picture);
+            let Some(game) = game else {
                 watch.lose_sight();
+                layers.clear();
                 continue;
             };
-            let pixels = prepare(&picture, width);
-            let bar = has_black_bar(&picture, width);
-            if !watch.should_read(bar, &pixels, width, Instant::now()) {
-                continue;
-            }
-            let found: Vec<Vec<Line>> = engines
-                .iter()
-                .filter_map(|e| read(e, &pixels, width).ok())
-                .collect();
-            if let Some(sighting) = on_lines(&found, bar) {
-                watch.found(sighting, Instant::now());
-                if sighting == Sighting::Unsure {
-                    pause = SECOND_LOOK;
+            let mut sighting = None;
+            if let Some((picture, pixels, width)) = look(Spot::Title, game) {
+                let now = Instant::now();
+                let bar = has_black_bar(&picture, width);
+                if watch.see_bar(bar, now) {
+                    on_missed();
                 }
+                if watch.should_read(bar, &pixels, width, now) {
+                    sighting = on_lines(Spot::Title, &read_all(&pixels, width), bar);
+                }
+                if watch.is_searching() {
+                    layers.add(&picture);
+                } else {
+                    layers.clear();
+                }
+                if sighting.is_none() {
+                    let title = layers.prepare(width);
+                    if let Some(pixels) = title.filter(|pixels| has_large_text(pixels, width)) {
+                        sighting = on_lines(Spot::Title, &read_all(&pixels, width), bar);
+                    }
+                }
+            } else {
+                watch.lose_sight();
+                layers.clear();
+            }
+            if let Some(sighting) = sighting {
+                watch.found(sighting, Instant::now());
+            } else if let Some((_, pixels, width)) = look(Spot::Details, game) {
+                if has_lone_text(&pixels, width) {
+                    sighting = on_lines(Spot::Details, &read_all(&pixels, width), false);
+                }
+            }
+            if watch.is_searching() || sighting == Some(Sighting::Unsure) {
+                pause = SHORT_INTERVAL;
             }
         }
     });
@@ -109,7 +143,7 @@ fn read(engine: &OcrEngine, gray: &[u8], width: usize) -> Result<Vec<Line>> {
         &writer.DetachBuffer()?,
         BitmapPixelFormat::Gray8,
         width as i32,
-        READ_HEIGHT,
+        (gray.len() / width) as i32,
     )?;
     let result = engine.RecognizeAsync(&bitmap)?.join()?;
     let mut lines = Vec::new();
@@ -129,17 +163,17 @@ fn read(engine: &OcrEngine, gray: &[u8], width: usize) -> Result<Vec<Line>> {
     Ok(lines)
 }
 
-/// A picture of part of the screen as BGRA pixels, shrunk to the reading
+/// A picture of part of the screen as BGRA pixels, brought to the reading
 /// height, and its width.
-fn photograph(area: Rect) -> Option<(Vec<u8>, usize)> {
-    let width = read_width(area);
-    let mut pixels = vec![0u8; (width * READ_HEIGHT * 4) as usize];
+fn photograph(spot: Spot, area: Rect) -> Option<(Vec<u8>, usize)> {
+    let (width, height) = (spot.read_width(area), spot.read_height());
+    let mut pixels = vec![0u8; (width * height * 4) as usize];
     let mut info: BITMAPINFO = unsafe { zeroed() };
     info.bmiHeader = BITMAPINFOHEADER {
         biSize: size_of::<BITMAPINFOHEADER>() as u32,
         biWidth: width,
         // Negative means the first row is the top one.
-        biHeight: -READ_HEIGHT,
+        biHeight: -height,
         biPlanes: 1,
         biBitCount: 32,
         biCompression: BI_RGB,
@@ -151,7 +185,7 @@ fn photograph(area: Rect) -> Option<(Vec<u8>, usize)> {
             return None;
         }
         let memory = CreateCompatibleDC(screen);
-        let bitmap = CreateCompatibleBitmap(screen, width, READ_HEIGHT);
+        let bitmap = CreateCompatibleBitmap(screen, width, height);
         let previous = SelectObject(memory, bitmap);
         SetStretchBltMode(memory, HALFTONE);
         SetBrushOrgEx(memory, 0, 0, null_mut());
@@ -160,7 +194,7 @@ fn photograph(area: Rect) -> Option<(Vec<u8>, usize)> {
             0,
             0,
             width,
-            READ_HEIGHT,
+            height,
             screen,
             area.x,
             area.y,
@@ -174,7 +208,7 @@ fn photograph(area: Rect) -> Option<(Vec<u8>, usize)> {
             screen,
             bitmap,
             0,
-            READ_HEIGHT as u32,
+            height as u32,
             pixels.as_mut_ptr().cast(),
             &mut info,
             DIB_RGB_COLORS,
@@ -182,6 +216,6 @@ fn photograph(area: Rect) -> Option<(Vec<u8>, usize)> {
         DeleteObject(bitmap);
         DeleteDC(memory);
         ReleaseDC(null_mut(), screen);
-        (copied && rows == READ_HEIGHT).then_some((pixels, width as usize))
+        (copied && rows == height).then_some((pixels, width as usize))
     }
 }

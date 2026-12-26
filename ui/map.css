@@ -151,6 +151,21 @@ figcaption[hidden] {
   display: none;
 }
 
+/* Lies on the map, so that the map keeps its size. */
+#old {
+  position: absolute;
+  top: calc(1 * var(--p));
+  max-width: 100%;
+  margin: 0;
+  padding: 0.3em 0.7em;
+  font-weight: 600;
+  text-align: center;
+}
+
+#old[hidden] {
+  display: none;
+}
+
 #notice {
   display: flex;
   align-items: center;

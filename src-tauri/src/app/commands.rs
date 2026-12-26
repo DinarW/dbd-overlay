@@ -47,6 +47,7 @@ pub fn choose_map(app: AppHandle, map: Option<String>) {
         let overlay = app.state::<Overlay>();
         let mut state = overlay.lock();
         state.map = map.filter(|id| maps::exists(id));
+        state.map_is_old = false;
     }
     refresh(&app);
 }

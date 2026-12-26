@@ -5,7 +5,7 @@ use super::{KeyPress, Readable};
 use overlay_core::{
     keys::Chord,
     layout::Rect,
-    reader::{Line, Sighting},
+    reader::{Line, Sighting, Spot},
 };
 use tauri::{PhysicalPosition, PhysicalSize, WebviewWindow};
 
@@ -43,8 +43,9 @@ pub fn hide(window: &WebviewWindow) -> tauri::Result<()> {
 }
 
 pub fn start_reader(
-    _wanted: impl Fn(Rect) -> bool + Send + 'static,
-    _on_lines: impl Fn(&[Vec<Line>], bool) -> Option<Sighting> + Send + 'static,
+    _wanted: impl Fn(Spot, Rect) -> bool + Send + 'static,
+    _on_lines: impl Fn(Spot, &[Vec<Line>], bool) -> Option<Sighting> + Send + 'static,
+    _on_missed: impl Fn() + Send + 'static,
 ) -> Readable {
     Readable {
         latin: true,
