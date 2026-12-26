@@ -8,7 +8,7 @@ use overlay_core::{
     layout::Rect,
     reader::{find_in_details, find_map, prepare, Line, Readable, Sighting, Spot},
     title::find_title,
-    watch::{has_dark_bar, has_lone_text, Watch},
+    watch::{has_dark_bar, has_lone_text, has_sign, Watch},
 };
 use std::{
     mem::{size_of, zeroed},
@@ -49,32 +49,14 @@ pub fn start_reader(
 ) -> Readable {
     let (send, readable) = channel();
     thread::spawn(move || {
-        unsafe {
-            // Fails only if this thread was set up already.
-            let _ = RoInitialize(RO_INIT_MULTITHREADED);
-            // The game goes first when the processor is busy.
-            SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
-        }
-        let latin = engine(&["de", "en"]);
-        let cyrillic = engine(&["ru"]);
-        let _ = send.send(Readable {
-            latin: latin.is_some(),
-            cyrillic: cyrillic.is_some(),
-        });
-        let engines: Vec<OcrEngine> = [latin, cyrillic].into_iter().flatten().collect();
+        let (engines, readable) = set_up();
+        let _ = send.send(readable);
         let mut watch = Watch::default();
         let mut pause = INTERVAL;
         let look = |spot: Spot, game: Rect| {
             let area = Some(spot.area(game)).filter(|area| wanted(spot, *area))?;
             let (picture, width) = photograph(spot, area)?;
-            let pixels = prepare(&picture, width);
-            Some((picture, pixels, width))
-        };
-        let read_all = |pixels: &[u8], width| -> Vec<Vec<Line>> {
-            engines
-                .iter()
-                .filter_map(|e| read(e, pixels, width).ok())
-                .collect()
+            Some((prepare(&picture, width), width))
         };
         loop {
             thread::sleep(pause);
@@ -87,26 +69,39 @@ pub fn start_reader(
                 continue;
             };
             let mut sighting = None;
-            if let Some((picture, pixels, width)) = look(Spot::Title, game) {
+            let area = Spot::Title.area(game);
+            let corner = wanted(Spot::Title, area)
+                .then(|| photograph(Spot::Sign, Spot::Sign.area(game)))
+                .flatten();
+            if let Some((corner, width)) = corner {
                 let now = Instant::now();
-                let bar = has_dark_bar(&picture, width);
+                let title = watch
+                    .should_look(has_sign(&corner, width), now)
+                    .then(|| photograph(Spot::Title, area))
+                    .flatten();
+                let bar = title
+                    .as_ref()
+                    .is_some_and(|(p, width)| has_dark_bar(p, *width));
                 if watch.see_bar(bar, now) {
                     on_missed();
                 }
-                let mut map = find_title(&pixels, width, bar);
-                if map.is_none() && watch.should_read(bar, now) {
-                    let texts = read_all(&pixels, width);
-                    map = texts.iter().find_map(|lines| find_map(lines, bar));
+                if let Some((picture, width)) = title {
+                    let pixels = prepare(&picture, width);
+                    let mut map = find_title(&pixels, width, bar);
+                    if map.is_none() && watch.should_read(bar, now) {
+                        let texts = read_all(&engines, &pixels, width);
+                        map = texts.iter().find_map(|lines| find_map(lines, bar));
+                    }
+                    sighting = map.map(|map| on_map(Spot::Title, map));
                 }
-                sighting = map.map(|map| on_map(Spot::Title, map));
             } else {
                 watch.lose_sight();
             }
             if sighting.is_none() {
                 let details = look(Spot::Details, game)
-                    .filter(|(_, pixels, width)| has_lone_text(pixels, *width));
-                if let Some((_, pixels, width)) = details {
-                    let texts = read_all(&pixels, width);
+                    .filter(|(pixels, width)| has_lone_text(pixels, *width));
+                if let Some((pixels, width)) = details {
+                    let texts = read_all(&engines, &pixels, width);
                     let map = texts.iter().find_map(|lines| find_in_details(lines));
                     sighting = map.map(|map| on_map(Spot::Details, map));
                 }
@@ -115,8 +110,7 @@ pub fn start_reader(
                 watch.found(sighting, Instant::now());
             }
             let button = look(Spot::Button, game);
-            let end =
-                watch.see_end(button.is_some_and(|(_, pixels, width)| is_over(&pixels, width)));
+            let end = watch.see_end(button.is_some_and(|(pixels, width)| is_over(&pixels, width)));
             if end == Some(Sighting::New) {
                 on_over();
             }
@@ -128,12 +122,36 @@ pub fn start_reader(
     readable.recv().unwrap_or_default()
 }
 
+/// Gets this thread ready for reading.
+fn set_up() -> (Vec<OcrEngine>, Readable) {
+    unsafe {
+        // Fails only if this thread was set up already.
+        let _ = RoInitialize(RO_INIT_MULTITHREADED);
+        // The game goes first when the processor is busy.
+        SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+    }
+    let latin = engine(&["de", "en"]);
+    let cyrillic = engine(&["ru"]);
+    let readable = Readable {
+        latin: latin.is_some(),
+        cyrillic: cyrillic.is_some(),
+    };
+    let engines = [latin, cyrillic].into_iter().flatten().collect();
+    (engines, readable)
+}
+
 /// The first of these languages that Windows has text recognition for.
 fn engine(languages: &[&str]) -> Option<OcrEngine> {
     languages.iter().find_map(|tag| {
         let language = Language::CreateLanguage(&HSTRING::from(*tag)).ok()?;
         OcrEngine::TryCreateFromLanguage(&language).ok()
     })
+}
+
+/// What each engine reads in a picture.
+fn read_all(engines: &[OcrEngine], gray: &[u8], width: usize) -> Vec<Vec<Line>> {
+    let texts = engines.iter().map(|engine| read(engine, gray, width));
+    texts.filter_map(Result::ok).collect()
 }
 
 fn read(engine: &OcrEngine, gray: &[u8], width: usize) -> Result<Vec<Line>> {

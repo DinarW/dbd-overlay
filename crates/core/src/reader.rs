@@ -21,6 +21,8 @@ pub struct Readable {
 /// A part of the game's window where it shows which map this is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Spot {
+    /// The corner at the bottom left, which shows whether there is a title.
+    Sign,
     /// The title at the start of a match.
     Title,
     /// The bottom of the match details, which the player opens with Tab.
@@ -32,6 +34,7 @@ pub enum Spot {
 impl Spot {
     pub fn area(self, game: Rect) -> Rect {
         match self {
+            Spot::Sign => sign_area(game),
             Spot::Title => title_area(game),
             Spot::Details => details_area(game),
             Spot::Button => button_area(game),
@@ -42,6 +45,7 @@ impl Spot {
     /// letters are equally large on every screen.
     pub fn read_height(self) -> i32 {
         match self {
+            Spot::Sign => 160,
             Spot::Title => READ_HEIGHT,
             Spot::Details => 302,
             // The button's letters are small, and no larger on most screens.
@@ -75,6 +79,20 @@ fn title_area(game: Rect) -> Rect {
         y: game.y + game.height - height,
         width,
         height,
+    }
+}
+
+/// The corner of the title's area with the start of the line below the map's name
+/// and of the black bar. A picture of it is far less work than one of the title.
+fn sign_area(game: Rect) -> Rect {
+    let title = title_area(game);
+    let height = game.height * 160 / 1080;
+    let beside = (game.width - game.height * 16 / 9).max(0) / 2;
+    Rect {
+        y: title.y + title.height - height,
+        width: (height * 300 / 160 + beside).min(game.width),
+        height,
+        ..title
     }
 }
 
@@ -705,6 +723,23 @@ mod tests {
         // The same map in a later match counts again.
         assert_eq!(seen.see("a", at(60_000)), Sighting::Unsure);
         assert_eq!(seen.see("a", at(60_300)), Sighting::New);
+    }
+
+    #[test]
+    fn the_sign_is_in_the_corner_of_the_title() {
+        for (width, height, read_width) in [(1920, 1080, 300), (3840, 2160, 300), (5120, 2160, 620)]
+        {
+            let screen = Rect {
+                x: 100,
+                y: 50,
+                width,
+                height,
+            };
+            let (sign, title) = (Spot::Sign.area(screen), Spot::Title.area(screen));
+            assert_eq!(sign.around(title), title);
+            assert_eq!((sign.x, sign.y + sign.height), (100, 50 + height));
+            assert_eq!(Spot::Sign.read_width(sign), read_width);
+        }
     }
 
     #[test]

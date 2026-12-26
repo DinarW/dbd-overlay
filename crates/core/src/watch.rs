@@ -3,12 +3,16 @@
 //! overlay does during a match. It is only needed for titles that `title` can't
 //! find by their shape.
 
-use crate::reader::{Sighting, CONFIRM_WITHIN};
+use crate::{
+    reader::{Sighting, CONFIRM_WITHIN},
+    title::has_line,
+};
 use std::time::{Duration, Instant};
 
 /// How long every picture is read once the overlay sees the game again.
 const ALERT: Duration = Duration::from_secs(60);
-/// The longest time without reading, in case a title goes unnoticed.
+/// The longest time without a look at the title's place and without reading, in
+/// case a title goes unnoticed.
 const FALLBACK: Duration = Duration::from_secs(5);
 /// A black bar that stays this long belongs to a loading screen or to the scene
 /// at the start of a match.
@@ -74,17 +78,29 @@ impl Watch {
         })
     }
 
+    /// Whether to take a picture of the place where titles are. `sign` tells
+    /// whether there seems to be one. That is not always visible, so the overlay
+    /// also looks without it at times.
+    pub fn should_look(&self, sign: bool, now: Instant) -> bool {
+        sign || !self.watching || self.is_alert(now) || self.is_overdue(now)
+    }
+
+    fn is_alert(&self, now: Instant) -> bool {
+        self.alert_until.is_some_and(|until| now < until)
+    }
+
+    fn is_overdue(&self, now: Instant) -> bool {
+        self.last_read
+            .is_none_or(|last| now.duration_since(last) >= FALLBACK)
+    }
+
     /// Whether to read this picture. `bar` tells whether it has a dark bar.
     pub fn should_read(&mut self, bar: bool, now: Instant) -> bool {
         if !self.watching {
             self.alert_until = Some(now + ALERT);
         }
         self.watching = true;
-        let alert = self.alert_until.is_some_and(|until| now < until);
-        let overdue = self
-            .last_read
-            .is_none_or(|last| now.duration_since(last) >= FALLBACK);
-        let read = alert || overdue || bar;
+        let read = bar || self.is_alert(now) || self.is_overdue(now);
         if read {
             self.last_read = Some(now);
         }
@@ -109,6 +125,18 @@ impl Watch {
 /// it is still the same everywhere. `bgra` is the picture that the title is
 /// looked for in.
 pub fn has_dark_bar(bgra: &[u8], width: usize) -> bool {
+    bar_share(bgra, width) >= 98
+}
+
+/// Whether a title may be on screen: there is the line below it, or something
+/// like the dark bar. `bgra` shows `reader::Spot::Sign`. Taking other things for
+/// a title only costs a closer look.
+pub fn has_sign(bgra: &[u8], width: usize) -> bool {
+    bar_share(bgra, width) >= 90 || has_line(bgra, width)
+}
+
+/// How much of the lowest rows has the same dark color, in percent.
+fn bar_share(bgra: &[u8], width: usize) -> usize {
     /// The bar is about 50 rows high at the reading size. The lowest rows don't
     /// count, because another program may draw a line or a glow at the edge.
     const ROWS: usize = 34;
@@ -119,7 +147,7 @@ pub fn has_dark_bar(bgra: &[u8], width: usize) -> bool {
     let end = pixels.len().saturating_sub(EDGE * width);
     let bottom = &pixels[end.saturating_sub(ROWS * width)..end];
     if bottom.is_empty() {
-        return false;
+        return 0;
     }
     let usual = [0, 1, 2].map(|channel| {
         let mut values: Vec<u8> = bottom.iter().map(|pixel| pixel[channel]).collect();
@@ -127,8 +155,10 @@ pub fn has_dark_bar(bgra: &[u8], width: usize) -> bool {
         *values.select_nth_unstable(middle).1
     });
     let same = |pixel: &&[u8; 4]| (0..3).all(|c| pixel[c].abs_diff(usual[c]) <= SAME);
-    usual.iter().all(|value| *value <= DARK)
-        && bottom.iter().filter(same).count() * 100 >= bottom.len() * 98
+    if usual.iter().any(|value| *value > DARK) {
+        return 0;
+    }
+    bottom.iter().filter(same).count() * 100 / bottom.len()
 }
 
 /// Whether this could be the bottom of the match details: a line of text and
@@ -239,6 +269,26 @@ mod tests {
         scene[40 * WIDTH * 4..].fill(90);
         assert!(!has_dark_bar(&scene, WIDTH));
         assert!(!look(&mut watch, now + seconds(20)));
+    }
+
+    #[test]
+    fn looks_closely_only_at_signs_of_a_title() {
+        let (mut watch, now) = calm();
+        assert!(!watch.should_look(false, now + seconds(1)));
+        assert!(watch.should_look(true, now + seconds(1)));
+        assert!(watch.should_look(false, now + FALLBACK), "to be sure");
+        watch.lose_sight();
+        assert!(watch.should_look(false, now + seconds(1)));
+        assert!(Watch::default().should_look(false, now));
+
+        assert!(!has_sign(&picture(90), WIDTH));
+        // Part of the bar may be covered.
+        let mut bar = picture(0);
+        for row in bar.as_chunks_mut::<{ WIDTH * 4 }>().0 {
+            row[..15 * 4].fill(200);
+        }
+        assert!(has_sign(&bar, WIDTH));
+        assert!(!has_dark_bar(&bar, WIDTH));
     }
 
     #[test]

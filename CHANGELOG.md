@@ -2,6 +2,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+- Does less work during a match. It only looks closely for a title when there is a sign of one: the thin line below it, or the black bar at the bottom.
+- Marks the map with "Last match?" also when you had chosen it by hand in the match before.
+
 ## [0.0.2]
 
 - Removes the map when the match is over, so the last one can't be mistaken for the next.

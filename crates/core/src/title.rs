@@ -68,6 +68,51 @@ fn strip(prepared: &[u8], width: usize, start: usize, scale: f32) -> Strip {
     Strip::new(prepared, width, (left, top), (columns, ROWS + 2), scale)
 }
 
+/// Whether the picture has the thin bright line that the game draws between a
+/// map's name and its realm. It is the same in every language. `bgra` shows
+/// `reader::Spot::Sign`. The line can't be seen on bright snow.
+pub fn has_line(bgra: &[u8], width: usize) -> bool {
+    /// How far the line is above the bottom, and how much of it is looked at.
+    const HEIGHT: f32 = 150.0;
+    const LENGTH: f32 = 180.0;
+    /// The rows this far above and below the line are darker by this much.
+    const BESIDE: usize = 3;
+    const CONTRAST: u8 = 8;
+    /// How many rows it may be away from its usual place.
+    const SLACK: usize = 2;
+    /// In percent. Real lines reach 65 to 100, and scenery up to 41.
+    const LEAST: usize = 55;
+    const USUAL_WIDTH: usize = 300;
+    let (pixels, _) = bgra.as_chunks::<4>();
+    let light = |[b, g, r, _]: &[u8; 4]| *b.min(g).min(r);
+    let beside = width.saturating_sub(USUAL_WIDTH);
+    let is_line = |start: usize, scale: f32, shift: usize| {
+        let left = start + (LEFT * scale) as usize + 2;
+        let length = (LENGTH * scale) as usize;
+        let row = |up: usize| {
+            let first = pixels.len().checked_sub(up * width)? + left;
+            pixels.get(first..first + length)
+        };
+        let up = (HEIGHT * scale).round() as usize + SLACK - shift;
+        let (Some(above), Some(line), Some(below)) = (row(up + BESIDE), row(up), row(up - BESIDE))
+        else {
+            return false;
+        };
+        let bright = line
+            .iter()
+            .zip(above.iter().zip(below))
+            .filter(|(l, (a, b))| light(l) > light(a).max(light(b)).saturating_add(CONTRAST));
+        bright.count() * 100 >= length * LEAST
+    };
+    let starts = if beside > 0 { vec![0, beside] } else { vec![0] };
+    starts.iter().any(|start| {
+        let mut places = SCALES
+            .iter()
+            .flat_map(|scale| (0..=2 * SLACK).map(move |shift| (*scale, shift)));
+        places.any(|(scale, shift)| is_line(*start, scale, shift))
+    })
+}
+
 /// The map whose title is in the picture, if one clearly is. `prepared` is what
 /// `reader::prepare` made of it, and `bar` tells whether it has the dark bar of a
 /// match that starts.
@@ -184,6 +229,38 @@ mod tests {
             let shown = picture(name, USUAL_WIDTH + 320, left, 1.0);
             assert_eq!(find_title(&shown, USUAL_WIDTH + 320, false), Some(map));
         }
+    }
+
+    /// A picture of the sign with a line in front of upright grass.
+    fn sign(width: usize, left: usize, scale: f32, light: u8) -> Vec<u8> {
+        let mut pixels = vec![[90, 80, 70, 255]; width * 160];
+        for (index, pixel) in pixels.iter_mut().enumerate() {
+            let (x, up) = (index % width, 160 - index / width);
+            let from = left + (LEFT * scale) as usize;
+            if up == (150.0 * scale).round() as usize && x >= from {
+                *pixel = [light, light, light - 10, 255];
+            } else if x % 5 == 0 {
+                *pixel = [170; 4];
+            }
+        }
+        pixels.concat()
+    }
+
+    #[test]
+    fn finds_the_line_below_a_title() {
+        for scale in SCALES {
+            assert!(has_line(&sign(300, 0, scale, 200), 300), "{scale}");
+            for left in [0, 320] {
+                assert!(has_line(&sign(620, left, scale, 200), 620), "{scale}");
+            }
+        }
+        assert!(!has_line(&sign(300, 0, 1.0, 80), 300), "only grass");
+        assert!(!has_line(&[255; 300 * 160 * 4], 300), "only snow");
+        // The edge of something large isn't a line.
+        let mut wall = vec![60; 300 * 160 * 4];
+        wall[..300 * 10 * 4].fill(200);
+        assert!(!has_line(&wall, 300));
+        assert!(!has_line(&[], 300));
     }
 
     #[test]
