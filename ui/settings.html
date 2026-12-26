@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Settings</title>
+    <link rel="stylesheet" href="look.css" />
+    <link rel="stylesheet" href="settings.css" />
+    <script type="module" src="settings.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1 data-text="title"></h1>
+        <button id="close" type="button" class="plain" data-label="close">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M4 4 16 16M16 4 4 16" fill="none" stroke="currentColor" stroke-width="2" />
+          </svg>
+        </button>
+      </header>
+
+      <section id="maps">
+        <p id="error" role="alert" hidden></p>
+        <div class="current">
+          <div>
+            <h2 id="map-name"></h2>
+            <p id="map-note"></p>
+          </div>
+          <input id="find" type="search" autocomplete="off" spellcheck="false" />
+        </div>
+        <div id="picker">
+          <div id="realms" role="radiogroup" data-label="realms"></div>
+          <div id="tiles" role="group" data-label="map"></div>
+          <p id="none-found" data-text="noneFound" hidden></p>
+        </div>
+        <label class="row">
+          <span data-text="readScreen"></span>
+          <input id="read-screen" type="checkbox" role="switch" />
+        </label>
+      </section>
+
+      <section>
+        <h3 data-text="keys"></h3>
+        <div class="row">
+          <span data-text="mapKey"></span>
+          <button type="button" class="key" data-key="map_key"></button>
+        </div>
+        <div class="row">
+          <span data-text="settingsKey"></span>
+          <button type="button" class="key" data-key="settings_key"></button>
+        </div>
+        <label class="row">
+          <span data-text="onlyInGame"></span>
+          <input id="only-in-game" type="checkbox" role="switch" />
+        </label>
+      </section>
+
+      <section>
+        <h3 data-text="look"></h3>
+        <label class="row">
+          <span data-text="opacity"></span>
+          <input id="opacity" type="range" min="10" max="100" step="5" />
+          <output for="opacity"></output>
+        </label>
+        <label class="row">
+          <span data-text="size"></span>
+          <input id="size" type="range" min="15" max="95" step="1" />
+          <output for="size"></output>
+        </label>
+        <label class="row">
+          <span data-text="showName"></span>
+          <input id="show-name" type="checkbox" role="switch" />
+        </label>
+        <div class="row" role="radiogroup" aria-labelledby="position-label">
+          <span id="position-label" data-text="position"></span>
+          <div id="position"></div>
+        </div>
+        <div class="row" role="radiogroup" aria-labelledby="language-label">
+          <span id="language-label" data-text="language"></span>
+          <div id="language">
+            <label><input type="radio" name="language" value="en" />English</label>
+            <label><input type="radio" name="language" value="de" />Deutsch</label>
+            <label><input type="radio" name="language" value="ru" />Русский</label>
+          </div>
+        </div>
+      </section>
+
+      <footer>
+        <button id="quit" type="button" data-text="quit"></button>
+      </footer>
+    </main>
+  </body>
+</html>

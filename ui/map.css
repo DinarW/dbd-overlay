@@ -1,0 +1,190 @@
+/* --unit comes from the app: one percent of the screen height as a share of
+   this window's height. All sizes follow it, so the map looks the same on
+   every screen. The margin matches `layout.rs`. --caption is the space for the
+   map's name as a share of the same height, or 0 without a name. */
+body {
+  /* Has to be shorter than MAP_CLOSING in layout.rs. */
+  --closing: 150ms;
+  --p: calc(var(--unit, 0.02) * 100vh);
+  --c: calc(var(--caption, 0) * 100vh);
+  --space: calc(100vh - 4 * var(--p) - var(--c));
+  padding: calc(2 * var(--p));
+  font-size: calc(1.9 * var(--p));
+}
+
+#map,
+#notice {
+  position: absolute;
+  margin: 0;
+  opacity: 0;
+  transition:
+    opacity 130ms linear,
+    transform var(--closing) ease-in;
+}
+
+/* The map itself has to be readable at once, so it fades in much faster than
+   it moves. */
+body[data-show="map"] #map,
+body[data-show="notice"] #notice {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 70ms linear,
+    transform 240ms var(--ease);
+}
+
+/* Both sit in the corner that the player chose and come in from its edge. */
+[data-x="left"] > * {
+  left: calc(2 * var(--p));
+  transform: translateX(calc(-5 * var(--p)));
+}
+
+[data-x="right"] > * {
+  right: calc(2 * var(--p));
+  transform: translateX(calc(5 * var(--p)));
+}
+
+[data-x="middle"] > * {
+  left: 50%;
+  translate: -50% 0;
+}
+
+[data-y="top"] > * {
+  top: calc(2 * var(--p));
+}
+
+[data-y="middle"] > * {
+  top: 50%;
+  translate: 0 -50%;
+}
+
+[data-x="middle"][data-y="middle"] > * {
+  translate: -50% -50%;
+}
+
+[data-y="bottom"] > * {
+  bottom: calc(2 * var(--p));
+}
+
+[data-x="middle"][data-y="top"] > * {
+  transform: translateY(calc(-3 * var(--p)));
+}
+
+[data-x="middle"][data-y="middle"] > * {
+  transform: scale(0.96);
+}
+
+[data-x="middle"][data-y="bottom"] > * {
+  transform: translateY(calc(3 * var(--p)));
+}
+
+#map {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+#picture {
+  position: relative;
+  display: grid;
+  justify-items: center;
+}
+
+/* One map. --ratio is its width divided by its height. */
+.layers {
+  position: relative;
+  grid-area: 1 / 1;
+  width: min(var(--space) / 1.1, var(--space) * var(--ratio));
+  aspect-ratio: var(--ratio);
+  animation: appear 180ms linear;
+}
+
+.layers.gone {
+  position: absolute;
+  top: 0;
+  opacity: 0;
+  transition: opacity 180ms linear;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+.layers > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Lower opacity mostly fades the ground, so walls and numbers stay readable. */
+.floor {
+  opacity: var(--opacity);
+}
+
+.marks {
+  opacity: calc(0.8 + 0.2 * var(--opacity));
+}
+
+.plate {
+  background: rgb(36 38 66 / 92%);
+  border-radius: calc(0.9 * var(--p));
+}
+
+/* The name grows with the map. --fit makes a long one smaller, but never too
+   small to read. */
+figcaption {
+  max-width: calc(100vw - 4 * var(--p));
+  margin-top: calc(0.2 * var(--c));
+  padding: 0.4em 0.95em;
+  font-size: max(var(--fit, 1) * 0.38 * var(--c), 1.05 * var(--p));
+  font-weight: 600;
+  line-height: 1.26;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+figcaption[hidden] {
+  display: none;
+}
+
+#notice {
+  display: flex;
+  align-items: center;
+  gap: calc(2 * var(--p));
+  max-width: calc(100vw - 4 * var(--p));
+  padding: calc(1.5 * var(--p)) calc(2 * var(--p));
+  border-radius: calc(1.5 * var(--p));
+}
+
+#notice p {
+  margin: 0;
+  line-height: 1.3;
+}
+
+#notice-label {
+  color: var(--muted);
+  font-size: calc(1.65 * var(--p));
+}
+
+#notice-text {
+  font-size: calc(2.1 * var(--p));
+  font-weight: 600;
+}
+
+kbd {
+  flex: none;
+  min-width: calc(4.6 * var(--p));
+  padding: calc(1 * var(--p));
+  border-radius: calc(0.9 * var(--p));
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+  white-space: nowrap;
+}

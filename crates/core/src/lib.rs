@@ -1,0 +1,28 @@
+//! The parts of the overlay that don't depend on Windows or Tauri.
+
+pub mod keys;
+pub mod layout;
+pub mod maps;
+pub mod reader;
+pub mod settings;
+pub mod watch;
+
+/// Whether a window title belongs to the game. The real title has trailing
+/// spaces, so spacing and case are ignored.
+pub fn is_game_title(title: &str) -> bool {
+    let compact: String = title.chars().filter(|c| !c.is_whitespace()).collect();
+    compact.eq_ignore_ascii_case("deadbydaylight")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn recognises_only_the_game_window() {
+        assert!(is_game_title("DeadByDaylight  "));
+        assert!(is_game_title("Dead by Daylight"));
+        assert!(!is_game_title("Dead by Daylight Wiki - Google Chrome"));
+        assert!(!is_game_title(""));
+    }
+}

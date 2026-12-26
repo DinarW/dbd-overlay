@@ -1,0 +1,75 @@
+# A tag such as v0.0.2 builds the installer and drafts a release. Started by
+# hand, it only builds. See RELEASING.md.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    uses: ./.github/workflows/check.yml
+
+  build:
+    needs: check
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Write the release notes
+        run: bash tools/release_notes.sh notes.md
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run build -- -- --locked
+      - name: List the licences of the libraries
+        run: |
+          cargo install cargo-about --version 0.9.3 --locked --features cli
+          mkdir release
+          cargo about generate --locked --manifest-path src-tauri/Cargo.toml \
+            --config about.toml about.hbs --output-file release/third-party-licences.html
+      - name: Collect the files
+        run: |
+          version=$(bash tools/version.sh)
+          cp "target/release/bundle/nsis/DBD Overlay_${version}_x64-setup.exe" \
+            "release/dbd-overlay-$version-setup.exe"
+          cd release
+          sha256sum *.exe > checksum-sha256.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: |
+            release/
+            notes.md
+          if-no-files-found: error
+
+  draft:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Only this job may write, and it runs none of the project's code.
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Download the files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name release
+      - name: Draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" \
+            --draft --verify-tag --title "DBD Overlay ${GITHUB_REF_NAME#v}" --notes-file notes.md

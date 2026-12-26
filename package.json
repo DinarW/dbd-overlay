@@ -1,0 +1,17 @@
+{
+  "name": "dbd-overlay",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "build:cross": "tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc",
+    "test": "cargo test -p overlay-core",
+    "check:ui": "biome ci ui",
+    "fix:ui": "biome check --write ui"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@tauri-apps/cli": "^2.11.0"
+  }
+}

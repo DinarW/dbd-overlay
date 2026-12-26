@@ -1,0 +1,15 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "files": { "includes": ["ui/**/*.js", "ui/**/*.css"] },
+  "formatter": { "indentStyle": "space", "lineWidth": 110 },
+  "linter": {
+    "rules": {
+      "complexity": { "noImportantStyles": "off" },
+      "style": { "noDescendingSpecificity": "off" },
+      "suspicious": {
+        "noImportCycles": "error",
+        "useIterableCallbackReturn": { "level": "error", "options": { "checkForEach": false } }
+      }
+    }
+  }
+}

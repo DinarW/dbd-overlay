@@ -1,0 +1,52 @@
+# DBD Overlay
+
+A free Windows overlay that shows a callout map of your current Dead by Daylight match over the game. It recognises the map when the match starts, and M shows or hides it.
+
+![The settings: a list of realms and maps, keys, opacity, size and position](docs/settings.png)
+
+## Install
+
+You need Windows 10 or 11 (64-bit).
+
+1. Download `dbd-overlay-<version>-setup.exe` from the [releases page](https://github.com/DinarW/dbd-overlay/releases) and run it. It installs for your user only and needs no administrator rights.
+2. The installer isn't signed, so Windows may warn about an unknown publisher. Only continue if you downloaded it from this page. **More info** shows the button to run it.
+3. In the game's graphics options, choose **Windowed Fullscreen**. Overlays can't appear over exclusive fullscreen.
+
+The overlay doesn't look for updates itself. To update, download the newer installer and run it. Your settings stay. To remove the overlay, uninstall "DBD Overlay" in the Windows settings.
+
+## Use
+
+Start the overlay. The settings open, and the app stays next to the clock in the taskbar. When a match starts, the overlay reads the map's name at the bottom left of the screen and shortly shows which map it recognised. You can also choose the map in the settings.
+
+| Default key | Action |
+| --- | --- |
+| M | Show or hide the map |
+| Shift + F1 | Open or close the settings |
+
+In the settings you can change both keys, the map's opacity, size and position, whether its name is shown, and the language. Choose the language your game uses: English, German or Russian.
+
+### If something doesn't work
+
+- **The map isn't recognised.** The settings tell you if Windows has no text recognition for your language. Add the language in the Windows settings under Time & language. Don't leave the map open at the bottom left between matches, because it would cover the name.
+- **The keys do nothing in the game.** Check whether the game runs as administrator. If it does, the overlay has to as well.
+- **The map doesn't appear over the game.** Choose Windowed Fullscreen in the game's graphics options.
+
+If that doesn't help, [report the problem](https://github.com/DinarW/dbd-overlay/issues).
+
+## Is it safe?
+
+**The game.** The overlay doesn't read the game's memory or files, inject code or send key presses. It draws its own window on top, and it watches the keyboard without holding keys back. The one exception is the settings key, which Windows reserves for the overlay while it runs. Still, no overlay can promise that you won't be banned, so use it at your own risk.
+
+**Your privacy.** The overlay sends nothing to the internet. To find the map's name, it takes a picture of the bottom left of the screen about once a second while the game is active, checks it on your computer and discards it. You can turn this off in the settings.
+
+## About
+
+This is an unofficial fan project. It isn't made, approved or sponsored by Behaviour Interactive. Dead by Daylight and its names belong to their owners.
+
+## Licence
+
+The code is under the [MIT licence](LICENSE), which doesn't cover the map pictures. The font [Onest](https://github.com/googlefonts/onest) is under the [SIL Open Font License](ui/fonts/OFL.txt).
+
+## Development
+
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to build and test the overlay, [CHANGELOG.md](CHANGELOG.md) lists what changed, and [RELEASING.md](RELEASING.md) describes how a release is made.

@@ -1,0 +1,104 @@
+//! Checks that the screens in `ui` agree with the core on what both need to know.
+
+use overlay_core::{
+    keys::KeyError,
+    layout::{Position, DRAWER_CLOSING, MAP_CLOSING},
+    settings::{Language, SaveError, OPACITY, SIZE},
+};
+use serde::Serialize;
+use std::{ops::RangeInclusive, time::Duration};
+
+const TEXTS: &str = include_str!("../../../ui/i18n.js");
+const SETTINGS: &str = include_str!("../../../ui/settings.html");
+const MAP_STYLE: &str = include_str!("../../../ui/map.css");
+const SETTINGS_STYLE: &str = include_str!("../../../ui/settings.css");
+const LANGUAGES: [Language; 3] = [Language::En, Language::De, Language::Ru];
+
+/// The name a value has in the messages between the app and the screens.
+fn name(value: impl Serialize) -> String {
+    let name = serde_json::to_value(value).unwrap();
+    name.as_str().unwrap().to_owned()
+}
+
+/// Whether each language has a text with this name.
+fn is_translated(name: &str) -> bool {
+    let named = |line: &&str| {
+        let line = line.trim_start().replace('"', "");
+        line.starts_with(&format!("{name}:"))
+    };
+    TEXTS.lines().filter(named).count() == LANGUAGES.len()
+}
+
+#[test]
+fn every_error_is_translated() {
+    let errors = [
+        SaveError::CouldNotSave,
+        SaveError::Key(KeyError::UnsupportedKey),
+        SaveError::Key(KeyError::SettingsKeyTooPlain),
+        SaveError::Key(KeyError::SameKey),
+        SaveError::Key(KeyError::KeyTaken),
+    ];
+    for error in errors {
+        // Doesn't compile with a new error until it is added here and above.
+        match error {
+            SaveError::CouldNotSave
+            | SaveError::Key(
+                KeyError::UnsupportedKey
+                | KeyError::SettingsKeyTooPlain
+                | KeyError::SameKey
+                | KeyError::KeyTaken,
+            ) => {}
+        }
+        assert!(is_translated(&name(error)), "{error:?}");
+    }
+}
+
+#[test]
+fn every_position_is_translated() {
+    use Position::*;
+    for position in [
+        TopLeft,
+        Top,
+        TopRight,
+        Left,
+        Center,
+        Right,
+        BottomLeft,
+        Bottom,
+        BottomRight,
+    ] {
+        assert!(is_translated(&name(position)), "{position:?}");
+    }
+}
+
+#[test]
+fn every_language_can_be_chosen() {
+    for language in LANGUAGES.map(name) {
+        assert!(TEXTS.contains(&format!("\n  {language}: {{")), "{language}");
+        let choice = format!("name=\"language\" value=\"{language}\"");
+        assert!(SETTINGS.contains(&choice), "{language}");
+    }
+}
+
+#[test]
+fn sliders_have_the_right_ends() {
+    let has_slider = |name: &str, ends: RangeInclusive<u8>| {
+        let (min, max) = ends.into_inner();
+        SETTINGS.contains(&format!(
+            "id=\"{name}\" type=\"range\" min=\"{min}\" max=\"{max}\""
+        ))
+    };
+    assert!(has_slider("opacity", OPACITY));
+    assert!(has_slider("size", SIZE));
+}
+
+#[test]
+fn windows_stay_until_their_closing_animation_ends() {
+    let closing = |style: &str| {
+        let (_, value) = style.split_once("--closing: ").unwrap();
+        let (millis, _) = value.split_once("ms;").unwrap();
+        Duration::from_millis(millis.parse().unwrap())
+    };
+    assert!(closing(MAP_STYLE) < MAP_CLOSING);
+    assert!(closing(SETTINGS_STYLE) < DRAWER_CLOSING);
+}

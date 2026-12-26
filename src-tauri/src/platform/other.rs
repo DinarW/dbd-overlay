@@ -1,0 +1,67 @@
+//! Stand-ins so the screens can be opened on a Mac or Linux computer during
+//! development. Global keys only work on Windows.
+
+use super::{KeyPress, Readable};
+use overlay_core::{
+    keys::Chord,
+    layout::Rect,
+    reader::{Line, Sighting},
+};
+use tauri::{PhysicalPosition, PhysicalSize, WebviewWindow};
+
+#[derive(Clone, Copy)]
+pub struct ActiveWindow;
+
+pub fn active_window() -> Option<ActiveWindow> {
+    None
+}
+
+impl ActiveWindow {
+    pub fn center(self) -> Option<(i32, i32)> {
+        None
+    }
+
+    pub fn is_game(self) -> bool {
+        false
+    }
+
+    pub fn activate(self) {}
+}
+
+pub fn show(window: &WebviewWindow, rect: Rect, activate: bool) -> tauri::Result<()> {
+    window.set_position(PhysicalPosition::new(rect.x, rect.y))?;
+    window.set_size(PhysicalSize::new(rect.width as u32, rect.height as u32))?;
+    window.show()?;
+    if activate {
+        window.set_focus()?;
+    }
+    Ok(())
+}
+
+pub fn hide(window: &WebviewWindow) -> tauri::Result<()> {
+    window.hide()
+}
+
+pub fn start_reader(
+    _wanted: impl Fn(Rect) -> bool + Send + 'static,
+    _on_lines: impl Fn(&[Vec<Line>]) -> Option<Sighting> + Send + 'static,
+) -> Readable {
+    Readable {
+        latin: true,
+        cyrillic: true,
+    }
+}
+
+pub struct Keys;
+
+impl Keys {
+    pub fn start(_on_press: impl Fn(KeyPress) + Send + 'static) -> Self {
+        Self
+    }
+
+    pub fn bind(&self, _map: &Chord, _settings: &Chord) -> bool {
+        true
+    }
+
+    pub fn pause(&self, _paused: bool) {}
+}

@@ -1,0 +1,18 @@
+[workspace]
+members = ["crates/core", "src-tauri"]
+resolver = "2"
+
+[workspace.package]
+version = "0.0.1"
+edition = "2021"
+repository = "https://github.com/DinarW/dbd-overlay"
+license = "MIT"
+publish = false
+
+[workspace.lints.clippy]
+# A long function usually does several things. The limit is in clippy.toml.
+too_many_lines = "warn"
+
+[profile.release]
+strip = true
+lto = "thin"
