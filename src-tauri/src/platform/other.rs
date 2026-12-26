@@ -46,6 +46,7 @@ pub fn start_reader(
     _wanted: impl Fn(Spot, Rect) -> bool + Send + 'static,
     _on_map: impl Fn(Spot, &'static str) -> Sighting + Send + 'static,
     _on_missed: impl Fn() + Send + 'static,
+    _on_over: impl Fn() + Send + 'static,
 ) -> Readable {
     Readable {
         latin: true,

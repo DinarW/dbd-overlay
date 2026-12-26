@@ -53,9 +53,9 @@ python tools/cut_maps.py <folder> ui/maps
 
 This makes a ground layer, a layer with walls and numbers, and a small picture for the settings.
 
-Titles are found by their shape, so the overlay needs every letter of the names. If a test says that one is missing, make the font again from Roboto Light:
+Titles and the button after a match are found by their shape, so the overlay needs every letter of them. If a test says that one is missing, make the fonts again from Roboto Light and Bold:
 
 ```sh
 pip install fonttools uharfbuzz
-python tools/title_font.py <Roboto-Light.ttf>
+python tools/game_fonts.py <Roboto-Light.ttf> <Roboto-Bold.ttf>
 ```

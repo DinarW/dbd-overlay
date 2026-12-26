@@ -43,9 +43,9 @@
     {"id": "the-underground-complex", "name": {"en": "The Underground Complex", "de": "Der Untergrundkomplex", "ru": "Подземный комплекс"}}
   ]},
   {"id": "lerys-memorial-institute", "name": {"en": "Léry's Memorial Institute", "de": "Lérys Gedenkinstitut", "ru": "Мемориальный институт Лэри"}, "maps": [
-    {"id": "treatment-theatre", "name": {"en": "Treatment Theatre", "de": "Behandlungsbereich", "ru": "Лечебный зал"}}
+    {"id": "treatment-theatre", "name": {"en": "Treatment Theater", "de": "Behandlungsbereich", "ru": "Лечебный зал"}}
   ]},
-  {"id": "macmillan-estate", "name": {"en": "MacMillan Estate", "de": "MacMillan-Anwesen", "ru": "Поместье МакМиллан"}, "maps": [
+  {"id": "macmillan-estate", "name": {"en": "The MacMillan Estate", "de": "Das MacMillan-Anwesen", "ru": "Поместье МакМиллан"}, "maps": [
     {"id": "coal-tower", "name": {"en": "Coal Tower", "de": "Kohlelager", "ru": "Угольная башня"}},
     {"id": "groaning-storehouse", "name": {"en": "Groaning Storehouse", "de": "Seufzendes Lagerhaus", "ru": "Стонущий склад"}},
     {"id": "ironworks-of-misery", "name": {"en": "Ironworks of Misery", "de": "Eisenwerk der Qual", "ru": "Завод страданий"}},

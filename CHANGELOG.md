@@ -2,6 +2,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+- Removes the map when the match is over, so the last one can't be mistaken for the next.
+- Writes Treatment Theater and the MacMillan Estate as the game does.
+
 ## [0.0.1]
 
 The first release.

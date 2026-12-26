@@ -24,7 +24,7 @@ To remove the overlay, uninstall "DBD Overlay" in the Windows settings.
 
 ## Use
 
-Start the overlay. The settings open, and the app stays next to the clock in the taskbar. When a match starts, the overlay reads the map's name at the bottom left of the screen and opens the map for 10 seconds. In the settings, you can keep it open until you press M, or see only its name. You can also choose the map there.
+Start the overlay. The settings open, and the app stays next to the clock in the taskbar. When a match starts, the overlay reads the map's name at the bottom left of the screen and opens the map for 10 seconds. In the settings, you can keep it open until you press M, or see only its name. You can also choose the map there. The map goes away when the match is over.
 
 | Default key | Action |
 | --- | --- |
@@ -38,6 +38,7 @@ In the settings you can change both keys, the map's opacity, size and position, 
 - **The map isn't recognised.** Open the match details with Tab for a moment. The overlay reads the name there too, if Windows can read text in your language. The settings tell you if it can't. Add the language in the Windows settings under Time & language then.
 - **The map says "Last match?".** A new match may have started, but its map wasn't recognised, so this is still the one from before. Open the match details with Tab, or choose the map in the settings.
 - **The map is at the bottom left of the screen.** Names appear there too, so a map you opened there has to be closed before the next match. One that opened by itself there closes after 10 seconds.
+- **The map is at the bottom right of the screen.** The overlay looks for a button there to know that a match is over. It can't see the button under an open map, so close the map yourself.
 - **The keys do nothing in the game.** Check whether the game runs as administrator. If it does, the overlay has to as well.
 - **The map doesn't appear over the game.** Choose Windowed Fullscreen in the game's graphics options.
 
@@ -47,7 +48,7 @@ If that doesn't help, [report the problem](https://github.com/DinarW/dbd-overlay
 
 **The game.** The overlay doesn't read the game's memory or files, inject code or send key presses. It draws its own window on top, and it watches the keyboard without holding keys back. The one exception is the settings key, which Windows reserves for the overlay while it runs. Still, no overlay can promise that you won't be banned, so use it at your own risk.
 
-**Your privacy.** The overlay sends nothing to the internet. To find the map's name, it takes a picture of the bottom left and one of the lower middle of the screen about once a second while the game is active, checks them on your computer and discards them. You can turn this off in the settings.
+**Your privacy.** The overlay sends nothing to the internet. To find the map's name, and to notice when a match is over, it takes pictures of the bottom left, the lower middle and the bottom right corner of the screen about once a second while the game is active, checks them on your computer and discards them. You can turn this off in the settings.
 
 ## About
 

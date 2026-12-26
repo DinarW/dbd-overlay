@@ -3,11 +3,14 @@
 //! still works on snow or grass, where text recognition gives up. `reader` takes
 //! over when a title isn't quite where it is expected.
 
-use crate::maps;
-use ab_glyph::{point, Font, FontRef, PxScale, ScaleFont};
+use crate::{
+    maps,
+    shape::{Lettering, Shape, Strip},
+};
+use ab_glyph::FontRef;
 use std::sync::LazyLock;
 
-/// The game's font with the letters of all names, made by tools/title_font.py.
+/// The game's font with the letters of all names, made by tools/game_fonts.py.
 const FONT: &[u8] = include_bytes!("../fonts/roboto-titles.ttf");
 
 /// Size of the font at the reading size of `reader::Spot::Title`, and where the
@@ -39,151 +42,30 @@ const LEAST_WITHOUT_BAR: f64 = 5.0;
 /// How much more alike the picture has to be than any other title.
 const LEAD: f64 = 1.25;
 
-/// What a title looks like.
-struct Shape {
-    map: &'static str,
-    width: usize,
-    /// How much brighter each pixel is than the average one.
-    pixels: Vec<i16>,
-    /// The square root of the sum of their squares.
-    strength: f64,
-}
+static LETTERING: LazyLock<Lettering> = LazyLock::new(|| Lettering {
+    font: FontRef::try_from_slice(FONT).expect("the font is part of the app"),
+    size: SIZE,
+    above: ABOVE,
+    below: BELOW,
+});
 
-static SHAPES: LazyLock<Vec<Shape>> = LazyLock::new(|| {
-    let font = FontRef::try_from_slice(FONT).expect("the font is part of the app");
+static SHAPES: LazyLock<Vec<(&str, Shape)>> = LazyLock::new(|| {
     let maps = maps::realms().iter().flat_map(|realm| &realm.maps);
     maps.flat_map(|map| {
         let names = [&map.name.en, &map.name.de, &map.name.ru];
-        names.map(|name| Shape::new(&map.id, name, &font))
+        names.map(|name| (map.id.as_str(), Shape::new(name, &LETTERING)))
     })
     .collect()
 });
 
-impl Shape {
-    fn new(map: &'static str, name: &str, font: &FontRef) -> Self {
-        let (width, drawn) = draw(name, font);
-        let sum: i32 = drawn.iter().map(|pixel| i32::from(*pixel)).sum();
-        let average = (sum / drawn.len() as i32) as i16;
-        let pixels: Vec<i16> = drawn.iter().map(|p| i16::from(*p) - average).collect();
-        let squares: f64 = pixels.iter().map(|p| f64::from(*p).powi(2)).sum();
-        Self {
-            map,
-            width,
-            pixels,
-            strength: squares.sqrt(),
-        }
-    }
-
-    /// How much a strip looks like this title. It is the correlation of both,
-    /// which counts more the longer the title is, because a few letters are
-    /// easily found in any scenery. Only looks at one in `step` rows.
-    fn likeness(&self, strip: &Strip, (left, top): (usize, usize), step: usize) -> f64 {
-        if left + self.width > strip.width {
-            return 0.0;
-        }
-        let rows = strip.light.chunks_exact(strip.width).skip(top);
-        let (mut count, mut sum, mut squares, mut common) = (0, 0i64, 0i64, 0i64);
-        for (row, shape) in rows.zip(self.pixels.chunks_exact(self.width)).step_by(step) {
-            let row = &row[left..left + self.width];
-            let light = || row.iter().map(|pixel| i32::from(*pixel));
-            count += self.width;
-            sum += i64::from(light().sum::<i32>());
-            squares += i64::from(light().map(|l| l * l).sum::<i32>());
-            let products = light().zip(shape).map(|(l, s)| l * i32::from(*s));
-            common += i64::from(products.sum::<i32>());
-        }
-        let spread = squares as f64 - (sum as f64).powi(2) / count as f64;
-        if spread < 1.0 {
-            return 0.0;
-        }
-        let strength = self.strength / (step as f64).sqrt();
-        common as f64 / (spread.sqrt() * strength) * (self.width as f64).sqrt()
-    }
-}
-
-/// The part of a picture where a title may be, brought to the size of the
-/// shapes. It has room for `SHIFTS` around it.
-struct Strip {
-    width: usize,
-    light: Vec<u8>,
-}
-
-impl Strip {
-    /// `start` is where the left edge of a 16:9 screen would be.
-    fn new(prepared: &[u8], picture_width: usize, start: usize, scale: f32) -> Self {
-        let height = prepared.len() / picture_width;
-        let left = start as f32 + (LEFT - 1.0) * scale;
-        let top = height as f32 - (BASELINE + ABOVE as f32 + 1.0) * scale;
-        let width = ((picture_width as f32 - left) / scale) as usize;
-        let columns: Vec<_> = (0..width)
-            .map(|x| Between::new(left + x as f32 * scale, picture_width))
-            .collect();
-        let mut light = Vec::with_capacity(width * (ROWS + 2));
-        for y in 0..ROWS + 2 {
-            let y = Between::new(top + y as f32 * scale, height);
-            let row = |y: usize| &prepared[y * picture_width..][..picture_width];
-            let (above, below) = (row(y.first), row(y.second));
-            light.extend(columns.iter().map(|x| {
-                let (a, b) = (x.mix(above), x.mix(below));
-                255 - ((a * (256 - y.share) + b * y.share) >> 16) as u8
-            }));
-        }
-        Self { width, light }
-    }
-}
-
-/// A place between two pixels.
-struct Between {
-    first: usize,
-    second: usize,
-    /// How much the second one counts, of 256.
-    share: u32,
-}
-
-impl Between {
-    fn new(place: f32, count: usize) -> Self {
-        let place = place.clamp(0.0, count as f32 - 1.0);
-        let first = place as usize;
-        Self {
-            first,
-            second: (first + 1).min(count - 1),
-            share: (place.fract() * 256.0) as u32,
-        }
-    }
-
-    fn mix(&self, row: &[u8]) -> u32 {
-        u32::from(row[self.first]) * (256 - self.share) + u32::from(row[self.second]) * self.share
-    }
-}
-
-/// Draws a name as the game does. Returns the width and how much each pixel is
-/// covered.
-fn draw(name: &str, font: &FontRef) -> (usize, Vec<u8>) {
-    let units = font.units_per_em().unwrap_or(2048.0);
-    let font = font.as_scaled(PxScale::from(SIZE * font.height_unscaled() / units));
-    let mut glyphs = Vec::new();
-    let mut x = 0.0;
-    let mut previous = None;
-    for letter in name.to_uppercase().chars() {
-        let id = font.glyph_id(letter);
-        x += previous.map_or(0.0, |previous| font.kern(previous, id));
-        glyphs.push(id.with_scale_and_position(font.scale(), point(x, ABOVE as f32)));
-        x += font.h_advance(id);
-        previous = Some(id);
-    }
-    let width = x.ceil() as usize;
-    let mut picture = vec![0; width * ROWS];
-    for outline in glyphs.into_iter().filter_map(|g| font.outline_glyph(g)) {
-        let corner = outline.px_bounds().min;
-        outline.draw(|x, y, covered| {
-            let (x, y) = (x as i32 + corner.x as i32, y as i32 + corner.y as i32);
-            if (0..width as i32).contains(&x) && (0..ROWS as i32).contains(&y) {
-                let pixel = &mut picture[y as usize * width + x as usize];
-                *pixel = (covered * 255.0).round().max(f32::from(*pixel)) as u8;
-            }
-        });
-    }
-    (width, picture)
+/// The part of a picture where a title may be, with room for `SHIFTS` around it.
+/// `start` is where the left edge of a 16:9 screen would be.
+fn strip(prepared: &[u8], width: usize, start: usize, scale: f32) -> Strip {
+    let height = prepared.len() / width;
+    let left = start as f32 + (LEFT - 1.0) * scale;
+    let top = height as f32 - (BASELINE + ABOVE as f32 + 1.0) * scale;
+    let columns = ((width as f32 - left) / scale) as usize;
+    Strip::new(prepared, width, (left, top), (columns, ROWS + 2), scale)
 }
 
 /// The map whose title is in the picture, if one clearly is. `prepared` is what
@@ -200,8 +82,8 @@ pub fn find_title(prepared: &[u8], width: usize, bar: bool) -> Option<&'static s
     let mut best = (0.0, "");
     let mut runner_up = 0.0;
     for (start, scale) in starts.iter().flat_map(|s| SCALES.map(|scale| (*s, scale))) {
-        let strip = Strip::new(prepared, width, start, scale);
-        for shape in SHAPES.iter() {
+        let strip = strip(prepared, width, start, scale);
+        for (map, shape) in SHAPES.iter() {
             if shape.likeness(&strip, SHIFTS[0], QUICK) < WORTH_A_LOOK {
                 continue;
             }
@@ -210,11 +92,11 @@ pub fn find_title(prepared: &[u8], width: usize, bar: bool) -> Option<&'static s
                 .map(|shift| shape.likeness(&strip, *shift, 1))
                 .fold(0.0, f64::max);
             if likeness > best.0 {
-                if shape.map != best.1 {
+                if *map != best.1 {
                     runner_up = best.0;
                 }
-                best = (likeness, shape.map);
-            } else if shape.map != best.1 {
+                best = (likeness, *map);
+            } else if *map != best.1 {
                 runner_up = likeness.max(runner_up);
             }
         }
@@ -230,13 +112,13 @@ pub fn find_title(prepared: &[u8], width: usize, bar: bool) -> Option<&'static s
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ab_glyph::Font;
 
     const HEIGHT: usize = 378;
 
     /// A prepared picture with a title that is `left` pixels from its usual place.
     fn picture(name: &str, width: usize, left: usize, scale: f32) -> Vec<u8> {
-        let font = FontRef::try_from_slice(FONT).unwrap();
-        let (drawn_width, drawn) = draw(name, &font);
+        let (drawn_width, drawn) = LETTERING.draw(name);
         let mut prepared = vec![255; width * HEIGHT];
         let top = HEIGHT as f32 - (BASELINE + ABOVE as f32) * scale;
         for (y, row) in prepared.chunks_exact_mut(width).enumerate() {
@@ -276,7 +158,7 @@ mod tests {
 
     #[test]
     fn the_font_has_every_letter() {
-        let font = FontRef::try_from_slice(FONT).unwrap();
+        let font = &LETTERING.font;
         for (_, name) in names() {
             for letter in name.to_uppercase().chars() {
                 assert_ne!(font.glyph_id(letter).0, 0, "{letter} in {name}");

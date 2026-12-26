@@ -312,6 +312,19 @@ fn on_missed(app: &AppHandle) {
     refresh(app);
 }
 
+/// The match is over. Its map would be wrong in the next one.
+fn on_over(app: &AppHandle) {
+    {
+        let overlay = app.state::<Overlay>();
+        let mut state = overlay.lock();
+        state.map = None;
+        state.map_is_old = false;
+        state.sightings = Sightings::default();
+        state.visible.match_over();
+    }
+    refresh(app);
+}
+
 fn on_press(app: &AppHandle, press: KeyPress) {
     match press {
         KeyPress::Map => toggle_map(app),
@@ -373,11 +386,13 @@ fn setup(app: &AppHandle) -> tauri::Result<()> {
             hide_settings(&handle);
         }
     });
-    let (asked, found, missed) = (app.clone(), app.clone(), app.clone());
+    let (asked, found) = (app.clone(), app.clone());
+    let (missed, over) = (app.clone(), app.clone());
     let readable = platform::start_reader(
         move |spot, area| wants_reading(&asked, spot, area),
         move |spot, map| on_map(&found, spot, map),
         move || on_missed(&missed),
+        move || on_over(&over),
     );
     app.state::<Overlay>().lock().readable = readable;
 

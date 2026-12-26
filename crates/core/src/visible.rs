@@ -124,6 +124,12 @@ impl Visible {
         self.announced = None;
     }
 
+    /// The match is over, so its map isn't needed any more.
+    pub fn match_over(&mut self) {
+        self.map = false;
+        self.forget_announcement();
+    }
+
     fn forget_announcement(&mut self) {
         self.announced = None;
         self.round += 1;
@@ -184,6 +190,26 @@ mod tests {
         view.announce(AutoOpen::Never);
         assert!(view.toggle(true));
         assert_eq!(view.show(), Show::Map);
+    }
+
+    #[test]
+    fn the_map_closes_when_the_match_is_over() {
+        for open in [AutoOpen::Briefly, AutoOpen::Stay] {
+            let mut view = Visible::default();
+            let announcement = view.announce(open).unwrap();
+            view.match_over();
+            assert_eq!(view.show(), Show::Nothing);
+            view.end(announcement, false);
+            assert_eq!(view.show(), Show::Nothing);
+        }
+        // The settings stay open, and the map doesn't come back behind them.
+        let mut view = Visible::default();
+        view.toggle(true);
+        view.set_settings(true);
+        view.match_over();
+        assert!(view.settings());
+        view.set_settings(false);
+        assert_eq!(view.show(), Show::Nothing);
     }
 
     #[test]

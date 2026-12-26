@@ -1,0 +1,145 @@
+//! Notices that a match is over. The screens after a match, and no others that
+//! belong to one, have a button to continue in the bottom right corner. It is
+//! found by its shape, as `title` finds the names of the maps.
+
+use crate::shape::{Lettering, Shape, Strip};
+use ab_glyph::FontRef;
+use std::sync::LazyLock;
+
+/// The words on the button in the game's languages, one in each line.
+const WORDS: &str = include_str!("../fonts/continue.txt");
+/// The button's font with the letters of these words, made by
+/// tools/game_fonts.py.
+const FONT: &[u8] = include_bytes!("../fonts/roboto-buttons.ttf");
+
+/// Size of the font at the reading size of `reader::Spot::Button`, and where the
+/// word ends, from the right and the bottom of the picture.
+const SIZE: f32 = 20.25;
+const RIGHT: f32 = 117.0;
+const BASELINE: f32 = 71.0;
+/// The game's menu scales. The button and its place grow with them.
+const SCALES: [f32; 7] = [1.0, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7];
+/// Rows of the word above and below the baseline. The button has a frame, which
+/// has to stay out.
+const ABOVE: usize = 18;
+const BELOW: usize = 6;
+/// How far the word may be from its usual place, in each direction.
+const SLACK: usize = 2;
+/// A 16:9 picture has this width in the reader. Wider ones have more on the right.
+const USUAL_WIDTH: usize = 300;
+
+/// The real button reaches 8 to 10, and other text of the same size up to 5.6.
+/// Pictures without text stay below 3.
+const LEAST_LIKENESS: f64 = 6.0;
+
+static LETTERING: LazyLock<Lettering> = LazyLock::new(|| Lettering {
+    font: FontRef::try_from_slice(FONT).expect("the font is part of the app"),
+    size: SIZE,
+    above: ABOVE,
+    below: BELOW,
+});
+
+static SHAPES: LazyLock<Vec<Shape>> = LazyLock::new(|| {
+    let words = WORDS.lines();
+    words.map(|word| Shape::new(word, &LETTERING)).collect()
+});
+
+/// Whether the picture has the button that follows a match. `prepared` is what
+/// `reader::prepare` made of it.
+pub fn is_over(prepared: &[u8], width: usize) -> bool {
+    likeness(prepared, width) >= LEAST_LIKENESS
+}
+
+fn likeness(prepared: &[u8], width: usize) -> f64 {
+    let widest = SHAPES.iter().map(|shape| shape.width).max().unwrap_or(0);
+    let (columns, rows) = (widest + 2 * SLACK, LETTERING.rows() + 2 * SLACK);
+    if prepared.is_empty() {
+        return 0.0;
+    }
+    let height = prepared.len() / width;
+    let shifts = || (0..=2 * SLACK).flat_map(|x| (0..=2 * SLACK).map(move |y| (x, y)));
+    // On a wide screen, the button may be in the corner or where that of a 16:9
+    // picture in the middle would be.
+    let beside = width.saturating_sub(USUAL_WIDTH);
+    let ends = if beside > 0 {
+        vec![width, width - beside]
+    } else {
+        vec![width]
+    };
+    let mut best = 0.0;
+    for (end, scale) in ends.iter().flat_map(|e| SCALES.map(|scale| (*e, scale))) {
+        let left = end as f32 - (RIGHT + (columns - SLACK) as f32) * scale;
+        let top = height as f32 - (BASELINE + (ABOVE + SLACK) as f32) * scale;
+        let strip = Strip::new(prepared, width, (left, top), (columns, rows), scale);
+        for shape in SHAPES.iter() {
+            let start = widest - shape.width;
+            for (x, y) in shifts() {
+                best = shape.likeness(&strip, (start + x, y), 1).max(best);
+            }
+        }
+    }
+    best
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ab_glyph::Font;
+
+    const HEIGHT: usize = 100;
+
+    /// A prepared picture with a word that ends `beside` pixels further left than
+    /// usual.
+    fn picture(word: &str, width: usize, beside: usize, scale: f32) -> Vec<u8> {
+        let (drawn_width, drawn) = LETTERING.draw(word);
+        let left = (width - beside) as f32 - (RIGHT + drawn_width as f32) * scale;
+        let top = HEIGHT as f32 - (BASELINE + ABOVE as f32) * scale;
+        let mut prepared = vec![255; width * HEIGHT];
+        for (y, row) in prepared.chunks_exact_mut(width).enumerate() {
+            for (x, pixel) in row.iter_mut().enumerate() {
+                let (x, y) = ((x as f32 - left) / scale, (y as f32 - top) / scale);
+                if x >= 0.0 && y >= 0.0 && (x as usize) < drawn_width && (y as usize) < ABOVE {
+                    *pixel = 255 - drawn[y as usize * drawn_width + x as usize];
+                }
+            }
+        }
+        prepared
+    }
+
+    #[test]
+    fn the_font_has_every_letter() {
+        for letter in WORDS.lines().flat_map(str::chars) {
+            assert_ne!(LETTERING.font.glyph_id(letter).0, 0, "{letter}");
+        }
+    }
+
+    #[test]
+    fn finds_the_button_in_every_language_and_size() {
+        for word in WORDS.lines() {
+            for scale in SCALES {
+                assert!(
+                    is_over(&picture(word, 300, 0, scale), 300),
+                    "{word} {scale}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn finds_the_button_on_wide_screens() {
+        let word = WORDS.lines().next().unwrap();
+        for beside in [0, 60] {
+            assert!(is_over(&picture(word, 360, beside, 1.0), 360), "{beside}");
+        }
+    }
+
+    #[test]
+    fn other_buttons_do_not_end_a_match() {
+        assert!(!is_over(&[255; 300 * HEIGHT], 300));
+        assert!(!is_over(&[], 0));
+        // The font only has the letters of the real words.
+        for word in ["UNIT", "NOTICE", "RETTEN", "ТОЛПОЙ"] {
+            assert!(!is_over(&picture(word, 300, 0, 1.0), 300), "{word}");
+        }
+    }
+}

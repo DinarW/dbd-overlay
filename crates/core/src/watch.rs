@@ -24,6 +24,10 @@ pub struct Watch {
     bar_since: Option<Instant>,
     /// Whether the map was found since then.
     found: bool,
+    /// Whether the last picture showed the end of a match.
+    end_seen: bool,
+    /// Whether the end of the last match was noticed already.
+    over: bool,
 }
 
 impl Watch {
@@ -31,6 +35,7 @@ impl Watch {
     pub fn lose_sight(&mut self) {
         self.watching = false;
         self.bar_since = None;
+        self.end_seen = false;
     }
 
     /// Takes into account whether there is a black bar. Returns true when a
@@ -45,7 +50,28 @@ impl Watch {
             return false;
         }
         let since = self.bar_since.take();
-        !self.found && since.is_some_and(|since| now.duration_since(since) >= SCENE)
+        let scene = since.is_some_and(|since| now.duration_since(since) >= SCENE);
+        self.over &= !scene;
+        !self.found && scene
+    }
+
+    /// Takes into account whether the picture shows the end of a match. That is
+    /// new once for each match, when a second picture in a row shows it. A map
+    /// that the player chooses after that is for the next match.
+    pub fn see_end(&mut self, end: bool) -> Option<Sighting> {
+        let again = std::mem::replace(&mut self.end_seen, end);
+        if !end {
+            return None;
+        }
+        if self.over {
+            return Some(Sighting::Known);
+        }
+        self.over = again;
+        Some(if again {
+            Sighting::New
+        } else {
+            Sighting::Unsure
+        })
     }
 
     /// Whether to read this picture. `bar` tells whether it has a dark bar.
@@ -68,6 +94,7 @@ impl Watch {
     /// Takes into account what the reader found.
     pub fn found(&mut self, sighting: Sighting, now: Instant) {
         self.found |= sighting != Sighting::Unsure;
+        self.over &= sighting == Sighting::Unsure;
         self.alert_until = match sighting {
             Sighting::Unsure => self.alert_until.max(Some(now + CONFIRM_WITHIN)),
             // The map is known until the next match.
@@ -252,6 +279,28 @@ mod tests {
         assert!(!ends(5, Some(Sighting::New)));
         assert!(!ends(5, Some(Sighting::Known)));
         assert!(!ends(1, None), "too short");
+    }
+
+    #[test]
+    fn notices_the_end_of_each_match_once() {
+        use Sighting::*;
+        let (mut watch, now) = calm();
+        let see = |watch: &mut Watch, ends: &[bool]| -> Vec<Option<Sighting>> {
+            ends.iter().map(|end| watch.see_end(*end)).collect()
+        };
+        // One picture isn't enough.
+        assert_eq!(see(&mut watch, &[true, false]), [Some(Unsure), None]);
+        assert_eq!(see(&mut watch, &[true, true]), [Some(Unsure), Some(New)]);
+        // The player may look at something else and come back.
+        assert_eq!(see(&mut watch, &[false, true]), [None, Some(Known)]);
+        // The next match starts, with or without its map being found.
+        assert_eq!(see(&mut watch, &[false]), [None]);
+        watch.see_bar(true, now);
+        watch.see_bar(false, now + seconds(5));
+        assert_eq!(see(&mut watch, &[true, true]), [Some(Unsure), Some(New)]);
+        assert_eq!(see(&mut watch, &[false]), [None]);
+        watch.found(New, now);
+        assert_eq!(see(&mut watch, &[true, true]), [Some(Unsure), Some(New)]);
     }
 
     #[test]

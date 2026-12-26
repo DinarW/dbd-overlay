@@ -1,10 +1,12 @@
 //! The parts of the overlay that don't depend on Windows or Tauri.
 
+pub mod ending;
 pub mod keys;
 pub mod layout;
 pub mod maps;
 pub mod reader;
 pub mod settings;
+mod shape;
 pub mod title;
 pub mod visible;
 pub mod watch;

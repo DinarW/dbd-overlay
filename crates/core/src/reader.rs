@@ -18,6 +18,8 @@ pub enum Spot {
     Title,
     /// The bottom of the match details, which the player opens with Tab.
     Details,
+    /// The bottom right corner, which has a button when a match is over.
+    Button,
 }
 
 impl Spot {
@@ -25,6 +27,7 @@ impl Spot {
         match self {
             Spot::Title => title_area(game),
             Spot::Details => details_area(game),
+            Spot::Button => button_area(game),
         }
     }
 
@@ -34,6 +37,8 @@ impl Spot {
         match self {
             Spot::Title => READ_HEIGHT,
             Spot::Details => 302,
+            // The button's letters are small, and no larger on most screens.
+            Spot::Button => 100,
         }
     }
 
@@ -75,6 +80,20 @@ fn details_area(game: Rect) -> Rect {
         y: game.y + game.height * 78 / 100,
         width,
         height: game.height * 14 / 100,
+    }
+}
+
+/// The corner of the game window with the button. On screens wider than 16:9, it
+/// may also be where the corner of a 16:9 picture in the middle would.
+fn button_area(game: Rect) -> Rect {
+    let height = game.height * 100 / 1080;
+    let beside = (game.width - game.height * 16 / 9).max(0) / 2;
+    let width = (height * 3 + beside).min(game.width);
+    Rect {
+        x: game.x + game.width - width,
+        y: game.y + game.height - height,
+        width,
+        height,
     }
 }
 

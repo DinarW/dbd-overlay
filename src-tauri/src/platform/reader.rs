@@ -4,6 +4,7 @@
 
 use super::{active_window, ActiveWindow, Readable};
 use overlay_core::{
+    ending::is_over,
     layout::Rect,
     reader::{find_in_details, find_map, prepare, Line, Sighting, Spot},
     title::find_title,
@@ -38,11 +39,13 @@ const SECOND_LOOK: Duration = Duration::from_millis(300);
 /// Starts reading in the background and tells which alphabets are possible.
 /// `wanted` is asked before each picture of an area is taken. `on_map` gets each
 /// map that was found and returns how it was seen. `on_missed` is told when a
-/// match may have started without its map being found.
+/// match may have started without its map being found, and `on_over` when a match
+/// has ended.
 pub fn start_reader(
     wanted: impl Fn(Spot, Rect) -> bool + Send + 'static,
     on_map: impl Fn(Spot, &'static str) -> Sighting + Send + 'static,
     on_missed: impl Fn() + Send + 'static,
+    on_over: impl Fn() + Send + 'static,
 ) -> Readable {
     let (send, readable) = channel();
     thread::spawn(move || {
@@ -111,7 +114,13 @@ pub fn start_reader(
             if let Some(sighting) = sighting {
                 watch.found(sighting, Instant::now());
             }
-            if sighting == Some(Sighting::Unsure) {
+            let button = look(Spot::Button, game);
+            let end =
+                watch.see_end(button.is_some_and(|(_, pixels, width)| is_over(&pixels, width)));
+            if end == Some(Sighting::New) {
+                on_over();
+            }
+            if [sighting, end].contains(&Some(Sighting::Unsure)) {
                 pause = SECOND_LOOK;
             }
         }
