@@ -33,7 +33,7 @@ bash tools/check_layers.sh
 - `ui`: the map and settings screens.
 - `ui/maps.json`: the realms and maps in the order shown, with their names in each language. The names have to match the game, because the overlay looks for them on the screen. They come from community sites and haven't all been compared with the game yet.
 - `ui/maps`: the drawings of the maps. `maps.js` puts them on the screens and `maps.css` colors them.
-- `tools`: prepares the fonts that titles and buttons are compared with.
+- `tools`: prepares the fonts that titles and buttons are compared with, and the pictures in the README.
 
 The app may use the core and the platform, and the platform may use the core. The core uses neither. Some values are needed on both sides, such as slider limits and the names of errors. `crates/core/tests/ui.rs` checks that they agree.
 
@@ -65,4 +65,14 @@ Titles and the button after a match are found by their shape, so the overlay nee
 ```sh
 pip install fonttools uharfbuzz
 python tools/game_fonts.py <Roboto-Light.ttf> <Roboto-Bold.ttf>
+```
+
+## README pictures
+
+The pictures in `docs` show the app's own screens over a drawn scene, not the game. After a change to `ui`, make them again:
+
+```sh
+pip install playwright pillow
+playwright install chromium
+python tools/readme_pictures.py
 ```
