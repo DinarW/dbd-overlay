@@ -91,7 +91,7 @@ pub fn start_reader(
                     on_missed();
                 }
                 let mut map = find_title(&pixels, width, bar);
-                if map.is_none() && watch.should_read(bar, &pixels, width, now) {
+                if map.is_none() && watch.should_read(bar, now) {
                     let texts = read_all(&pixels, width);
                     map = texts.iter().find_map(|lines| find_map(lines, bar));
                 }

@@ -7,7 +7,7 @@ Versions follow [Semantic Versioning](https://semver.org).
 The first release.
 
 - Shows a callout map of the current match over the game. M shows or hides it.
-- Recognises the map from its title when a match starts, also in front of snow and grass and with any interface scale from 70% to 100%.
+- Recognises the map from its title when a match starts, also in front of snow and grass, with ReShade, and with any interface scale from 70% to 100%.
 - Opens the map by itself when it is recognised: for 10 seconds, until you close it, or not at all.
 - Recognises the map in the match details, which Tab opens, if the title was missed.
 - Marks the map with "Last match?" when a new match may have started and its map wasn't recognised.

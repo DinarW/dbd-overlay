@@ -12,7 +12,15 @@ You need Windows 10 or 11 (64-bit).
 2. The installer isn't signed, so Windows may warn about an unknown publisher. Only continue if you downloaded it from this page. **More info** shows the button to run it.
 3. In the game's graphics options, choose **Windowed Fullscreen**. Overlays can't appear over exclusive fullscreen.
 
-The overlay doesn't look for updates itself. To update, download the newer installer and run it. Your settings stay. To remove the overlay, uninstall "DBD Overlay" in the Windows settings.
+### Update
+
+The overlay doesn't look for updates itself.
+
+1. Close the overlay with **Quit the overlay** in its settings.
+2. Download the newer installer from the releases page and run it.
+3. If it asks what to do with the installed version, choose **Do not uninstall**. Your settings stay.
+
+To remove the overlay, uninstall "DBD Overlay" in the Windows settings.
 
 ## Use
 
@@ -27,7 +35,9 @@ In the settings you can change both keys, the map's opacity, size and position, 
 
 ### If something doesn't work
 
-- **The map isn't recognised.** Open the match details with Tab for a moment. The overlay reads the name there too. Until then, a map from before is marked "Last match?". The settings tell you if Windows has no text recognition for your language. Add the language in the Windows settings under Time & language. Names appear at the bottom left, so a map you opened there has to be closed before the next match. One that opened by itself there closes after 10 seconds.
+- **The map isn't recognised.** Open the match details with Tab for a moment. The overlay reads the name there too, if Windows can read text in your language. The settings tell you if it can't. Add the language in the Windows settings under Time & language then.
+- **The map says "Last match?".** A new match may have started, but its map wasn't recognised, so this is still the one from before. Open the match details with Tab, or choose the map in the settings.
+- **The map is at the bottom left of the screen.** Names appear there too, so a map you opened there has to be closed before the next match. One that opened by itself there closes after 10 seconds.
 - **The keys do nothing in the game.** Check whether the game runs as administrator. If it does, the overlay has to as well.
 - **The map doesn't appear over the game.** Choose Windowed Fullscreen in the game's graphics options.
 

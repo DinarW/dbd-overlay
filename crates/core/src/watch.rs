@@ -1,9 +1,7 @@
-//! Decides which pictures of the screen are worth reading. Recognising text is
-//! by far the most work the overlay does during a match, but a title only
-//! appears at the start of one.
-//!
-//! None of the signs below is needed for a title to be found. They only make
-//! reading more frequent, and the reader still looks now and then without them.
+//! Decides which pictures of the screen are worth reading as text, and notices
+//! when a match may have started. Recognising text is by far the most work the
+//! overlay does during a match. It is only needed for titles that `title` can't
+//! find by their shape.
 
 use crate::reader::{Sighting, CONFIRM_WITHIN};
 use std::time::{Duration, Instant};
@@ -50,9 +48,8 @@ impl Watch {
         !self.found && since.is_some_and(|since| now.duration_since(since) >= SCENE)
     }
 
-    /// Whether to read this picture. `bar` tells whether it has a black bar, and
-    /// `prepared` is what `reader::prepare` made of it.
-    pub fn should_read(&mut self, bar: bool, prepared: &[u8], width: usize, now: Instant) -> bool {
+    /// Whether to read this picture. `bar` tells whether it has a dark bar.
+    pub fn should_read(&mut self, bar: bool, now: Instant) -> bool {
         if !self.watching {
             self.alert_until = Some(now + ALERT);
         }
@@ -61,7 +58,7 @@ impl Watch {
         let overdue = self
             .last_read
             .is_none_or(|last| now.duration_since(last) >= FALLBACK);
-        let read = alert || overdue || bar || has_large_text(prepared, width);
+        let read = alert || overdue || bar;
         if read {
             self.last_read = Some(now);
         }
@@ -85,12 +82,18 @@ impl Watch {
 /// it is still the same everywhere. `bgra` is the picture that the title is
 /// looked for in.
 pub fn has_dark_bar(bgra: &[u8], width: usize) -> bool {
-    /// The bar is about 50 rows high at the reading size.
-    const ROWS: usize = 40;
+    /// The bar is about 50 rows high at the reading size. The lowest rows don't
+    /// count, because another program may draw a line or a glow at the edge.
+    const ROWS: usize = 34;
+    const EDGE: usize = 6;
     const DARK: u8 = 80;
     const SAME: u8 = 6;
     let (pixels, _) = bgra.as_chunks::<4>();
-    let bottom = &pixels[pixels.len().saturating_sub(ROWS * width)..];
+    let end = pixels.len().saturating_sub(EDGE * width);
+    let bottom = &pixels[end.saturating_sub(ROWS * width)..end];
+    if bottom.is_empty() {
+        return false;
+    }
     let usual = [0, 1, 2].map(|channel| {
         let mut values: Vec<u8> = bottom.iter().map(|pixel| pixel[channel]).collect();
         let middle = values.len() / 2;
@@ -104,44 +107,24 @@ pub fn has_dark_bar(bgra: &[u8], width: usize) -> bool {
 /// Whether this could be the bottom of the match details: a line of text and
 /// hardly anything else. `prepared` has dark text on white.
 pub fn has_lone_text(prepared: &[u8], width: usize) -> bool {
-    /// A line has a realm and a map, so it is never short.
+    /// A line has a realm and a map, so it crosses many strokes.
     const STROKES: usize = 12;
-    /// Letters are about 27 rows high, or 19 with a small interface scale.
+    /// Letters are about 27 rows high, or 19 with a small interface scale. Not
+    /// every row of a letter crosses all of its strokes.
     const BLOCK: usize = 14;
     const ROWS: usize = 9;
     /// In percent. The two lines cover less than 2.
     const MOST_INK: usize = 5;
     let ink = prepared.iter().filter(|pixel| **pixel < 128).count();
-    ink * 100 <= prepared.len() * MOST_INK && has_text_rows(prepared, width, STROKES, BLOCK, ROWS)
-}
-
-/// Whether there could be a line of letters as large as in a title: several
-/// rows in a block that each cross many thin strokes. `prepared` has dark text
-/// on white.
-fn has_large_text(prepared: &[u8], width: usize) -> bool {
-    /// The shortest map name crosses at least 9.
-    const STROKES: usize = 5;
-    /// Letters of the smallest title are 22 rows high. Not every row of a
-    /// letter crosses all of its strokes.
-    const BLOCK: usize = 16;
-    const ROWS: usize = 12;
-    has_text_rows(prepared, width, STROKES, BLOCK, ROWS)
-}
-
-/// Whether enough rows in a block cross that many strokes.
-fn has_text_rows(
-    prepared: &[u8],
-    width: usize,
-    strokes: usize,
-    block: usize,
-    enough: usize,
-) -> bool {
+    if ink * 100 > prepared.len() * MOST_INK {
+        return false;
+    }
     let rows: Vec<bool> = prepared
         .chunks_exact(width)
-        .map(|row| count_strokes(row) >= strokes)
+        .map(|row| count_strokes(row) >= STROKES)
         .collect();
-    rows.windows(block)
-        .any(|block| block.iter().filter(|crosses| **crosses).count() >= enough)
+    rows.windows(BLOCK)
+        .any(|block| block.iter().filter(|crosses| **crosses).count() >= ROWS)
 }
 
 /// The number of thin dark stretches in a row of pixels.
@@ -186,20 +169,11 @@ mod tests {
 
     /// Whether an ordinary scene without text is read.
     fn look(watch: &mut Watch, now: Instant) -> bool {
-        watch.should_read(false, &strokes(0, 0), WIDTH, now)
+        watch.should_read(false, now)
     }
 
     fn seconds(count: u64) -> Duration {
         Duration::from_secs(count)
-    }
-
-    #[test]
-    fn tells_large_text_from_scenery() {
-        assert!(has_large_text(&strokes(9, 22), WIDTH));
-        // Grass, small text, a wall.
-        assert!(!has_large_text(&strokes(3, 40), WIDTH));
-        assert!(!has_large_text(&strokes(15, 11), WIDTH));
-        assert!(!has_large_text(&vec![0; WIDTH * HEIGHT], WIDTH));
     }
 
     #[test]
@@ -219,27 +193,23 @@ mod tests {
     }
 
     #[test]
-    fn a_title_is_read_without_any_other_sign() {
-        let (mut watch, now) = calm();
-        let now = now + seconds(1);
-        assert!(watch.should_read(false, &strokes(9, 34), WIDTH, now));
-    }
-
-    #[test]
     fn everything_is_read_above_a_dark_bar() {
         let (mut watch, now) = calm();
         let mut scene = picture(90);
         scene[15 * WIDTH * 4..].fill(0);
         assert!(has_dark_bar(&scene, WIDTH));
-        let mut read = |s| watch.should_read(true, &strokes(0, 0), WIDTH, now + seconds(s));
+        let mut read = |s| watch.should_read(true, now + seconds(s));
         assert!((1..20).all(&mut read));
         // Purple, as with some color filters.
         for pixel in scene[15 * WIDTH * 4..].as_chunks_mut::<4>().0 {
             *pixel = [61, 0, 38, 255];
         }
         assert!(has_dark_bar(&scene, WIDTH));
+        // Another program may draw a glow at the edge of the screen.
+        scene[56 * WIDTH * 4..].fill(255);
+        assert!(has_dark_bar(&scene, WIDTH));
         // A dark corner isn't a bar.
-        scene[50 * WIDTH * 4..].fill(90);
+        scene[40 * WIDTH * 4..].fill(90);
         assert!(!has_dark_bar(&scene, WIDTH));
         assert!(!look(&mut watch, now + seconds(20)));
     }
