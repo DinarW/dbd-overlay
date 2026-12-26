@@ -4,6 +4,7 @@ pub mod ending;
 pub mod keys;
 pub mod layout;
 pub mod maps;
+pub mod overlay;
 pub mod reader;
 pub mod settings;
 mod shape;

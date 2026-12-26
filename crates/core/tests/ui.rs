@@ -3,7 +3,8 @@
 use overlay_core::{
     keys::KeyError,
     layout::{Position, DRAWER_CLOSING, MAP_CLOSING},
-    settings::{Language, SaveError, OPACITY, SIZE},
+    overlay::Overlay,
+    settings::{Language, SaveError, Settings, OPACITY, SIZE},
     visible::{AutoOpen, BRIEFLY},
 };
 use serde::Serialize;
@@ -11,6 +12,8 @@ use std::{ops::RangeInclusive, time::Duration};
 
 const TEXTS: &str = include_str!("../../../ui/i18n.js");
 const SETTINGS: &str = include_str!("../../../ui/settings.html");
+const MAP_CODE: &str = include_str!("../../../ui/map.js");
+const SETTINGS_CODE: &str = include_str!("../../../ui/settings.js");
 const MAP_STYLE: &str = include_str!("../../../ui/map.css");
 const SETTINGS_STYLE: &str = include_str!("../../../ui/settings.css");
 const LANGUAGES: [Language; 3] = [Language::En, Language::De, Language::Ru];
@@ -113,4 +116,17 @@ fn windows_stay_until_their_closing_animation_ends() {
     };
     assert!(closing(MAP_STYLE) < MAP_CLOSING);
     assert!(closing(SETTINGS_STYLE) < DRAWER_CLOSING);
+}
+
+#[test]
+fn the_screens_know_everything_they_get() {
+    let overlay: Overlay<()> = Overlay::new(Settings::default(), false);
+    let view = serde_json::to_value(overlay.view()).unwrap();
+    for name in view.as_object().unwrap().keys() {
+        let known = |code: &str| {
+            let words = code.split(|c: char| !c.is_alphanumeric() && c != '_');
+            words.into_iter().any(|word| word == name)
+        };
+        assert!(known(MAP_CODE) || known(SETTINGS_CODE), "{name}");
+    }
 }

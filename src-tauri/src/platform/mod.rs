@@ -13,13 +13,6 @@ mod other;
 #[cfg(not(windows))]
 pub use self::other::*;
 
-/// The alphabets Windows can recognise on this computer.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct Readable {
-    pub latin: bool,
-    pub cyrillic: bool,
-}
-
 #[derive(Clone, Copy, Debug)]
 #[cfg_attr(not(windows), allow(dead_code))]
 pub enum KeyPress {

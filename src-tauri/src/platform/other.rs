@@ -1,11 +1,11 @@
 //! Stand-ins so the screens can be opened on a Mac or Linux computer during
 //! development. Global keys only work on Windows.
 
-use super::{KeyPress, Readable};
+use super::KeyPress;
 use overlay_core::{
     keys::Chord,
     layout::Rect,
-    reader::{Sighting, Spot},
+    reader::{Readable, Sighting, Spot},
 };
 use tauri::{PhysicalPosition, PhysicalSize, WebviewWindow};
 

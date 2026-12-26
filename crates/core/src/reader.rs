@@ -11,6 +11,13 @@ use std::{
     time::{Duration, Instant},
 };
 
+/// The alphabets Windows can recognise on this computer.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Readable {
+    pub latin: bool,
+    pub cyrillic: bool,
+}
+
 /// A part of the game's window where it shows which map this is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Spot {

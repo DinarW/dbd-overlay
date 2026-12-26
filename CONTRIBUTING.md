@@ -27,8 +27,8 @@ bash tools/check_layers.sh
 
 ## Where things are
 
-- `crates/core`: settings, key rules, layout, the map list and finding a map name in text. It doesn't depend on Windows, so its tests run anywhere.
-- `src-tauri/src/app`: connects the parts. `mod.rs` holds the state and reacts to keys and to what was read, `commands.rs` is what the screens can ask for, `map_window.rs` moves the map, and `tray.rs` is the menu beside the clock.
+- `crates/core`: settings, key rules, layout, the map list and finding a map name in text. `overlay.rs` holds the state and decides what a key press, a map that was read or a click in the settings leads to. None of this depends on Windows, so its tests run anywhere.
+- `src-tauri/src/app`: connects the parts. `mod.rs` tells `overlay.rs` what happened and carries out the actions that it returns, `commands.rs` is what the screens can ask for, `map_window.rs` moves the map, and `tray.rs` is the menu beside the clock.
 - `src-tauri/src/platform`: everything specific to Windows, with stand-ins for other systems in `other.rs`.
 - `ui`: the map and settings screens.
 - `ui/maps.json`: the realms and maps in the order shown, with their names in each language. The names have to match the game, because the overlay looks for them on the screen. They come from community sites and haven't all been compared with the game yet.

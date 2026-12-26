@@ -2,11 +2,11 @@
 //! Windows. It takes an ordinary picture of the screen and doesn't ask the game
 //! for anything.
 
-use super::{active_window, ActiveWindow, Readable};
+use super::{active_window, ActiveWindow};
 use overlay_core::{
     ending::is_over,
     layout::Rect,
-    reader::{find_in_details, find_map, prepare, Line, Sighting, Spot},
+    reader::{find_in_details, find_map, prepare, Line, Readable, Sighting, Spot},
     title::find_title,
     watch::{has_dark_bar, has_lone_text, Watch},
 };
