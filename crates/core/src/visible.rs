@@ -18,6 +18,8 @@ pub enum AutoOpen {
 
 /// How long the name of a map that was just read stays on screen.
 const NAME: Duration = Duration::from_millis(2600);
+/// How long the hint stays that no map is chosen.
+const HINT: Duration = Duration::from_secs(5);
 /// Long enough to find your way at the start of a match. The number is also in
 /// ui/i18n.js.
 pub const BRIEFLY: Duration = Duration::from_secs(10);
@@ -114,6 +116,15 @@ impl Visible {
         })
     }
 
+    /// The map key was pressed, but there is no map. Shows a hint for a moment.
+    pub fn hint(&mut self) -> Option<Announcement> {
+        let announcement = self.announce(AutoOpen::Never)?;
+        Some(Announcement {
+            lasts: HINT,
+            ..announcement
+        })
+    }
+
     /// Ends an announcement. `hides_title` tells that the map is where the next
     /// match shows its name. It can't stay there, or that name is never read.
     pub fn end(&mut self, announcement: Announcement, hides_title: bool) {
@@ -190,6 +201,22 @@ mod tests {
         view.announce(AutoOpen::Never);
         assert!(view.toggle(true));
         assert_eq!(view.show(), Show::Map);
+    }
+
+    #[test]
+    fn the_hint_goes_away_by_itself() {
+        let mut view = Visible::default();
+        let hint = view.hint().unwrap();
+        assert_eq!(view.show(), Show::Notice);
+        view.end(hint, false);
+        assert_eq!(view.show(), Show::Nothing);
+        // A map that is read meanwhile opens as usual.
+        let hint = view.hint().unwrap();
+        let announcement = view.announce(AutoOpen::Briefly).unwrap();
+        view.end(hint, false);
+        assert_eq!(view.show(), Show::Map);
+        view.end(announcement, false);
+        assert_eq!(view.show(), Show::Nothing);
     }
 
     #[test]

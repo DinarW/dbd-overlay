@@ -11,7 +11,7 @@ use overlay_core::{
     layout::{place_drawer, place_map, Rect, DRAWER_CLOSING},
     reader::{Sighting, Sightings, Spot},
     settings::{Language, Settings},
-    visible::{Show, Visible},
+    visible::{Announcement, Show, Visible},
 };
 use serde::Serialize;
 use std::{
@@ -44,6 +44,9 @@ struct State {
     map: Option<String>,
     /// Another match may have started since the map was read.
     map_is_old: bool,
+    /// A map was read since the last match ended. A map that the player chooses
+    /// before that is meant for the next match.
+    in_match: bool,
     sightings: Sightings,
     readable: Readable,
     visible: Visible,
@@ -185,17 +188,42 @@ fn screen(app: &AppHandle, point: Option<(i32, i32)>) -> Option<(Rect, f64)> {
 
 fn toggle_map(app: &AppHandle) {
     let active = platform::active_window();
-    {
+    let hint = {
         let overlay = app.state::<Overlay>();
         let mut state = overlay.lock();
         let in_game = active.is_some_and(ActiveWindow::is_game);
         let may_open = in_game || !state.settings.only_in_game;
-        if !state.visible.toggle(may_open) {
+        let hint = if state.map.is_some() || state.visible.show() == Show::Map {
+            None
+        } else if may_open {
+            state.visible.hint()
+        } else {
+            return;
+        };
+        if hint.is_none() && !state.visible.toggle(may_open) {
             return;
         }
         state.screen_point = active.and_then(ActiveWindow::center);
-    }
+        hint
+    };
     refresh(app);
+    end_later(app, hint);
+}
+
+/// Takes an announcement off the screen once its time is over.
+fn end_later(app: &AppHandle, announcement: Option<Announcement>) {
+    let Some(announcement) = announcement else {
+        return;
+    };
+    after(app, announcement.lasts, move |app| {
+        {
+            let overlay = app.state::<Overlay>();
+            let mut state = overlay.lock();
+            let hides_title = state.hides_title();
+            state.visible.end(announcement, hides_title);
+        }
+        refresh(app);
+    });
 }
 
 fn open_settings(app: &AppHandle) {
@@ -281,6 +309,7 @@ fn on_map(app: &AppHandle, spot: Spot, map: &'static str) -> Sighting {
         }
         state.map = Some(map.to_owned());
         state.map_is_old = false;
+        state.in_match = true;
         let open = state.settings.auto_open;
         let announcement = state.visible.announce(open);
         if announcement.is_some() {
@@ -291,24 +320,18 @@ fn on_map(app: &AppHandle, spot: Spot, map: &'static str) -> Sighting {
         announcement
     };
     refresh(app);
-    if let Some(announcement) = announcement {
-        after(app, announcement.lasts, move |app| {
-            {
-                let overlay = app.state::<Overlay>();
-                let mut state = overlay.lock();
-                let hides_title = state.hides_title();
-                state.visible.end(announcement, hides_title);
-            }
-            refresh(app);
-        });
-    }
+    end_later(app, announcement);
     Sighting::New
 }
 
 /// A match may have started without its map being found, so the last map may be
 /// the wrong one.
 fn on_missed(app: &AppHandle) {
-    app.state::<Overlay>().lock().map_is_old = true;
+    let overlay = app.state::<Overlay>();
+    {
+        let mut state = overlay.lock();
+        state.map_is_old = state.in_match;
+    }
     refresh(app);
 }
 
@@ -319,6 +342,7 @@ fn on_over(app: &AppHandle) {
         let mut state = overlay.lock();
         state.map = None;
         state.map_is_old = false;
+        state.in_match = false;
         state.sightings = Sightings::default();
         state.visible.match_over();
     }

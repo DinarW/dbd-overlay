@@ -5,6 +5,8 @@ Versions follow [Semantic Versioning](https://semver.org).
 ## [Unreleased]
 
 - Removes the map when the match is over, so the last one can't be mistaken for the next.
+- A map that you choose between two matches isn't marked with "Last match?" any more.
+- The hint that no map is chosen goes away by itself after 5 seconds.
 - Writes Treatment Theater and the MacMillan Estate as the game does.
 
 ## [0.0.1]
