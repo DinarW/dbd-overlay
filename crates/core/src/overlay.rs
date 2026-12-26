@@ -92,7 +92,7 @@ pub struct Overlay<W> {
     map: Option<String>,
     /// Another match may have started since the map was read.
     map_is_old: bool,
-    /// A map was read since the last match ended. A map that the player chooses
+    /// The map was read since the last match ended. A map that the player chooses
     /// before that is meant for the next match.
     in_match: bool,
     sightings: Sightings,
@@ -261,6 +261,7 @@ impl<W> Overlay<W> {
         // The details can be opened at any time. They only matter if the title
         // was missed.
         if spot == Spot::Details && self.map.as_deref() == Some(map) {
+            self.in_match = true;
             let was_old = std::mem::take(&mut self.map_is_old);
             let redraw = was_old.then_some(Action::Redraw);
             return (Sighting::Known, redraw.into_iter().collect());
@@ -762,6 +763,17 @@ mod tests {
         app.choose("dead-sands");
         app.miss_map();
         assert_eq!(app.chosen(), (some("dead-sands"), false));
+    }
+
+    #[test]
+    fn a_map_that_was_only_seen_in_the_details_gets_old_too() {
+        let mut app = App::new(|_| ());
+        app.choose("dead-sands");
+        app.miss_map();
+        assert_eq!(app.see(Spot::Details, "dead-sands"), Sighting::Known);
+        // The player leaves, and the end of the match goes unnoticed.
+        app.miss_map();
+        assert_eq!(app.chosen(), (some("dead-sands"), true));
     }
 
     #[test]
