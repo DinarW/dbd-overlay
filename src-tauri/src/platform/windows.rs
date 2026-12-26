@@ -51,8 +51,14 @@ impl ActiveWindow {
     }
 
     /// Windows answers this from its own copy of the title, without asking the
-    /// game.
+    /// game. It would ask a window of the overlay, though, and wait for the main
+    /// thread, which may be waiting for the caller.
     pub fn is_game(self) -> bool {
+        let mut process = 0;
+        unsafe { GetWindowThreadProcessId(self.hwnd(), &mut process) };
+        if process == std::process::id() {
+            return false;
+        }
         let mut title = [0u16; 64];
         let length = unsafe { GetWindowTextW(self.hwnd(), title.as_mut_ptr(), title.len() as i32) };
         is_game_title(&String::from_utf16_lossy(&title[..length.max(0) as usize]))
