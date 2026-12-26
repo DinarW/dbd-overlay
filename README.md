@@ -37,7 +37,7 @@ If that doesn't help, [report the problem](https://github.com/DinarW/dbd-overlay
 
 **The game.** The overlay doesn't read the game's memory or files, inject code or send key presses. It draws its own window on top, and it watches the keyboard without holding keys back. The one exception is the settings key, which Windows reserves for the overlay while it runs. Still, no overlay can promise that you won't be banned, so use it at your own risk.
 
-**Your privacy.** The overlay sends nothing to the internet. To find the map's name, it takes a picture of the bottom left of the screen about once a second while the game is active, checks it on your computer and discards it. You can turn this off in the settings.
+**Your privacy.** The overlay sends nothing to the internet. To find the map's name, it takes pictures of the bottom left and the lower middle of the screen while the game is active. That is about once a second, and up to three times a second while a match loads and starts. It checks them on your computer and discards them within seconds. You can turn this off in the settings.
 
 ## About
 
