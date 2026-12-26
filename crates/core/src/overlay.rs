@@ -8,7 +8,7 @@ use crate::{
     maps,
     reader::{Readable, Sighting, Sightings, Spot},
     settings::{Language, Settings},
-    visible::{Announcement, Show, Visible},
+    visible::{Announcement, Closing, Show, Visible},
 };
 use serde::Serialize;
 use std::time::{Duration, Instant};
@@ -81,6 +81,8 @@ pub struct View {
     pub settings: Settings,
     pub map: Option<String>,
     pub map_is_old: bool,
+    /// Set while the map closes by itself.
+    pub closing: Option<Closing>,
     pub settings_key_taken: bool,
     /// Windows lacks text recognition for the chosen language.
     pub cannot_read: bool,
@@ -161,6 +163,7 @@ impl<W> Overlay<W> {
             settings: self.settings.clone(),
             map: self.map.clone(),
             map_is_old: self.map_is_old,
+            closing: self.visible.closing(),
             settings_key_taken: self.settings_key_taken,
             cannot_read: match self.settings.language {
                 Language::Ru => !self.readable.cyrillic,
@@ -330,7 +333,9 @@ impl<W> Overlay<W> {
             };
             let settings = &self.settings;
             let (size, position) = (settings.size, settings.position);
-            place_map(screen, size, position, settings.show_name, taken)
+            // The question whether the map is old stands beside its name.
+            let named = settings.show_name || (self.map.is_some() && self.map_is_old);
+            place_map(screen, size, position, named, taken)
         });
         if let Some(place) = place {
             self.map_area = Some(place.drawn);
@@ -710,6 +715,30 @@ mod tests {
         app.press_settings_key(GAME);
         assert_eq!(app.overlay.press_map_key(Some(GAME)), []);
         assert_eq!(app.show(), Show::Map);
+    }
+
+    #[test]
+    fn a_map_that_opened_briefly_tells_when_it_closes() {
+        let mut app = App::in_match(|_| {});
+        let closing = app.overlay.view().closing.unwrap();
+        assert_eq!(closing.millis, 10_000);
+        app.wait(5_000);
+        assert_eq!(app.overlay.view().closing, Some(closing));
+        app.wait(5_000);
+        assert_eq!(app.overlay.view().closing, None);
+
+        let app = App::in_match(|settings| settings.auto_open = AutoOpen::Stay);
+        assert_eq!(app.overlay.view().closing, None);
+    }
+
+    #[test]
+    fn an_old_map_gets_space_for_the_question_below_it() {
+        let mut app = App::in_match(|settings| settings.auto_open = AutoOpen::Stay);
+        assert_eq!(app.overlay.view().caption, 0.0);
+        app.miss_map();
+        assert!(app.overlay.view().caption > 0.0);
+        app.choose("coal-tower");
+        assert_eq!(app.overlay.view().caption, 0.0);
     }
 
     #[test]

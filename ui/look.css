@@ -14,15 +14,18 @@
 
 :root {
   color-scheme: dark;
-  --panel: rgb(36 38 66 / 97.5%);
-  --sunken: #1b1c33;
-  --control: #3b3e66;
-  --track: #484b73;
+  --panel: rgb(27 28 50 / 97.5%);
+  --card: #272946;
+  --sunken: #17182d;
+  --control: #3a3d66;
+  --track: #44476f;
   --line: #6d71a8;
   --text: #f3f3fb;
   --muted: #b3b6d6;
   --accent: #9aa2f7;
   --on-accent: #14152a;
+  /* A thin edge around what lies on a dark ground. */
+  --edge: rgb(154 162 247 / 24%);
   --ease: cubic-bezier(0.2, 0.9, 0.3, 1);
 }
 
@@ -39,6 +42,13 @@ body {
   color: var(--text);
   font-family: Onest, "Segoe UI", system-ui, sans-serif;
   user-select: none;
+}
+
+/* Holds the drawing of one map, as large as fits. */
+.picture > * {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 @media (prefers-reduced-motion: reduce) {

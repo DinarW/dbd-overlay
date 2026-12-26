@@ -23,3 +23,12 @@ export async function drawing(id) {
   if (!drawings.has(id)) drawings.set(id, load(id));
   return document.importNode(await drawings.get(id), true);
 }
+
+/** Puts the drawing of a map into a box, or empties the box without an id. */
+export async function showDrawing(box, id) {
+  if (box.dataset.shows === String(id)) return;
+  box.dataset.shows = id;
+  const next = id ? [await drawing(id)] : [];
+  // Another map may have been wanted while this one was loading.
+  if (box.dataset.shows === String(id)) box.replaceChildren(...next);
+}

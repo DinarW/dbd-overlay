@@ -1,5 +1,8 @@
-import { chordText, texts } from "./i18n.js";
-import { drawing, realms } from "./maps.js";
+import { createDropdown } from "./dropdown.js";
+import { texts } from "./i18n.js";
+import { createKeyButtons } from "./keys.js";
+import { realms, showDrawing } from "./maps.js";
+import { createPicker } from "./picker.js";
 
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
@@ -9,8 +12,21 @@ const $$ = (selector) => document.querySelectorAll(selector);
 
 let { settings, settings_open, map, cannot_read, settings_key_taken } = await invoke("get_state");
 let error = settings_key_taken ? "key_taken" : null;
-/** The key setting waiting for a key press: "map_key", "settings_key" or null. */
-let waiting = null;
+
+// Choosing the current map again clears it.
+const picker = createPicker(realms, (id) => invoke("choose_map", { map: id === map ? null : id }));
+const keys = createKeyButtons($$(".key"), {
+  save: (name, key) => change({ [name]: key }),
+  pause: (active) => invoke("choosing_key", { active }),
+});
+const LANGUAGES = [
+  ["en", "English"],
+  ["de", "Deutsch"],
+  ["ru", "Русский"],
+];
+const language = createDropdown($("#language"), "language-label", LANGUAGES, (value) =>
+  change({ language: value }),
+);
 
 for (const position of Object.keys(texts("en").positions)) {
   const input = document.createElement("input");
@@ -18,117 +34,58 @@ for (const position of Object.keys(texts("en").positions)) {
   $("#position").append(input);
 }
 
-const realmChoices = realms.map(({ id, name, maps }, index) => {
-  const row = document.createElement("label");
-  row.className = "realm";
-  const input = document.createElement("input");
-  Object.assign(input, { type: "radio", name: "realm", value: id });
-  input.addEventListener("change", () => openRealm(index));
-  const label = document.createElement("span");
-  const count = document.createElement("small");
-  count.textContent = maps.length > 1 ? maps.length : "";
-  row.append(input, label, count);
-  return { name, row, input, label };
-});
-$("#realms").append(...realmChoices.map(({ row }) => row));
+// The small screen has the shape of the real one.
+$("#position").style.setProperty("--screen", window.screen.width / window.screen.height);
 
-const tiles = realms.flatMap((realm, realmIndex) =>
-  realm.maps.map(({ id, name }) => {
-    const button = document.createElement("button");
-    Object.assign(button, { type: "button", className: "tile" });
-    const label = document.createElement("span");
-    button.append(label);
-    drawing(id).then((picture) => button.prepend(picture));
-    // Choosing the current map again clears it.
-    button.addEventListener("click", () => invoke("choose_map", { map: id === map ? null : id }));
-    const words = [...Object.values(name), ...Object.values(realm.name)].join(" ").toLowerCase();
-    return { id, name, realm, realmIndex, button, label, words };
-  }),
-);
-$("#tiles").append(...tiles.map((tile) => tile.button));
+const tabs = [...$$("[role=tab]")];
 
-/** The realm whose maps are shown while there is no search. */
-let openedRealm = 0;
-
-/** Shows the maps that match the search, or else those of the opened realm. */
-function showTiles() {
-  const text = $("#find").value.trim().toLowerCase();
-  const shown = tiles.filter(({ words, realmIndex }) =>
-    text ? words.includes(text) : realmIndex === openedRealm,
-  );
-  for (const tile of tiles) {
-    const place = shown.indexOf(tile);
-    tile.button.hidden = place < 0;
-    tile.button.classList.toggle("alone", shown.length === 1);
-    tile.button.style.setProperty("--n", Math.min(place, 8));
+/** Shows one tab. The other one can't be reached with the keyboard then. */
+function openTab(opened) {
+  language.close();
+  for (const tab of tabs) {
+    const open = tab === opened;
+    tab.setAttribute("aria-selected", open);
+    tab.tabIndex = open ? 0 : -1;
+    $(`#${tab.getAttribute("aria-controls")}`).inert = !open;
   }
-  realmChoices.forEach(({ row, input }, index) => {
-    // Without a checked realm, any of them can be clicked to leave the search.
-    input.checked = !text && index === openedRealm;
-    row.classList.toggle("no-match", !shown.some(({ realmIndex }) => realmIndex === index) && !!text);
-  });
-  $("#realms").classList.toggle("searching", !!text);
-  $("#realms").style.setProperty("--realm", openedRealm);
-  $("#none-found").hidden = shown.length > 0;
-}
-
-/** Opens a realm and ends the search. */
-function openRealm(index) {
-  $("#tiles").style.setProperty("--from", index < openedRealm ? "-18px" : "18px");
-  openedRealm = index;
-  $("#find").value = "";
-  $("#tiles").scrollTop = 0;
-  showTiles();
-  realmChoices[index].row.scrollIntoView({ block: "nearest" });
-}
-
-/** Opens the realm of a map and scrolls to the map if it isn't in view. */
-function reveal(id) {
-  const tile = tiles.find((tile) => tile.id === id);
-  if (!tile) return;
-  if (tile.realmIndex !== openedRealm || $("#find").value) openRealm(tile.realmIndex);
-  tile.button.scrollIntoView({ block: "nearest" });
 }
 
 let shownLanguage = null;
 
-function render() {
-  const t = texts(settings.language);
-  if (shownLanguage !== settings.language) {
-    shownLanguage = settings.language;
-    document.documentElement.lang = settings.language;
-    for (const node of $$("[data-text]")) node.textContent = t[node.dataset.text];
-    for (const node of $$("[data-label]")) node.setAttribute("aria-label", t[node.dataset.label]);
-    for (const node of $$("#position input")) {
-      node.title = t.positions[node.value];
-      node.setAttribute("aria-label", t.positions[node.value]);
-    }
-    for (const { name, label } of realmChoices) label.textContent = name[settings.language];
-    for (const { name, realm, button, label } of tiles) {
-      label.textContent = name[settings.language];
-      button.title = realm.name[settings.language];
-    }
-    $("#find").placeholder = t.find;
-    $("#find").setAttribute("aria-label", t.find);
+function translate(t) {
+  if (shownLanguage === settings.language) return;
+  shownLanguage = settings.language;
+  document.documentElement.lang = settings.language;
+  for (const node of $$("[data-text]")) node.textContent = t[node.dataset.text];
+  for (const node of $$("[data-label]")) node.setAttribute("aria-label", t[node.dataset.label]);
+  for (const node of $$("#position input")) {
+    node.title = t.positions[node.value];
+    node.setAttribute("aria-label", t.positions[node.value]);
   }
-  for (const { id, button } of tiles) button.setAttribute("aria-pressed", id === map);
-  const current = tiles.find((tile) => tile.id === map);
-  realmChoices.forEach(({ row }, index) =>
-    row.classList.toggle("current-map", index === current?.realmIndex),
-  );
+  $("#find").placeholder = t.find;
+  $("#find").setAttribute("aria-label", t.find);
+  picker.translate(settings.language);
+}
+
+function renderMap(t) {
+  const current = picker.find(map);
+  picker.render(map);
   $("#map-name").textContent = current?.name[settings.language] ?? t.noMap;
-  $("#read-screen").checked = settings.read_screen;
   $("#map-note").textContent =
     settings.read_screen && cannot_read
       ? t.notes.cannotRead
       : (current?.realm.name[settings.language] ?? (settings.read_screen ? t.notes.waiting : t.notes.off));
-  for (const button of $$(".key")) {
-    const key = button.dataset.key;
-    button.classList.toggle("waiting", key === waiting);
-    button.textContent = key === waiting ? t.pressKey : chordText(settings[key], t);
-    const label = key === "map_key" ? t.mapKey : t.settingsKey;
-    button.setAttribute("aria-label", `${label}: ${button.textContent}`);
-  }
+  $("#map-picture").hidden = !current;
+  for (const box of $$("#map-picture, #small-map")) showDrawing(box, current?.id ?? null);
+}
+
+function render() {
+  const t = texts(settings.language);
+  translate(t);
+  renderMap(t);
+  keys.render(settings, t);
+  language.show(settings.language);
+  $("#read-screen").checked = settings.read_screen;
   $("#only-in-game").checked = settings.only_in_game;
   $("#show-name").checked = settings.show_name;
   for (const name of ["opacity", "size"]) {
@@ -138,9 +95,10 @@ function render() {
     // The middle of the handle stops 10px before each end.
     slider.style.setProperty("--value", `calc(10px + ${done} * (100% - 20px))`);
     $(`output[for=${name}]`).textContent = `${settings[name]} %`;
+    $("#position").style.setProperty(`--${name}`, settings[name] / 100);
   }
+  $("#position").dataset.place = settings.position;
   $(`#position input[value=${settings.position}]`).checked = true;
-  $(`#language input[value=${settings.language}]`).checked = true;
   $(`#auto-open input[value=${settings.auto_open}]`).checked = true;
   for (const input of $$("#auto-open input")) input.disabled = !settings.read_screen;
   $("#error").hidden = !error;
@@ -174,82 +132,29 @@ function change(values) {
   return saving;
 }
 
-async function waitForKey(key) {
-  if (waiting === key) return;
-  waiting = key;
-  render();
-  await invoke("choosing_key", { active: true });
-}
-
-async function stopWaiting() {
-  if (!waiting) return;
-  waiting = null;
-  render();
-  await invoke("choosing_key", { active: false });
-}
-
-/** What to print on the button. Russian letters fall back to the Latin key name. */
-function labelFor(event) {
-  if (/^[\x21-\x7e]$/.test(event.key) && !event.shiftKey) return event.key.toUpperCase();
-  if (/^Key[A-Z]$/.test(event.code)) {
-    return /^[a-z]$/i.test(event.key) ? event.key.toUpperCase() : event.code.slice(3);
-  }
-  return event.code
-    .replace(/^Digit/, "")
-    .replace(/^Numpad/, "Num ")
-    .replace(/^Arrow/, "");
-}
-
-const MODIFIER = /^(Control|Shift|Alt|Meta)/;
-
 window.addEventListener(
   "keydown",
-  async (event) => {
-    if (!waiting) {
-      if (event.key !== "Escape") return;
-      if ($("#find").value) {
-        event.preventDefault();
-        $("#find").value = "";
-        showTiles();
-      } else {
-        invoke("close_settings");
-      }
-      return;
-    }
+  (event) => {
+    if (keys.press(event) || event.key !== "Escape" || language.isOpen()) return;
     event.preventDefault();
-    event.stopPropagation();
-    if (event.key === "Escape") return stopWaiting();
-    if (event.repeat || MODIFIER.test(event.code)) return;
-    const { ctrlKey: ctrl, altKey: alt, shiftKey: shift, code } = event;
-    const key = waiting;
-    waiting = null;
-    await change({ [key]: { code, label: labelFor(event), ctrl, alt, shift } });
-    await invoke("choosing_key", { active: false });
+    const searching = !$("#map-pane").inert && picker.clearSearch();
+    if (!searching) invoke("close_settings");
   },
   true,
 );
-
-// Leaving the window while it waits would leave the settings key switched off.
-window.addEventListener("blur", stopWaiting);
 document.addEventListener("contextmenu", (event) => event.preventDefault());
 
-$$(".key").forEach((button) => {
-  button.addEventListener("click", () => waitForKey(button.dataset.key));
-  // Space and Enter press a focused button when released.
-  button.addEventListener("keyup", (event) => event.preventDefault());
-});
-$("#find").addEventListener("input", () => {
-  $("#tiles").style.removeProperty("--from");
-  $("#tiles").scrollTop = 0;
-  showTiles();
-  const first = realmChoices.find(({ row }) => $("#find").value && !row.classList.contains("no-match"));
-  first?.row.scrollIntoView({ block: "nearest" });
+for (const tab of tabs) tab.addEventListener("click", () => openTab(tab));
+$("#tabs").addEventListener("keydown", (event) => {
+  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+  const next = tabs.find((tab) => tab !== event.target);
+  openTab(next);
+  next.focus();
 });
 for (const name of ["opacity", "size"]) {
   $(`#${name}`).addEventListener("input", (event) => change({ [name]: Number(event.target.value) }));
 }
 $("#position").addEventListener("change", (event) => change({ position: event.target.value }));
-$("#language").addEventListener("change", (event) => change({ language: event.target.value }));
 $("#auto-open").addEventListener("change", (event) => change({ auto_open: event.target.value }));
 $("#only-in-game").addEventListener("change", (event) => change({ only_in_game: event.target.checked }));
 $("#show-name").addEventListener("change", (event) => change({ show_name: event.target.checked }));
@@ -261,9 +166,9 @@ $("#quit").addEventListener("click", () => invoke("quit"));
 function slide() {
   if (document.body.classList.contains("open") === settings_open) return;
   if (settings_open) {
-    $("#find").value = "";
-    showTiles();
-    reveal(map);
+    openTab(tabs[0]);
+    picker.clearSearch();
+    picker.reveal(map);
     // Makes sure there is a closed drawer to start the animation from.
     $("main").getBoundingClientRect();
   }
@@ -275,7 +180,8 @@ await listen("state", ({ payload }) => {
   ({ settings_open, map, cannot_read } = payload);
   render();
   slide();
-  if (map !== before) reveal(map);
+  if (map !== before) picker.reveal(map);
 });
+openTab(tabs[0]);
 render();
 slide();

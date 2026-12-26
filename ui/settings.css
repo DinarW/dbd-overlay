@@ -1,21 +1,20 @@
 body {
   /* Has to be shorter than DRAWER_CLOSING in layout.rs. */
   --closing: 200ms;
-  font-size: 15.5px;
+  font-size: 15px;
   line-height: 1.35;
 }
 
 main {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   height: 100%;
-  overflow: hidden auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line) transparent;
-  padding: 22px 30px 20px;
+  overflow: hidden;
+  padding: 18px 24px;
   background: var(--panel);
-  border-radius: 0 18px 18px 0;
+  border-radius: 0 20px 20px 0;
+  box-shadow: inset 0 0 0 1px rgb(154 162 247 / 16%);
   transform: translateX(-102%);
   transition: transform var(--closing) cubic-bezier(0.5, 0, 0.9, 0.4);
 }
@@ -25,7 +24,7 @@ main {
   transition: transform 300ms var(--ease);
 }
 
-/* The sections follow the drawer one after the other. */
+/* The parts follow the drawer one after the other. */
 main > * {
   opacity: 0;
   transform: translateX(-26px);
@@ -40,30 +39,20 @@ main > * {
     transform 320ms var(--ease) var(--wait, 0ms);
 }
 
-main > :nth-child(2) {
+#tabs {
   --wait: 35ms;
 }
 
-main > :nth-child(3) {
+#panes {
   --wait: 70ms;
 }
 
-main > :nth-child(4) {
-  --wait: 105ms;
-}
-
-main > :nth-child(5) {
-  --wait: 140ms;
-}
-
 header,
-footer,
-.row,
-.current {
+.row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 12px;
 }
 
 h1,
@@ -71,31 +60,39 @@ h2,
 h3,
 p {
   margin: 0;
+  line-height: 1.2;
 }
 
 h1 {
-  font-size: 23px;
-  line-height: 1.2;
+  font-size: 21px;
 }
 
 h2 {
-  font-size: 21px;
+  font-size: 22px;
   font-weight: 600;
-  line-height: 1.2;
 }
 
 h3 {
-  font-size: 16px;
-  font-weight: 600;
+  margin-bottom: 6px;
   color: #aab0fa;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.card {
+  flex: none;
+  padding: 12px 16px;
+  background: var(--card);
+  border-radius: 14px;
 }
 
 .row {
-  min-height: 39px;
+  min-height: 38px;
 }
 
 .row > span:first-child {
   flex: 1;
+  line-height: 1.2;
 }
 
 button,
@@ -105,17 +102,11 @@ input {
 }
 
 button {
-  min-height: 36px;
-  padding: 4px 14px;
-  background: var(--control);
+  padding: 0;
+  background: none;
   border: 0;
-  border-radius: 9px;
   white-space: nowrap;
   transition: background-color 140ms;
-}
-
-button:hover {
-  background: #4c5082;
 }
 
 :focus-visible {
@@ -128,260 +119,213 @@ button:hover {
   place-items: center;
   width: 44px;
   height: 44px;
-  margin-right: -12px;
-  padding: 0;
-  background: none;
+  margin-right: -10px;
+  border-radius: 10px;
 }
 
-/* The map picker takes whatever height the other sections leave. */
-#maps {
-  display: flex;
-  flex: 1 0 auto;
-  flex-direction: column;
-  gap: 10px;
+.plain:hover {
+  background: var(--control);
 }
 
-.current > div {
-  flex: 1;
+#error {
+  flex: none;
+  padding: 10px 14px;
+  background: #5b2540;
+  border-radius: 10px;
+  line-height: 1.35;
 }
 
-#map-note,
-#none-found {
-  color: var(--muted);
-  font-size: 14px;
-}
-
-#map-note {
-  margin-top: 2px;
-}
-
-#find {
-  width: 156px;
-  height: 40px;
-  padding: 0 12px;
-  background: var(--sunken);
-  border: 0;
-  border-radius: 9px;
-}
-
-#find::placeholder {
-  color: var(--muted);
-}
-
-#picker {
-  display: grid;
-  flex: 1 0 200px;
-  grid-template-columns: 202px minmax(0, 1fr);
-  gap: 10px;
-  height: 0;
-  margin: -4px -14px -4px -4px;
-}
-
-#realms {
+#tabs {
   position: relative;
-  overflow: hidden auto;
+  display: grid;
+  flex: none;
+  grid-template-columns: 1fr 1fr;
   padding: 4px;
-  /* The color set on main would switch off the scrollbar styles below. */
-  scrollbar-color: auto;
+  background: var(--sunken);
+  border-radius: 12px;
 }
 
-/* Narrower than "thin", so the realm names keep their space. */
-#realms::-webkit-scrollbar {
-  width: 4px;
-}
-
-#realms::-webkit-scrollbar-thumb {
-  background: var(--line);
-  border-radius: 2px;
-}
-
-/* Slides to the chosen realm. --realm is its place in the list. */
-#realms::before {
+/* Slides under the open tab. */
+#tabs::before {
   position: absolute;
-  inset: 4px 4px auto;
-  height: 35px;
+  top: 4px;
+  left: 4px;
+  width: calc(50% - 4px);
+  height: 36px;
   background: var(--accent);
-  border-radius: 8px;
-  transform: translateY(calc(var(--realm) * 35px));
-  transition:
-    transform 300ms var(--ease),
-    opacity 160ms;
+  border-radius: 9px;
+  transition: transform 280ms var(--ease);
   content: "";
 }
 
-#realms.searching::before {
-  opacity: 0;
+#tabs:has(#more-tab[aria-selected="true"])::before {
+  transform: translateX(100%);
 }
 
-.realm {
+[role="tab"] {
   position: relative;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 35px;
-  padding: 0 9px 0 11px;
-  border-radius: 8px;
-  font-size: 13px;
-  line-height: 1.1;
-  transition:
-    color 160ms,
-    opacity 160ms,
-    background-color 140ms;
-}
-
-.realm:hover {
-  background: rgb(154 162 247 / 13%);
-}
-
-.realm input {
-  position: absolute;
-  opacity: 0;
-}
-
-.realm span {
-  flex: 1;
-}
-
-.realm small {
-  color: var(--muted);
-  font-size: 12.5px;
+  height: 36px;
+  border-radius: 9px;
+  font-weight: 600;
   transition: color 160ms;
 }
 
-.realm:has(:checked),
-.realm:has(:checked) small {
+[role="tab"][aria-selected="true"] {
   color: var(--on-accent);
 }
 
-.realm:has(:checked) span {
-  font-weight: 600;
-}
-
-.realm:has(:focus-visible) {
-  outline: 2px solid #fff;
-  outline-offset: -2px;
-}
-
-/* The realm of the current map. */
-.realm.current-map::before {
-  position: absolute;
-  left: 3px;
-  width: 3px;
-  height: 14px;
-  background: var(--accent);
-  border-radius: 2px;
-  content: "";
-}
-
-.realm.current-map:has(:checked)::before {
-  background: var(--on-accent);
-}
-
-.realm.no-match {
-  opacity: 0.38;
-}
-
-#tiles {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  align-content: start;
-  overflow: hidden auto;
-  padding: 4px 10px 4px 2px;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line) transparent;
-}
-
-#none-found {
-  grid-area: 1 / 2;
-  padding: 10px 4px;
-}
-
-/* The animation starts whenever a tile appears. --n is its place among them. */
-.tile {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  height: 172px;
-  padding: 9px 6px 7px;
-  background: var(--sunken);
-  border-radius: 10px;
-  white-space: normal;
-  animation: arrive 300ms var(--ease) calc(var(--n) * 28ms) backwards;
-  transition:
-    box-shadow 180ms var(--ease),
-    transform 180ms var(--ease);
-}
-
-@keyframes arrive {
-  from {
-    opacity: 0;
-    transform: translateY(var(--from, 18px));
-  }
-}
-
-.tile:hover {
-  background: var(--sunken);
-  transform: translateY(-2px);
-}
-
-.tile[hidden] {
-  display: none;
-}
-
-.tile[aria-pressed="true"] {
-  box-shadow: inset 0 0 0 3px var(--accent);
-}
-
-/* A realm's only map gets the whole width. */
-.tile.alone {
-  grid-column: 1 / -1;
-  height: 290px;
-}
-
-.tile .map {
+/* Both tabs lie on the same place. The closed one waits a little to its side. */
+#panes {
+  position: relative;
   flex: 1;
-  width: 100%;
   min-height: 0;
 }
 
-.tile span {
+#panes > section {
+  position: absolute;
+  /* Leaves room for the ring around what the keyboard is on. */
+  inset: -4px;
   display: flex;
-  align-items: center;
-  min-height: 32px;
-  font-size: 13.5px;
-  line-height: 1.12;
-  text-align: center;
-  hyphens: auto;
-  overflow-wrap: anywhere;
+  flex-direction: column;
+  gap: 12px;
+  overflow: hidden auto;
+  padding: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  transition:
+    opacity 200ms linear 60ms,
+    transform 320ms var(--ease);
 }
 
-.key {
-  min-width: 136px;
-  background: var(--sunken);
-  font-weight: 600;
+#panes > [inert] {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 120ms,
+    transform 300ms var(--ease),
+    visibility 0s 200ms;
 }
 
-.key:hover {
-  background: #14152a;
+#map-pane[inert] {
+  transform: translateX(-40px);
 }
 
-.key.waiting {
-  background: var(--accent);
-  color: var(--on-accent);
-  animation: waiting 900ms ease-in-out infinite alternate;
+#more-pane[inert] {
+  transform: translateX(40px);
 }
 
-@keyframes waiting {
-  from {
-    opacity: 0.6;
-  }
+/* A small screen on which the map can be put at nine places. --size and
+   --opacity are the player's settings, --screen is the shape of the screen. */
+#position {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  overflow: hidden;
+  width: 100%;
+  max-width: calc(236px * var(--screen, 16 / 9));
+  aspect-ratio: var(--screen, 16 / 9);
+  margin: 0 auto 8px;
+  background: linear-gradient(#23243a, #11121f 62%, #1d1c26 62%, #0d0d16);
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px var(--edge);
+  container-type: size;
+}
+
+#position input {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background: radial-gradient(circle, rgb(255 255 255 / 55%) 3.5px, transparent 4.5px);
+  border-radius: 8px;
+  appearance: none;
+}
+
+#position input:hover {
+  background: radial-gradient(circle, #fff 5px, transparent 6px);
+}
+
+#position input:checked {
+  background: none;
+}
+
+#position input:focus-visible {
+  outline-offset: -3px;
+}
+
+/* The margin matches `layout.rs`. */
+#small-map {
+  --margin: 4cqh;
+  --height: min(var(--size) * 100cqh, 92cqh);
+  position: absolute;
+  top: var(--margin);
+  left: var(--margin);
+  display: flex;
+  width: min(var(--height) / 1.1, 100cqw - 2 * var(--margin));
+  height: var(--height);
+  transition:
+    translate 340ms var(--ease),
+    top 340ms var(--ease),
+    left 340ms var(--ease);
+}
+
+/* Without a map, a plain area shows its place. */
+#small-map:empty {
+  background: rgb(154 162 247 / 30%);
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+[data-place="top"] > #small-map,
+[data-place="center"] > #small-map,
+[data-place="bottom"] > #small-map {
+  left: 50%;
+  translate: -50% var(--up, 0);
+}
+
+[data-place$="right"] > #small-map {
+  left: calc(100% - var(--margin));
+  translate: -100% var(--up, 0);
+}
+
+[data-place="left"] > #small-map,
+[data-place="center"] > #small-map,
+[data-place="right"] > #small-map {
+  --up: -50%;
+  top: 50%;
+}
+
+[data-place^="bottom"] > #small-map {
+  --up: -100%;
+  top: calc(100% - var(--margin));
+}
+
+[data-place$="left"] > #small-map {
+  translate: 0 var(--up, 0);
+}
+
+.sliders {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 22px;
+}
+
+.sliders label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  row-gap: 4px;
+}
+
+output {
+  font-variant-numeric: tabular-nums;
 }
 
 input[type="range"] {
-  width: 178px;
-  height: 28px;
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 26px;
   margin: 0;
   background: none;
   appearance: none;
@@ -408,16 +352,10 @@ input[type="range"]:active::-webkit-slider-thumb {
   transform: scale(1.2);
 }
 
-output {
-  width: 48px;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
 [role="switch"] {
   position: relative;
   flex: none;
-  width: 48px;
+  width: 46px;
   height: 26px;
   margin: 0;
   background: var(--track);
@@ -445,44 +383,23 @@ output {
 }
 
 [role="switch"]:checked::before {
-  background: var(--sunken);
-  transform: translateX(22px);
-}
-
-#position {
-  display: grid;
-  grid-template-columns: repeat(3, 48px);
-  gap: 4px;
-  margin: 6px 0;
-}
-
-#position input {
-  height: 24px;
-  margin: 0;
-  background: var(--track);
-  border-radius: 5px;
-  appearance: none;
-  transition: background-color 160ms;
-}
-
-#position input:hover {
-  background: #5f639a;
-}
-
-#position input:checked {
-  background: var(--accent);
+  background: var(--on-accent);
+  transform: translateX(20px);
 }
 
 .choice {
   display: flex;
+  flex: none;
   padding: 3px;
   background: var(--sunken);
   border-radius: 10px;
 }
 
 .choice label {
-  padding: 5px 12px;
-  border-radius: 7px;
+  padding: 6px 11px;
+  border-radius: 8px;
+  font-size: 14px;
+  white-space: nowrap;
   transition: background-color 180ms;
 }
 
@@ -505,12 +422,167 @@ output {
   outline: 2px solid #fff;
 }
 
-#error {
-  padding: 10px 14px;
-  background: #5b2540;
+.key {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 38px;
+  margin-right: -6px;
+  padding: 0 6px;
   border-radius: 9px;
 }
 
+.key:hover {
+  background: var(--control);
+}
+
+kbd {
+  display: grid;
+  place-items: center;
+  min-width: 34px;
+  height: 30px;
+  padding: 0 9px;
+  background: var(--control);
+  border-radius: 7px;
+  box-shadow: inset 0 -3px 0 rgb(10 10 22 / 45%);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.key:hover kbd {
+  background: #4c5082;
+}
+
+.key.waiting kbd {
+  background: var(--accent);
+  color: var(--on-accent);
+  animation: waiting 900ms ease-in-out infinite alternate;
+}
+
+@keyframes waiting {
+  from {
+    opacity: 0.6;
+  }
+}
+
+.dropdown {
+  position: relative;
+  flex: none;
+}
+
+.dropdown > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 158px;
+  height: 40px;
+  padding: 0 14px;
+  background: var(--sunken);
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px var(--edge);
+  font-weight: 600;
+}
+
+.dropdown > button:hover {
+  background: var(--on-accent);
+}
+
+/* The arrow. */
+.dropdown > button::after {
+  width: 7px;
+  height: 7px;
+  border: solid;
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+  translate: 0 -2px;
+  transition:
+    rotate 200ms var(--ease),
+    translate 200ms var(--ease);
+  content: "";
+}
+
+.dropdown.open > button::after {
+  rotate: 225deg;
+  translate: 0 2px;
+}
+
+/* Opens upwards, because it is used at the end of the drawer. */
+.dropdown ul {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 2;
+  overflow: hidden auto;
+  width: 210px;
+  max-height: 340px;
+  margin: 0;
+  padding: 6px;
+  background: #31345a;
+  border-radius: 12px;
+  box-shadow:
+    0 10px 30px rgb(5 5 15 / 55%),
+    0 0 0 1px var(--edge);
+  list-style: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: scale(0.94) translateY(6px);
+  transform-origin: 100% 100%;
+  transition:
+    opacity 110ms,
+    transform 110ms,
+    visibility 0s 110ms;
+}
+
+.dropdown.open ul {
+  outline: none;
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition:
+    opacity 120ms,
+    transform 220ms var(--ease);
+}
+
+.dropdown li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 40px;
+  padding: 0 14px 0 12px;
+  border-radius: 8px;
+}
+
+.dropdown li.marked {
+  background: rgb(154 162 247 / 20%);
+}
+
+.dropdown li[aria-selected="true"] {
+  font-weight: 600;
+}
+
+/* The check mark. */
+.dropdown li[aria-selected="true"]::after {
+  width: 6px;
+  height: 11px;
+  border: solid var(--accent);
+  border-width: 0 2.4px 2.4px 0;
+  rotate: 42deg;
+  translate: 0 -2px;
+  content: "";
+}
+
 #quit {
-  margin-left: auto;
+  flex: none;
+  height: 40px;
+  margin: auto 0 0 auto;
+  padding: 0 14px;
+  border-radius: 10px;
+  color: var(--muted);
+}
+
+#quit:hover {
+  background: var(--control);
+  color: var(--text);
 }

@@ -80,8 +80,8 @@ fn every_position_is_translated() {
 fn every_language_can_be_chosen() {
     for language in LANGUAGES.map(name) {
         assert!(TEXTS.contains(&format!("\n  {language}: {{")), "{language}");
-        let choice = format!("name=\"language\" value=\"{language}\"");
-        assert!(SETTINGS.contains(&choice), "{language}");
+        let choice = format!("[\"{language}\", ");
+        assert!(SETTINGS_CODE.contains(&choice), "{language}");
     }
 }
 

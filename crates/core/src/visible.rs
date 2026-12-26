@@ -41,6 +41,15 @@ pub struct Announcement {
     pub lasts: Duration,
 }
 
+/// The map closes by itself.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct Closing {
+    /// Another number means that the time starts again.
+    pub round: u32,
+    /// The whole time in milliseconds, counted from when the map opened.
+    pub millis: u128,
+}
+
 #[derive(Default)]
 pub struct Visible {
     /// Opened with the key, or left open after it was read.
@@ -68,6 +77,15 @@ impl Visible {
 
     pub fn settings(&self) -> bool {
         self.settings
+    }
+
+    /// Whether the map closes by itself.
+    pub fn closing(&self) -> Option<Closing> {
+        let briefly = self.announced == Some(AutoOpen::Briefly);
+        briefly.then_some(Closing {
+            round: self.round,
+            millis: BRIEFLY.as_millis(),
+        })
     }
 
     /// The map key was pressed. Returns whether that changed anything.

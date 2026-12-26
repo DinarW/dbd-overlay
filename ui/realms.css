@@ -1,0 +1,120 @@
+/* Each realm has its own quiet color: a dark ground, so white numbers stay
+   readable over bright places, and brighter buildings of the same hue.
+   --hue is the realm's hue in degrees, --tint how strong its color is. */
+[data-realm] {
+  --map-ground: oklch(23.5% calc(0.035 * var(--tint)) var(--hue));
+  --map-building: oklch(53% calc(0.115 * var(--tint)) var(--hue));
+  --map-wall: var(--map-building);
+  --map-outline: oklch(76% calc(0.095 * var(--tint)) var(--hue));
+  --map-halo: oklch(17% calc(0.025 * var(--tint)) var(--hue));
+  --map-number: #fff;
+  --map-landmark: #fff;
+  --map-area: #fff;
+  /* Lines and dots that belong to the realm in the settings. */
+  --realm-color: oklch(67% calc(0.1 * var(--tint)) var(--hue));
+}
+
+[data-realm="autohaven-wreckers"] {
+  --hue: 50;
+  --tint: 1.2;
+}
+
+[data-realm="backwater-swamp"] {
+  --hue: 125;
+  --tint: 0.9;
+}
+
+[data-realm="coldwind-farm"] {
+  --hue: 85;
+  --tint: 1.1;
+}
+
+[data-realm="crotus-prenn-asylum"] {
+  --hue: 215;
+  --tint: 0.6;
+}
+
+[data-realm="decimated-borgo"] {
+  --hue: 28;
+  --tint: 0.9;
+}
+
+[data-realm="dvarka-deepwood"] {
+  --hue: 152;
+  --tint: 1;
+}
+
+[data-realm="forsaken-boneyard"] {
+  --hue: 72;
+  --tint: 0.6;
+}
+
+[data-realm="gideon-meat-plant"] {
+  --hue: 190;
+  --tint: 0.8;
+}
+
+[data-realm="grave-of-glenvale"] {
+  --hue: 62;
+  --tint: 1;
+}
+
+[data-realm="hawkins-national-laboratory"] {
+  --hue: 255;
+  --tint: 1.2;
+}
+
+[data-realm="lerys-memorial-institute"] {
+  --hue: 178;
+  --tint: 0.9;
+}
+
+[data-realm="macmillan-estate"] {
+  --hue: 265;
+  --tint: 0.45;
+}
+
+[data-realm="ormond"] {
+  --hue: 232;
+  --tint: 0.9;
+}
+
+[data-realm="raccoon-city"] {
+  --hue: 285;
+  --tint: 1;
+}
+
+[data-realm="red-forest"] {
+  --hue: 18;
+  --tint: 1.3;
+}
+
+[data-realm="silent-hill"] {
+  --hue: 55;
+  --tint: 0.3;
+}
+
+[data-realm="sleepless-district"] {
+  --hue: 335;
+  --tint: 1.3;
+}
+
+[data-realm="springwood"] {
+  --hue: 110;
+  --tint: 0.9;
+}
+
+[data-realm="the-subdivisions"] {
+  --hue: 100;
+  --tint: 1.1;
+}
+
+[data-realm="yamaoka-estate"] {
+  --hue: 355;
+  --tint: 1;
+}
+
+[data-realm="withered-isle"] {
+  --hue: 305;
+  --tint: 1.2;
+}

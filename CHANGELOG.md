@@ -4,6 +4,14 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+- The settings have two tabs: one for the maps, with more room for the list, and one for everything else.
+- The language is chosen from a list.
+- A small screen in the settings shows where the map goes, how large it is and how much shows through.
+- Each realm has its own quiet color, on a dark ground that keeps the numbers readable over bright places.
+- The maps are drawn anew and stay sharp at any size.
+- A line below the map shows how long it stays open by itself.
+- "Last match?" stands below the map and no longer covers a number.
+- The message about a recognised map shows its picture and its realm.
 - Does less work during a match. It only looks closely for a title when there is a sign of one: the thin line below it, or the black bar at the bottom.
 - Marks the map with "Last match?" also when you had chosen it by hand in the match before.
 

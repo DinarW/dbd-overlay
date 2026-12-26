@@ -1,11 +1,11 @@
 import { chordText, texts } from "./i18n.js";
-import { drawing, realms } from "./maps.js";
+import { drawing, realms, showDrawing } from "./maps.js";
 
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
 
 const $ = (selector) => document.querySelector(selector);
-const maps = new Map(realms.flatMap((realm) => realm.maps).map((map) => [map.id, map]));
+const maps = new Map(realms.flatMap((realm) => realm.maps.map((map) => [map.id, { ...map, realm }])));
 
 let wanted = null;
 
@@ -31,12 +31,34 @@ function fitName() {
   const map = $("#picture").lastElementChild;
   if (caption.hidden || !map) return;
   caption.style.setProperty("--fit", 1);
-  const fit = map.clientWidth / caption.scrollWidth;
+  const name = $("#name");
+  const fit = map.clientWidth / (caption.offsetWidth + name.scrollWidth - name.clientWidth);
   if (fit < 1) caption.style.setProperty("--fit", fit * 0.99);
 }
 window.addEventListener("resize", fitName);
 
-function render({ settings, map: id, map_is_old, show, unit, caption }) {
+let closingRound = null;
+
+/** Starts the line that gets shorter until the map closes by itself. */
+function showClosing(closing) {
+  const line = $("#closing");
+  line.classList.toggle("on", !!closing);
+  if (!closing || closing.round === closingRound) return;
+  closingRound = closing.round;
+  line.animate({ transform: ["scaleX(1)", "scaleX(0)"] }, { duration: closing.millis, fill: "forwards" });
+}
+
+function showNotice(map, settings, t) {
+  const { language } = settings;
+  $("#notice-picture").hidden = !map;
+  showDrawing($("#notice-picture"), map?.id ?? null);
+  $("#notice-label").textContent = map ? t.recognised : t.noMap;
+  $("#notice-text").textContent = map ? map.name[language] : t.noMapHint;
+  $("#notice-realm").textContent = map ? map.realm.name[language] : "";
+  $("kbd").textContent = chordText(map ? settings.map_key : settings.settings_key, t);
+}
+
+function render({ settings, map: id, map_is_old, closing, show, unit, caption }) {
   const t = texts(settings.language);
   const map = maps.get(id);
   document.documentElement.lang = settings.language;
@@ -51,14 +73,12 @@ function render({ settings, map: id, map_is_old, show, unit, caption }) {
   showPicture(map?.id ?? null);
   // Nothing changes while it fades out, so the old text doesn't jump.
   if (show !== "nothing") {
-    $("figcaption").hidden = !settings.show_name;
-    $("figcaption").textContent = map?.name[settings.language] ?? "";
+    $("figcaption").hidden = !map || !(settings.show_name || map_is_old);
+    $("#name").textContent = map?.name[settings.language] ?? "";
+    $("#old").textContent = map_is_old ? t.oldMap : "";
     fitName();
-    $("#old").hidden = !(map && map_is_old);
-    $("#old").textContent = t.oldMap;
-    $("#notice-label").textContent = map ? t.recognised : t.noMap;
-    $("#notice-text").textContent = map ? map.name[settings.language] : t.noMapHint;
-    $("kbd").textContent = chordText(map ? settings.map_key : settings.settings_key, t);
+    showClosing(closing);
+    showNotice(map, settings, t);
   }
   // Without a map there is only the hint where to choose one.
   body.dataset.show = show === "map" && !map ? "notice" : show;

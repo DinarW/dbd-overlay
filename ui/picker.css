@@ -1,0 +1,259 @@
+/* The tab with the maps. The list takes whatever height is left. */
+#current {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-height: 168px;
+  padding: 14px 18px;
+}
+
+#current > div:last-child {
+  flex: 1;
+  min-width: 0;
+}
+
+#map-picture {
+  flex: none;
+  width: 150px;
+  height: 140px;
+}
+
+#map-picture[hidden] {
+  display: none;
+}
+
+#map-note,
+#none-found {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+#map-note {
+  margin-top: 4px;
+}
+
+#find {
+  flex: none;
+  width: 100%;
+  height: 40px;
+  padding: 0 14px;
+  background: var(--sunken);
+  border: 0;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+
+#find::placeholder {
+  color: var(--muted);
+}
+
+#picker {
+  display: grid;
+  flex: 1 0 220px;
+  grid-template-columns: 206px minmax(0, 1fr);
+  gap: 6px;
+  height: 0;
+  margin: 0 -8px 0 -4px;
+}
+
+/* --step is the height of one realm. */
+#realms {
+  --step: 33px;
+  position: relative;
+  overflow: hidden auto;
+  padding: 3px 4px;
+  /* The color set around it would switch off the scrollbar styles below. */
+  scrollbar-color: auto;
+}
+
+/* Narrower than "thin", so the realm names keep their space. */
+#realms::-webkit-scrollbar {
+  width: 4px;
+}
+
+#realms::-webkit-scrollbar-thumb {
+  background: var(--line);
+  border-radius: 2px;
+}
+
+/* Slides to the chosen realm. --realm is its place in the list. */
+#realms::before {
+  position: absolute;
+  inset: 3px 4px auto;
+  height: var(--step);
+  background: var(--accent);
+  border-radius: 8px;
+  transform: translateY(calc(var(--realm) * var(--step)));
+  transition:
+    transform 300ms var(--ease),
+    opacity 160ms;
+  content: "";
+}
+
+#realms.searching::before {
+  opacity: 0;
+}
+
+.realm {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: var(--step);
+  padding: 0 7px 0 9px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.02;
+  transition:
+    color 160ms,
+    opacity 160ms,
+    background-color 140ms;
+}
+
+.realm:hover {
+  background: rgb(154 162 247 / 13%);
+}
+
+/* The color of its maps. */
+.realm::before {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  background: var(--realm-color);
+  border-radius: 50%;
+  content: "";
+}
+
+.realm input {
+  position: absolute;
+  opacity: 0;
+}
+
+.realm span {
+  flex: 1;
+}
+
+.realm small {
+  color: var(--muted);
+  font-size: 12.5px;
+  transition: color 160ms;
+}
+
+/* The realm of the current map. */
+.realm.current-map span {
+  color: #c3c8ff;
+  font-weight: 600;
+}
+
+.realm:has(:checked) :is(span, small) {
+  color: var(--on-accent);
+}
+
+.realm:has(:checked)::before {
+  box-shadow: 0 0 0 2px var(--on-accent);
+}
+
+.realm:has(:checked) span {
+  font-weight: 600;
+}
+
+.realm:has(:focus-visible) {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+}
+
+.realm.no-match {
+  opacity: 0.38;
+}
+
+#tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  align-content: start;
+  overflow: hidden auto;
+  padding: 3px 8px 3px 2px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+#none-found {
+  grid-area: 1 / 2;
+  padding: 10px 4px;
+}
+
+/* The animation starts whenever a tile appears. --n is its place among them. */
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  min-height: 158px;
+  padding: 10px 5px 7px;
+  background: var(--card);
+  border-radius: 12px;
+  white-space: normal;
+  animation: arrive 300ms var(--ease) calc(var(--n) * 28ms) backwards;
+  transition:
+    box-shadow 180ms var(--ease),
+    transform 180ms var(--ease);
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(var(--from, 18px));
+  }
+}
+
+.tile:hover {
+  transform: translateY(-2px);
+}
+
+.tile[hidden] {
+  display: none;
+}
+
+.tile[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 3px var(--accent);
+}
+
+.tile .picture {
+  width: 100%;
+  height: 106px;
+}
+
+/* A realm's only map gets the whole width. */
+.tile.alone {
+  grid-column: 1 / -1;
+}
+
+.tile.alone .picture {
+  height: 220px;
+}
+
+.tile > span {
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+  font-size: 13px;
+  line-height: 1.12;
+  text-align: center;
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+
+/* The list matters more than the large picture. */
+@media (height < 900px) {
+  #current {
+    min-height: 96px;
+    padding: 10px 14px;
+  }
+
+  #map-picture {
+    width: 80px;
+    height: 76px;
+  }
+}
