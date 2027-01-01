@@ -1,0 +1,155 @@
+body {
+  /* Has to be shorter than MAP_CLOSING in layout.rs. */
+  --closing: 150ms;
+}
+
+#timers {
+  position: relative;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* --x, --y and --unit come from the app: the place of the timer in the window,
+   and one percent of its size, as shares of the window. The space of a timer is
+   10.8 units wide and high, as in timers.rs, and higher with the seconds or a
+   name. */
+#timers > li {
+  --p: calc(var(--unit) * 100vh);
+  position: absolute;
+  top: calc(var(--y) * 100%);
+  left: calc(var(--x) * 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: calc(10.8 * var(--p));
+  opacity: var(--opacity);
+  transition: opacity 100ms linear;
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+/* The others close the gap when one is over. */
+#timers > .glides {
+  transition:
+    opacity 100ms linear,
+    top var(--closing) ease-out,
+    left var(--closing) ease-out;
+}
+
+#timers > .gone {
+  opacity: 0;
+}
+
+/* The circle with the picture. */
+.dial {
+  position: relative;
+  flex: none;
+  width: calc(10 * var(--p));
+  height: calc(10 * var(--p));
+  background: rgb(20 21 42 / 78%);
+  border-radius: 50%;
+  transition: background-color 160ms linear;
+}
+
+.dial > * {
+  position: absolute;
+  inset: 0;
+}
+
+/* The picture is there twice. The colored one shows the time that is left. */
+.dial .effect {
+  position: absolute;
+  inset: 4%;
+  color: #fff;
+  font-size: calc(2.6 * var(--p));
+}
+
+.dial > .effect {
+  filter: grayscale(1) brightness(0.42);
+}
+
+.dial .sweep {
+  mask: conic-gradient(transparent calc(var(--used) * 1turn), #000 0);
+}
+
+circle {
+  fill: none;
+  stroke: rgb(20 21 42 / 85%);
+  stroke-width: 8;
+}
+
+/* Gets shorter from the top on, clockwise. */
+.left {
+  stroke: var(--color);
+  stroke-width: 5.5;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: calc(var(--used) * -1);
+  transform: rotate(-90deg);
+  transform-origin: center;
+}
+
+b,
+.name {
+  /* Readable over snow too. */
+  text-shadow:
+    0 0 calc(0.2 * var(--p)) #000,
+    0 0 calc(0.4 * var(--p)) #000,
+    0 calc(0.1 * var(--p)) calc(0.1 * var(--p)) #000;
+}
+
+b {
+  margin-top: calc(-0.2 * var(--p));
+  font-size: calc(3.8 * var(--p));
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  line-height: 1;
+}
+
+body:not(.with-seconds) b {
+  display: none;
+}
+
+/* Only the player's own timers have a name, the others have their own picture. */
+.name {
+  display: -webkit-box;
+  overflow: hidden;
+  max-width: 100%;
+  margin-top: calc(0.3 * var(--p));
+  font-size: calc(1.4 * var(--p));
+  font-weight: 600;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+  text-align: center;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.soon {
+  --color: #ffd08a;
+}
+
+.soon b {
+  color: var(--color);
+}
+
+.over .dial {
+  background: var(--color);
+  box-shadow: 0 0 calc(1.2 * var(--p)) var(--color);
+}
+
+/* All of the picture is colored again. */
+.over .sweep {
+  mask: none;
+}
+
+.over circle {
+  stroke: var(--color);
+}
+
+.over .drawn {
+  color: var(--on-accent);
+}

@@ -1,9 +1,8 @@
 //! Stand-ins so the screens can be opened on a Mac or Linux computer during
 //! development. Global keys only work on Windows.
 
-use super::KeyPress;
 use overlay_core::{
-    keys::Chord,
+    keys::{Bindings, KeyPress},
     layout::Rect,
     reader::{Readable, Sighting, Spot},
 };
@@ -18,6 +17,10 @@ pub fn active_window() -> Option<ActiveWindow> {
 
 impl ActiveWindow {
     pub fn center(self) -> Option<(i32, i32)> {
+        None
+    }
+
+    pub fn picture(self) -> Option<Rect> {
         None
     }
 
@@ -42,11 +45,19 @@ pub fn hide(window: &WebviewWindow) -> tauri::Result<()> {
     window.hide()
 }
 
+pub fn on_screen_change(
+    _window: &WebviewWindow,
+    _changed: impl Fn() + 'static,
+) -> tauri::Result<()> {
+    Ok(())
+}
+
 pub fn start_reader(
     _wanted: impl Fn(Spot, Rect) -> bool + Send + 'static,
     _on_map: impl Fn(Spot, &'static str) -> Sighting + Send + 'static,
     _on_missed: impl Fn() + Send + 'static,
     _on_over: impl Fn() + Send + 'static,
+    _on_look: impl Fn() + Send + 'static,
 ) -> Readable {
     Readable {
         latin: true,
@@ -61,7 +72,7 @@ impl Keys {
         Self
     }
 
-    pub fn bind(&self, _map: &Chord, _settings: &Chord) -> bool {
+    pub fn bind(&self, _keys: Bindings) -> bool {
         true
     }
 

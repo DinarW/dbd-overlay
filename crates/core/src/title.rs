@@ -8,7 +8,7 @@ use crate::{
     shape::{Lettering, Shape, Strip},
 };
 use ab_glyph::FontRef;
-use std::sync::LazyLock;
+use std::{cell::LazyCell, collections::BTreeSet, sync::LazyLock};
 
 /// The game's font with the letters of all names, made by tools/game_fonts.py.
 const FONT: &[u8] = include_bytes!("../fonts/roboto-titles.ttf");
@@ -52,8 +52,10 @@ static LETTERING: LazyLock<Lettering> = LazyLock::new(|| Lettering {
 static SHAPES: LazyLock<Vec<(&str, Shape)>> = LazyLock::new(|| {
     let maps = maps::realms().iter().flat_map(|realm| &realm.maps);
     maps.flat_map(|map| {
-        let names = [&map.name.en, &map.name.de, &map.name.ru];
-        names.map(|name| (map.id.as_str(), Shape::new(name, &LETTERING)))
+        // Some names are the same in several languages.
+        let names = BTreeSet::from(map.name.all().map(str::to_uppercase));
+        let shapes = names.into_iter().map(|name| Shape::new(&name, &LETTERING));
+        shapes.map(|shape| (map.id.as_str(), shape))
     })
     .collect()
 });
@@ -128,13 +130,16 @@ pub fn find_title(prepared: &[u8], width: usize, bar: bool) -> Option<&'static s
     let mut runner_up = 0.0;
     for (start, scale) in starts.iter().flat_map(|s| SCALES.map(|scale| (*s, scale))) {
         let strip = strip(prepared, width, start, scale);
+        let (left, top) = SHIFTS[0];
+        let quick = strip.rows(top, ROWS, QUICK);
+        let close = LazyCell::new(|| SHIFTS.map(|(left, top)| (left, strip.rows(top, ROWS, 1))));
         for (map, shape) in SHAPES.iter() {
-            if shape.likeness(&strip, SHIFTS[0], QUICK) < WORTH_A_LOOK {
+            if shape.likeness(&quick, left) < WORTH_A_LOOK {
                 continue;
             }
-            let likeness = SHIFTS
+            let likeness = close
                 .iter()
-                .map(|shift| shape.likeness(&strip, *shift, 1))
+                .map(|(left, rows)| shape.likeness(rows, *left))
                 .fold(0.0, f64::max);
             if likeness > best.0 {
                 if *map != best.1 {
@@ -196,9 +201,7 @@ mod tests {
 
     fn names() -> impl Iterator<Item = (&'static str, &'static str)> {
         let maps = maps::realms().iter().flat_map(|realm| &realm.maps);
-        maps.flat_map(|map| {
-            [&map.name.en, &map.name.de, &map.name.ru].map(|name| (map.id.as_str(), name.as_str()))
-        })
+        maps.flat_map(|map| map.name.all().map(|name| (map.id.as_str(), name)))
     }
 
     #[test]

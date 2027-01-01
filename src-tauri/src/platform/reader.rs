@@ -40,12 +40,14 @@ const SECOND_LOOK: Duration = Duration::from_millis(300);
 /// `wanted` is asked before each picture of an area is taken. `on_map` gets each
 /// map that was found and returns how it was seen. `on_missed` is told when a
 /// match may have started without its map being found, and `on_over` when a match
-/// has ended.
+/// has ended. `on_look` is called about once a second, whether the game is there
+/// or not.
 pub fn start_reader(
     wanted: impl Fn(Spot, Rect) -> bool + Send + 'static,
     on_map: impl Fn(Spot, &'static str) -> Sighting + Send + 'static,
     on_missed: impl Fn() + Send + 'static,
     on_over: impl Fn() + Send + 'static,
+    on_look: impl Fn() + Send + 'static,
 ) -> Readable {
     let (send, readable) = channel();
     thread::spawn(move || {
@@ -61,6 +63,7 @@ pub fn start_reader(
         loop {
             thread::sleep(pause);
             pause = INTERVAL;
+            on_look();
             let game = active_window()
                 .filter(|window| window.is_game())
                 .and_then(ActiveWindow::picture);
@@ -130,7 +133,7 @@ fn set_up() -> (Vec<OcrEngine>, Readable) {
         // The game goes first when the processor is busy.
         SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
     }
-    let latin = engine(&["de", "en"]);
+    let latin = engine(&["de", "en", "pl", "es", "pt"]);
     let cyrillic = engine(&["ru"]);
     let readable = Readable {
         latin: latin.is_some(),

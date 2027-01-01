@@ -6,10 +6,27 @@ const $ = (selector) => document.querySelector(selector);
 const stage = $("#stage");
 const SCREEN = { width: 1700, height: 956 };
 
+const timer = (effect, seconds) => ({
+  effect,
+  name: "",
+  seconds,
+  size: 100,
+  opacity: 100,
+  color: "violet",
+  place: null,
+  key: { code: "F2", label: "F2", ctrl: false, alt: false, shift: false },
+});
+
+const widget = (x, y) => ({ shown: false, look: "card", size: 100, opacity: 100, color: "violet", place: { x, y } });
+
 const state = {
   settings: {
     map_key: { code: "KeyM", label: "M", ctrl: false, alt: false, shift: false },
     settings_key: { code: "F1", label: "F1", ctrl: false, alt: false, shift: true },
+    crosshair_key: { code: "F3", label: "F3", ctrl: false, alt: false, shift: false },
+    won_key: { code: "F6", label: "F6", ctrl: false, alt: false, shift: false },
+    lost_key: { code: "F7", label: "F7", ctrl: false, alt: false, shift: false },
+    widgets: { streak: widget(328, 12), score: widget(328, 122), run: widget(596, 12) },
     opacity: 60,
     size: 40,
     position: "top-right",
@@ -18,19 +35,54 @@ const state = {
     only_in_game: true,
     read_screen: true,
     auto_open: "briefly",
+    timers: [timer("off_the_record", 40), timer("decisive_strike", 60)],
+    timer_seconds: false,
+    killer: "huntress",
+    crosshairs: {},
   },
   settings_open: false,
   settings_key_taken: false,
   map: "mothers-dwelling",
   map_is_old: false,
+  pictures: {},
   closing: null,
   cannot_read: false,
   show: "nothing",
   unit: 0.02,
   caption: 0,
+  timers: [],
+  timer_places: [],
+  crosshair: null,
+  widgets: [],
+  widget_places: {},
+  streaks: {
+    playing: "solo",
+    streaks: {},
+    score: { won: 0, lost: 0 },
+    run: { done: [], without: [], best: 0, lost: 0 },
+  },
+  can_undo: false,
 };
 
-/** Stands in for the app. pictures.py hands it to the screens. */
+/** The clock of the window with the timers, which `step` moves on. */
+const clock = { now: 0, waiting: [] };
+
+function moveClock(time) {
+  clock.now += time;
+  const due = clock.waiting.filter((wait) => wait.end <= clock.now);
+  clock.waiting = clock.waiting.filter((wait) => wait.end > clock.now);
+  for (const { run } of due) run();
+}
+
+/** Prepares a screen before its code runs. readme_pictures.py calls this. */
+window.enter = (page) => {
+  page.__TAURI__ = window.app;
+  if (!page.location.pathname.endsWith("/timers.html")) return;
+  page.performance.now = () => clock.now;
+  page.setTimeout = (run, time) => clock.waiting.push({ run, end: clock.now + time });
+};
+
+/** Stands in for the app. */
 const listeners = [];
 window.app = {
   core: {
@@ -39,7 +91,7 @@ window.app = {
       if (command === "save_settings") set({ settings: args.settings });
     },
   },
-  event: { listen: async (_, listener) => listeners.push(listener) },
+  event: { listen: async (name, listener) => name === "state" && listeners.push(listener) },
 };
 
 /** The map's window at the top right, as in place_map in layout.rs. */
@@ -55,6 +107,26 @@ function placeMap() {
     left: `${SCREEN.width - width}px`,
     top: 0,
   });
+  // As in timers.rs, all in percent of the screen height.
+  const percent = SCREEN.height / 100;
+  const [timerWidth, timerHeight] = [10.8, 10.8];
+  const size = { width: 4 * timerWidth + 2, height: timerHeight + 2 };
+  Object.assign(timersWindow.style, {
+    width: `${size.width * percent}px`,
+    height: `${size.height * percent}px`,
+    left: `${SCREEN.width - (size.width + 1) * percent}px`,
+    top: `${height - percent}px`,
+  });
+  const fromRight = (index) => (state.settings.timers.length - index) * timerWidth;
+  for (const timer of state.timers) {
+    timer.x = 1 - (1 + fromRight(timer.timer)) / size.width;
+    timer.y = 1 / size.height;
+    timer.unit = 1 / size.height;
+  }
+  state.timer_places = state.settings.timers.map((_, index) => ({
+    x: ((SCREEN.width / percent - 2 - fromRight(index)) / (SCREEN.width / percent - timerWidth)) * 1000,
+    y: (height / (SCREEN.height - timerHeight * percent)) * 1000,
+  }));
 }
 
 function set(changes) {
@@ -71,6 +143,7 @@ function openWindow(page) {
 }
 
 const mapWindow = openWindow("map");
+const timersWindow = openWindow("timers");
 const drawer = openWindow("settings");
 Object.assign(drawer.style, { width: "500px", height: `${SCREEN.height}px`, left: 0, top: 0 });
 placeMap();
@@ -84,10 +157,12 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
 const seen = new Set();
 
 /** Moves every running animation on by some milliseconds. Returns whether there
-    was any, apart from the line that shows when the map closes. */
+    was any, apart from the line that shows how long the map stays. */
 function step(time) {
   const pages = [document, ...[...document.querySelectorAll("iframe")].map((frame) => frame.contentDocument)];
   const running = pages.flatMap((page) => page.getAnimations()).filter((a) => a.playState !== "finished");
+  // A very long step only finishes movements. For the timers it is a short one.
+  moveClock(time > 1000 ? 20 : time);
   for (const animation of running) {
     if (!seen.has(animation)) {
       seen.add(animation);
@@ -98,7 +173,7 @@ function step(time) {
     if (next >= animation.effect.getComputedTiming().endTime) animation.finish();
     else animation.currentTime = next;
   }
-  return running.some((animation) => animation.effect.target.id !== "closing");
+  return running.some((animation) => !animation.effect.target.matches("#closing"));
 }
 
 function caption(text, key = "") {
@@ -123,6 +198,13 @@ const slider = (name, from, to, count) =>
   }));
 
 let rounds = 0;
+
+/** All timers of the settings, started now. */
+const startTimers = () =>
+  state.settings.timers.map((timer, index) => {
+    rounds += 1;
+    return { ...timer, timer: index, round: rounds, millis: timer.seconds * 1000, over: false };
+  });
 
 const title = (shown) => stage.toggleAttribute("data-title", shown);
 
@@ -156,6 +238,14 @@ const story = [
   },
   {
     run: () => {
+      caption("Time perks after an unhook", "F2");
+      set({ timers: startTimers() });
+    },
+    hold: 2600,
+    every: 200,
+  },
+  {
+    run: () => {
       caption("Open the settings", "Shift + F1");
       set({ settings_open: true });
     },
@@ -164,7 +254,7 @@ const story = [
   {
     run: () => {
       caption("Make it yours");
-      openTab(drawer, "more-tab");
+      drawer.contentDocument.querySelector("#map-settings").open = true;
     },
     hold: 700,
   },
@@ -175,7 +265,7 @@ const story = [
   {
     run: () => {
       caption("");
-      set({ settings_open: false, show: "nothing" });
+      set({ settings_open: false, show: "nothing", timers: [] });
     },
     hold: 300,
   },
@@ -201,18 +291,37 @@ window.film = {
   step,
 };
 
-/** Both tabs of the settings beside each other. */
+/** Four tabs of the settings beside each other. */
 window.showSettings = async () => {
   stage.classList.add("tabs");
   mapWindow.remove();
-  const second = openWindow("settings");
-  await new Promise((resolve) => second.addEventListener("load", resolve));
+  timersWindow.remove();
+  // The screens read the settings when they open.
+  const { widgets } = state.settings;
+  for (const widget of Object.values(widgets)) widget.shown = true;
+  const others = ["timers-tab", "crosshair-tab", "streaks-tab"];
+  const drawers = [drawer, ...others.map(() => openWindow("settings"))];
+  await Promise.all(
+    drawers.slice(1).map((frame) => new Promise((resolve) => frame.addEventListener("load", resolve))),
+  );
   await settle();
-  Object.assign(drawer.style, { left: "50px", top: "30px" });
-  Object.assign(second.style, { width: "500px", height: `${SCREEN.height}px`, left: "580px", top: "30px" });
-  set({ settings_open: true });
+  drawers.forEach((frame, index) => {
+    const left = `${50 + index * 530}px`;
+    Object.assign(frame.style, { width: "500px", height: `${SCREEN.height}px`, left, top: "30px" });
+  });
+  set({
+    settings_open: true,
+    streaks: {
+      playing: "solo",
+      streaks: { solo: { now: 7, best: 12, goal: 20 } },
+      score: { won: 14, lost: 3 },
+      run: { done: ["trapper", "nurse", "huntress"], without: [], best: 9, lost: 4 },
+    },
+    widget_places: Object.fromEntries(Object.entries(widgets).map(([kind, { place }]) => [kind, place])),
+    can_undo: true,
+  });
   await settle();
-  openTab(second, "more-tab");
+  others.forEach((tab, index) => openTab(drawers[index + 1], tab));
   await settle();
 };
 

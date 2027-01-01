@@ -18,17 +18,47 @@ async function load(id) {
   return svg;
 }
 
-/** A new copy of a map's drawing. Its colors come from maps.css. */
+/** The maps with a picture of the player. See `View` in overlay.rs. */
+let own = {};
+
+export function takeOwnPictures(pictures) {
+  own = pictures;
+}
+
+/** Differs whenever a map has to be drawn again. */
+export const lookOf = (id) => `${id} ${own[id] ?? "built-in"}`;
+
+async function ownPicture(id) {
+  const image = new Image();
+  image.className = "map own";
+  image.alt = "";
+  image.draggable = false;
+  image.src = `${window.__TAURI__.core.convertFileSrc(id, "picture")}?${own[id]}`;
+  await image.decode();
+  image.style.setProperty("--ratio", image.naturalWidth / image.naturalHeight);
+  return image;
+}
+
+/** The player's own picture of a map, or else a new copy of the drawing. The
+    drawing's colors come from maps.css. */
 export async function drawing(id) {
+  if (id in own) {
+    try {
+      return await ownPicture(id);
+    } catch {
+      // The file is damaged or gone.
+    }
+  }
   if (!drawings.has(id)) drawings.set(id, load(id));
   return document.importNode(await drawings.get(id), true);
 }
 
 /** Puts the drawing of a map into a box, or empties the box without an id. */
 export async function showDrawing(box, id) {
-  if (box.dataset.shows === String(id)) return;
-  box.dataset.shows = id;
+  const look = lookOf(id);
+  if (box.dataset.shows === look) return;
+  box.dataset.shows = look;
   const next = id ? [await drawing(id)] : [];
   // Another map may have been wanted while this one was loading.
-  if (box.dataset.shows === String(id)) box.replaceChildren(...next);
+  if (box.dataset.shows === look) box.replaceChildren(...next);
 }

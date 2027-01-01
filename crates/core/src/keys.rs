@@ -1,3 +1,4 @@
+use crate::streaks::Outcome;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
@@ -41,6 +42,12 @@ impl Chord {
 
     pub fn scancode(&self) -> Option<u16> {
         scancode(&self.code)
+    }
+
+    /// Whether this key press is meant. Extra modifiers are allowed because
+    /// players hold Shift to run and Ctrl to crouch.
+    fn is_pressed(&self, scancode: u16, held: Mods) -> bool {
+        self.scancode() == Some(scancode) && held.covers(self.mods)
     }
 
     pub fn is_function_key(&self) -> bool {
@@ -142,7 +149,7 @@ pub enum KeyError {
     /// letter would stop working in other programs.
     SettingsKeyTooPlain,
     /// Extra modifiers don't stop the map key from working, so two bindings on
-    /// one key would both fire.
+    /// one key would both fire. Only timers may share a key.
     SameKey,
     /// Another program has already reserved the key.
     KeyTaken,
@@ -161,7 +168,95 @@ pub fn check_pair(map: &Chord, settings: &Chord) -> Result<(), KeyError> {
     Ok(())
 }
 
-/// Turns raw key events into presses of one binding.
+/// Checks the key of a timer, the streaks or the crosshair. `taken` has the keys
+/// it can't share.
+pub fn check_other<'a>(
+    key: &Chord,
+    taken: impl IntoIterator<Item = &'a Chord>,
+) -> Result<(), KeyError> {
+    if key.scancode().is_none() {
+        return Err(KeyError::UnsupportedKey);
+    }
+    if taken.into_iter().any(|taken| taken.code == key.code) {
+        return Err(KeyError::SameKey);
+    }
+    Ok(())
+}
+
+/// What the player wants with a key press.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum KeyPress {
+    Map,
+    Settings,
+    Crosshair,
+    /// Has the timer's place in the settings.
+    Timer(usize),
+    /// A match is over.
+    Match(Outcome),
+}
+
+/// All keys that the overlay listens for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Bindings {
+    pub map: Chord,
+    pub settings: Chord,
+    /// They have no key if the player already used it for something else.
+    pub crosshair: Option<Chord>,
+    /// For a match that was won or lost.
+    pub won: Option<Chord>,
+    pub lost: Option<Chord>,
+    /// In the order of the settings. A timer may have no key yet.
+    pub timers: Vec<Option<Chord>>,
+}
+
+impl Bindings {
+    pub fn check(&self) -> Result<(), KeyError> {
+        check_pair(&self.map, &self.settings)?;
+        let mut taken = vec![&self.map, &self.settings];
+        for (key, _) in self.matches() {
+            check_other(key, taken.iter().copied())?;
+            taken.push(key);
+        }
+        if let Some(key) = &self.crosshair {
+            check_other(key, taken.iter().copied())?;
+            taken.push(key);
+        }
+        let mut timers = self.timers.iter().flatten();
+        timers.try_for_each(|key| check_other(key, taken.iter().copied()))
+    }
+
+    fn matches(&self) -> impl Iterator<Item = (&Chord, Outcome)> {
+        let won = self.won.iter().map(|key| (key, Outcome::Won));
+        let lost = self.lost.iter().map(|key| (key, Outcome::Lost));
+        won.chain(lost)
+    }
+
+    /// What a key press leads to. The settings key is left out, because Windows
+    /// reports that one separately. One key can start several timers.
+    pub fn pressed(&self, scancode: u16, held: Mods) -> Vec<KeyPress> {
+        let map = self.map.is_pressed(scancode, held);
+        let timers = self.timers.iter().enumerate().filter_map(|(index, key)| {
+            let pressed = key.as_ref()?.is_pressed(scancode, held);
+            pressed.then_some(KeyPress::Timer(index))
+        });
+        let crosshair = self.crosshair.iter().filter_map(|key| {
+            let pressed = key.is_pressed(scancode, held);
+            pressed.then_some(KeyPress::Crosshair)
+        });
+        let matches = self.matches().filter_map(|(key, outcome)| {
+            let pressed = key.is_pressed(scancode, held);
+            pressed.then_some(KeyPress::Match(outcome))
+        });
+        map.then_some(KeyPress::Map)
+            .into_iter()
+            .chain(crosshair)
+            .chain(matches)
+            .chain(timers)
+            .collect()
+    }
+}
+
+/// Finds the presses in raw key events.
 #[derive(Default)]
 pub struct PressDetector {
     held: HashSet<u16>,
@@ -169,15 +264,13 @@ pub struct PressDetector {
 
 impl PressDetector {
     /// Returns true once per press, ignoring the repeats sent while a key is
-    /// held. Extra modifiers are allowed because players hold Shift to run and
-    /// Ctrl to crouch.
-    pub fn on_key(&mut self, scancode: u16, down: bool, held: Mods, binding: &Chord) -> bool {
+    /// held.
+    pub fn on_key(&mut self, scancode: u16, down: bool) -> bool {
         if !down {
             self.held.remove(&scancode);
             return false;
         }
-        let first = self.held.insert(scancode);
-        first && binding.scancode() == Some(scancode) && held.covers(binding.mods)
+        self.held.insert(scancode)
     }
 }
 
@@ -214,27 +307,72 @@ mod tests {
     #[test]
     fn holding_a_key_counts_once() {
         let mut d = PressDetector::default();
-        let m = chord("KeyM", NONE);
-        assert!(d.on_key(0x32, true, NONE, &m));
-        assert!(!d.on_key(0x32, true, NONE, &m));
-        assert!(!d.on_key(0x32, false, NONE, &m));
-        assert!(d.on_key(0x32, true, NONE, &m));
+        assert!(d.on_key(0x32, true));
+        assert!(!d.on_key(0x32, true));
+        assert!(!d.on_key(0x32, false));
+        assert!(d.on_key(0x32, true));
     }
 
     #[test]
     fn plain_key_works_while_running_or_crouching() {
         let m = chord("KeyM", NONE);
         for held in [SHIFT, CTRL] {
-            assert!(PressDetector::default().on_key(0x32, true, held, &m));
+            assert!(m.is_pressed(0x32, held));
         }
     }
 
     #[test]
     fn required_modifier_must_be_held() {
         let m = chord("KeyM", CTRL);
-        assert!(!PressDetector::default().on_key(0x32, true, NONE, &m));
-        assert!(!PressDetector::default().on_key(0x32, true, SHIFT, &m));
-        assert!(PressDetector::default().on_key(0x32, true, CTRL, &m));
+        assert!(!m.is_pressed(0x32, NONE));
+        assert!(!m.is_pressed(0x32, SHIFT));
+        assert!(m.is_pressed(0x32, CTRL));
+    }
+
+    fn bindings(timers: &[Option<&str>]) -> Bindings {
+        Bindings {
+            map: chord("KeyM", NONE),
+            settings: chord("F1", SHIFT),
+            crosshair: Some(chord("F4", NONE)),
+            won: Some(chord("F6", NONE)),
+            lost: Some(chord("F7", NONE)),
+            timers: timers
+                .iter()
+                .map(|key| Some(chord((*key)?, NONE)))
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn one_key_can_start_several_timers() {
+        let keys = bindings(&[Some("F2"), None, Some("F3"), Some("F2")]);
+        assert_eq!(keys.check(), Ok(()));
+        let pressed = |code| keys.pressed(scancode(code).unwrap(), SHIFT);
+        assert_eq!(pressed("KeyM"), [KeyPress::Map]);
+        assert_eq!(pressed("F2"), [KeyPress::Timer(0), KeyPress::Timer(3)]);
+        assert_eq!(pressed("F3"), [KeyPress::Timer(2)]);
+        assert_eq!(pressed("F1"), [], "Windows reports that one");
+        assert_eq!(pressed("KeyN"), []);
+    }
+
+    #[test]
+    fn timers_need_keys_of_their_own() {
+        let check = |key| bindings(&[None, Some(key)]).check();
+        assert_eq!(check("KeyM"), Err(KeyError::SameKey));
+        assert_eq!(check("F1"), Err(KeyError::SameKey));
+        assert_eq!(check("Escape"), Err(KeyError::UnsupportedKey));
+        assert_eq!(check("KeyN"), Ok(()));
+    }
+
+    #[test]
+    fn the_crosshair_needs_a_key_of_its_own() {
+        let keys = bindings(&[]);
+        let f4 = scancode("F4").unwrap();
+        assert_eq!(keys.pressed(f4, SHIFT), [KeyPress::Crosshair]);
+        assert_eq!(bindings(&[Some("F4")]).check(), Err(KeyError::SameKey));
+        let crosshair = Some(chord("F6", NONE));
+        let same = Bindings { crosshair, ..keys };
+        assert_eq!(same.check(), Err(KeyError::SameKey));
     }
 
     #[test]

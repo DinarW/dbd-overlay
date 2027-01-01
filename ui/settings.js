@@ -1,8 +1,14 @@
 import { createDropdown } from "./dropdown.js";
-import { texts } from "./i18n.js";
+import { texts, timerName } from "./i18n.js";
 import { createKeyButtons } from "./keys.js";
-import { realms, showDrawing } from "./maps.js";
+import { createKillers } from "./killers.js";
+import { realms, showDrawing, takeOwnPictures } from "./maps.js";
+import { createOwnPicture } from "./own-picture.js";
 import { createPicker } from "./picker.js";
+import { showSlider } from "./slider.js";
+import { createStreaksTab } from "./streaks-tab.js";
+import { createTimerList, timerKey } from "./timer-list.js";
+import { createTimerScreen } from "./timer-screen.js";
 
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
@@ -10,19 +16,51 @@ const { listen } = window.__TAURI__.event;
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => document.querySelectorAll(selector);
 
-let { settings, settings_open, map, cannot_read, settings_key_taken } = await invoke("get_state");
+/** What the app told last. */
+let state = await invoke("get_state");
+let { settings, settings_open, map, pictures, timer_places, cannot_read, settings_key_taken } = state;
 let error = settings_key_taken ? "key_taken" : null;
 
 // Choosing the current map again clears it.
 const picker = createPicker(realms, (id) => invoke("choose_map", { map: id === map ? null : id }));
-const keys = createKeyButtons($$(".key"), {
-  save: (name, key) => change({ [name]: key }),
+const ownPicture = createOwnPicture((reason) => {
+  error = reason;
+  render();
+});
+const timers = createTimerList($("#timer-list"), $("#more-timers"), (timers) => change({ timers }));
+const timerScreen = createTimerScreen(
+  $("#timer-screen"),
+  (index, place) => change({ timers: settings.timers.with(index, { ...settings.timers[index], place }) }),
+  timers.open,
+);
+const killers = createKillers((values) => change(values));
+const streaksTab = createStreaksTab({
+  change: (widgets) => change({ widgets }),
+  async correct(wanted) {
+    try {
+      await invoke("change_streaks", { change: wanted });
+      error = null;
+    } catch (reason) {
+      error = reason;
+    }
+    render();
+  },
+});
+const keys = createKeyButtons({
+  save: (name, key) => {
+    const index = settings.timers.findIndex((_, place) => timerKey(place) === name);
+    if (index < 0) return change({ [name]: key });
+    return change({ timers: settings.timers.with(index, { ...settings.timers[index], key }) });
+  },
   pause: (active) => invoke("choosing_key", { active }),
 });
 const LANGUAGES = [
   ["en", "English"],
   ["de", "Deutsch"],
   ["ru", "Русский"],
+  ["pt", "Português (Brasil)"],
+  ["es", "Español"],
+  ["pl", "Polski"],
 ];
 const language = createDropdown($("#language"), "language-label", LANGUAGES, (value) =>
   change({ language: value }),
@@ -34,12 +72,26 @@ for (const position of Object.keys(texts("en").positions)) {
   $("#position").append(input);
 }
 
-// The small screen has the shape of the real one.
-$("#position").style.setProperty("--screen", window.screen.width / window.screen.height);
+// The small screens have the shape of the real one.
+const screens = $$(".screen");
+for (const screen of screens) {
+  screen.style.setProperty("--screen", window.screen.width / window.screen.height);
+}
 
 const tabs = [...$$("[role=tab]")];
 
-/** Shows one tab. The other one can't be reached with the keyboard then. */
+/** Puts the violet ground under the open tab. The tabs can also change their
+    width when the words change, or with the window over a fullscreen game. */
+function markTab() {
+  const { offsetLeft, offsetWidth } = tabs.find((tab) => tab.tabIndex === 0);
+  $("#tabs").style.setProperty("--left", `${offsetLeft}px`);
+  $("#tabs").style.setProperty("--width", `${offsetWidth}px`);
+}
+
+const tabSizes = new ResizeObserver(markTab);
+for (const tab of tabs) tabSizes.observe(tab);
+
+/** Shows one tab. The others can't be reached with the keyboard then. */
 function openTab(opened) {
   language.close();
   for (const tab of tabs) {
@@ -48,6 +100,7 @@ function openTab(opened) {
     tab.tabIndex = open ? 0 : -1;
     $(`#${tab.getAttribute("aria-controls")}`).inert = !open;
   }
+  markTab();
 }
 
 let shownLanguage = null;
@@ -69,35 +122,53 @@ function translate(t) {
 
 function renderMap(t) {
   const current = picker.find(map);
+  takeOwnPictures(pictures);
   picker.render(map);
+  ownPicture.render(map, map in pictures, t);
   $("#map-name").textContent = current?.name[settings.language] ?? t.noMap;
   $("#map-note").textContent =
     settings.read_screen && cannot_read
       ? t.notes.cannotRead
       : (current?.realm.name[settings.language] ?? (settings.read_screen ? t.notes.waiting : t.notes.off));
   $("#map-picture").hidden = !current;
-  for (const box of $$("#map-picture, #small-map")) showDrawing(box, current?.id ?? null);
+  for (const box of $$("#map-picture, .small-map")) showDrawing(box, current?.id ?? null);
+}
+
+/** What each key button is for. */
+function keyActions(t) {
+  const actions = {
+    map_key: { label: t.mapKey, chord: settings.map_key },
+    settings_key: { label: t.settingsKey, chord: settings.settings_key },
+    crosshair_key: { label: t.crosshairKey, chord: settings.crosshair_key },
+    won_key: { label: t.won, chord: settings.won_key },
+    lost_key: { label: t.lost, chord: settings.lost_key },
+  };
+  settings.timers.forEach((timer, index) => {
+    actions[timerKey(index)] = { label: timerName(timer, t), chord: timer.key };
+  });
+  return actions;
 }
 
 function render() {
   const t = texts(settings.language);
   translate(t);
   renderMap(t);
-  keys.render(settings, t);
+  timers.render(settings, t);
+  timerScreen.render(settings, timer_places, t);
+  $("#timers-look").hidden = settings.timers.length === 0;
+  killers.render(settings, t);
+  streaksTab.render(settings, state);
+  keys.render(keyActions(t), t);
   language.show(settings.language);
   $("#read-screen").checked = settings.read_screen;
   $("#only-in-game").checked = settings.only_in_game;
   $("#show-name").checked = settings.show_name;
+  $("#timer-seconds").checked = settings.timer_seconds;
   for (const name of ["opacity", "size"]) {
-    const slider = $(`#${name}`);
-    slider.value = settings[name];
-    const done = (settings[name] - slider.min) / (slider.max - slider.min);
-    // The middle of the handle stops 10px before each end.
-    slider.style.setProperty("--value", `calc(10px + ${done} * (100% - 20px))`);
-    $(`output[for=${name}]`).textContent = `${settings[name]} %`;
-    $("#position").style.setProperty(`--${name}`, settings[name] / 100);
+    showSlider($(`#${name}`), settings[name]);
+    for (const screen of screens) screen.style.setProperty(`--${name}`, settings[name] / 100);
   }
-  $("#position").dataset.place = settings.position;
+  for (const screen of screens) screen.dataset.place = settings.position;
   $(`#position input[value=${settings.position}]`).checked = true;
   $(`#auto-open input[value=${settings.auto_open}]`).checked = true;
   for (const input of $$("#auto-open input")) input.disabled = !settings.read_screen;
@@ -138,16 +209,22 @@ window.addEventListener(
     if (keys.press(event) || event.key !== "Escape" || language.isOpen()) return;
     event.preventDefault();
     const searching = !$("#map-pane").inert && picker.clearSearch();
-    if (!searching) invoke("close_settings");
+    const choosing = !$("#streaks-pane").inert && streaksTab.closePicker();
+    if (!searching && !choosing) invoke("close_settings");
   },
   true,
 );
+document.addEventListener("paste", (event) => {
+  if ($("#map-pane").inert) return;
+  if (ownPicture.paste(event.clipboardData.files)) event.preventDefault();
+});
 document.addEventListener("contextmenu", (event) => event.preventDefault());
 
 for (const tab of tabs) tab.addEventListener("click", () => openTab(tab));
 $("#tabs").addEventListener("keydown", (event) => {
   if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-  const next = tabs.find((tab) => tab !== event.target);
+  const step = event.key === "ArrowLeft" ? -1 : 1;
+  const next = tabs.at((tabs.indexOf(event.target) + step) % tabs.length);
   openTab(next);
   next.focus();
 });
@@ -158,6 +235,7 @@ $("#position").addEventListener("change", (event) => change({ position: event.ta
 $("#auto-open").addEventListener("change", (event) => change({ auto_open: event.target.value }));
 $("#only-in-game").addEventListener("change", (event) => change({ only_in_game: event.target.checked }));
 $("#show-name").addEventListener("change", (event) => change({ show_name: event.target.checked }));
+$("#timer-seconds").addEventListener("change", (event) => change({ timer_seconds: event.target.checked }));
 $("#read-screen").addEventListener("change", (event) => change({ read_screen: event.target.checked }));
 $("#close").addEventListener("click", () => invoke("close_settings"));
 $("#quit").addEventListener("click", () => invoke("quit"));
@@ -177,7 +255,8 @@ function slide() {
 
 await listen("state", ({ payload }) => {
   const before = map;
-  ({ settings_open, map, cannot_read } = payload);
+  state = payload;
+  ({ settings_open, map, pictures, timer_places, cannot_read } = payload);
   render();
   slide();
   if (map !== before) picker.reveal(map);

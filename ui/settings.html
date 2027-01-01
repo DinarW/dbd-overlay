@@ -8,6 +8,10 @@
     <link rel="stylesheet" href="realms.css" />
     <link rel="stylesheet" href="settings.css" />
     <link rel="stylesheet" href="picker.css" />
+    <link rel="stylesheet" href="timer-list.css" />
+    <link rel="stylesheet" href="killers.css" />
+    <link rel="stylesheet" href="widget.css" />
+    <link rel="stylesheet" href="streaks-tab.css" />
     <script type="module" src="settings.js"></script>
   </head>
   <body>
@@ -23,6 +27,9 @@
 
       <div id="tabs" role="tablist">
         <button id="map-tab" type="button" role="tab" aria-controls="map-pane" data-text="mapTab"></button>
+        <button id="timers-tab" type="button" role="tab" aria-controls="timers-pane" data-text="timersTab"></button>
+        <button id="crosshair-tab" type="button" role="tab" aria-controls="crosshair-pane" data-text="crosshairTab"></button>
+        <button id="streaks-tab" type="button" role="tab" aria-controls="streaks-pane" data-text="streaksTab"></button>
         <button id="more-tab" type="button" role="tab" aria-controls="more-pane" data-text="settingsTab"></button>
       </div>
 
@@ -35,21 +42,23 @@
             <div>
               <h2 id="map-name"></h2>
               <p id="map-note"></p>
+              <div id="own-picture">
+                <button id="choose-picture" type="button"></button>
+                <button id="remove-picture" type="button" data-text="builtInPicture"></button>
+                <span id="paste-hint" data-text="orPaste"></span>
+                <input id="picture-file" type="file" accept="image/png,image/jpeg,image/webp" hidden />
+              </div>
             </div>
           </div>
-          <input id="find" type="search" autocomplete="off" spellcheck="false" />
-          <div id="picker">
-            <div id="realms" role="radiogroup" data-label="realms"></div>
-            <div id="tiles" role="group" data-label="map"></div>
-            <p id="none-found" data-text="noneFound" hidden></p>
-          </div>
-        </section>
-
-        <section id="more-pane" role="tabpanel" aria-labelledby="more-tab">
-          <div class="card">
+          <details id="map-settings" class="card">
+            <summary data-text="mapSettings"></summary>
+            <div class="row">
+              <span data-text="mapKey"></span>
+              <button type="button" class="key" data-key="map_key"></button>
+            </div>
             <h3 data-text="look"></h3>
-            <div id="position" role="radiogroup" data-label="position">
-              <div id="small-map" class="picture"></div>
+            <div id="position" class="screen" role="radiogroup" data-label="position">
+              <div class="small-map picture"></div>
             </div>
             <div class="sliders">
               <label>
@@ -67,9 +76,6 @@
               <span data-text="showName"></span>
               <input id="show-name" type="checkbox" role="switch" />
             </label>
-          </div>
-
-          <div class="card">
             <h3 data-text="detection"></h3>
             <label class="row">
               <span data-text="readScreen"></span>
@@ -83,14 +89,109 @@
                 <label><input type="radio" name="auto-open" value="stay" /><span data-text="stay"></span></label>
               </div>
             </div>
+          </details>
+          <input id="find" type="search" autocomplete="off" spellcheck="false" />
+          <div id="picker">
+            <div id="realms" role="radiogroup" data-label="realms"></div>
+            <div id="tiles" role="group" data-label="map"></div>
+            <p id="none-found" data-text="noneFound" hidden></p>
           </div>
+        </section>
 
+        <section id="timers-pane" role="tabpanel" aria-labelledby="timers-tab">
+          <p data-text="timersHint"></p>
+          <div id="timers-look" class="card">
+            <h3 data-text="timersLook"></h3>
+            <div id="timer-screen" class="screen"><div class="small-map picture"></div></div>
+            <p data-text="timersMove"></p>
+            <label class="row">
+              <span data-text="showSeconds"></span>
+              <input id="timer-seconds" type="checkbox" role="switch" />
+            </label>
+          </div>
+          <ul id="timer-list"></ul>
+          <div class="card">
+            <h3 data-text="moreTimers"></h3>
+            <div id="more-timers"></div>
+          </div>
+        </section>
+
+        <section id="crosshair-pane" role="tabpanel" aria-labelledby="crosshair-tab">
+          <p data-text="crosshairHint"></p>
+          <div class="card row">
+            <span data-text="crosshairKey"></span>
+            <button type="button" class="key" data-key="crosshair_key"></button>
+          </div>
+          <div id="crosshair-look" class="card">
+            <h3 id="crosshair-of"></h3>
+            <button id="aim" type="button" data-label="moveCrosshair"><svg class="crosshair"></svg></button>
+            <p id="aim-hint" data-text="aimHint"></p>
+            <div id="crosshair-shapes" class="choice" role="radiogroup" data-label="shape"></div>
+            <div class="sliders">
+              <label>
+                <span data-text="size"></span>
+                <output for="crosshair-size"></output>
+                <input id="crosshair-size" type="range" min="50" max="250" step="5" />
+              </label>
+              <label>
+                <span data-text="opacity"></span>
+                <output for="crosshair-opacity"></output>
+                <input id="crosshair-opacity" type="range" min="20" max="100" step="5" />
+              </label>
+            </div>
+            <div class="row">
+              <div id="crosshair-colors" class="colors" role="radiogroup" data-label="color"></div>
+              <button id="to-middle" type="button" class="back" data-text="toMiddle"></button>
+            </div>
+          </div>
+          <div class="card">
+            <h3 data-text="killer"></h3>
+            <div id="killers" class="choices" role="group" data-label="killer"></div>
+          </div>
+        </section>
+
+        <section id="streaks-pane" role="tabpanel" aria-labelledby="streaks-tab">
+          <p data-text="streaksHint"></p>
+          <div id="playing" class="card">
+            <div class="row">
+              <div id="playing-picture"></div>
+              <div>
+                <h3 data-text="nextMatch"></h3>
+                <h2 id="playing-name"></h2>
+              </div>
+              <button id="choose-streak" type="button" aria-expanded="false" aria-controls="streak-picker" data-text="change"></button>
+            </div>
+            <div id="streak-picker" hidden>
+              <div class="row">
+                <input id="find-streak" type="search" autocomplete="off" spellcheck="false" />
+                <button id="random-killer" type="button" data-text="randomKiller"></button>
+              </div>
+              <div id="streak-choices"></div>
+              <form id="add-streak" class="row">
+                <input type="text" maxlength="24" autocomplete="off" spellcheck="false" />
+                <button type="submit" data-text="add"></button>
+              </form>
+            </div>
+            <div class="row">
+              <button id="won" type="button" data-text="won"></button>
+              <button type="button" class="key" data-key="won_key"></button>
+              <button id="lost" type="button" data-text="lost"></button>
+              <button type="button" class="key" data-key="lost_key"></button>
+              <button id="undo-match" type="button" data-text="undo"></button>
+            </div>
+            <p data-text="wrongKey"></p>
+          </div>
+          <div id="widgets-look" class="card">
+            <h3 data-text="widgetsLook"></h3>
+            <div id="widget-screen" class="screen"><div class="small-map picture"></div></div>
+            <p data-text="widgetsMove"></p>
+          </div>
+          <div id="widget-cards"></div>
+        </section>
+
+        <section id="more-pane" role="tabpanel" aria-labelledby="more-tab">
           <div class="card">
             <h3 data-text="keys"></h3>
-            <div class="row">
-              <span data-text="mapKey"></span>
-              <button type="button" class="key" data-key="map_key"></button>
-            </div>
             <div class="row">
               <span data-text="settingsKey"></span>
               <button type="button" class="key" data-key="settings_key"></button>

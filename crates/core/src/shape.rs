@@ -73,30 +73,47 @@ impl Shape {
         }
     }
 
-    /// How much a strip looks like this text. It is the correlation of both,
-    /// which counts more the longer the text is, because a few letters are
-    /// easily found in any scenery. Only looks at one in `step` rows.
-    pub fn likeness(&self, strip: &Strip, (left, top): (usize, usize), step: usize) -> f64 {
-        if left + self.width > strip.width {
+    /// How much a text that starts `left` pixels into these rows looks like this
+    /// one. It is the correlation of both, which counts more the longer the text
+    /// is, because a few letters are easily found in any scenery.
+    pub fn likeness(&self, rows: &Rows, left: usize) -> f64 {
+        let Some(end) = rows.before.get(left + self.width) else {
             return 0.0;
-        }
-        let rows = strip.light.chunks_exact(strip.width).skip(top);
-        let (mut count, mut sum, mut squares, mut common) = (0, 0i64, 0i64, 0i64);
-        for (row, shape) in rows.zip(self.pixels.chunks_exact(self.width)).step_by(step) {
+        };
+        let start = rows.before[left];
+        let (sum, squares) = ((end.0 - start.0) as f64, (end.1 - start.1) as f64);
+        let (mut count, mut common) = (0, 0i64);
+        let shape = self.pixels.chunks_exact(self.width).step_by(rows.step);
+        for (row, shape) in rows.light().zip(shape) {
             let row = &row[left..left + self.width];
-            let light = || row.iter().map(|pixel| i32::from(*pixel));
-            count += self.width;
-            sum += i64::from(light().sum::<i32>());
-            squares += i64::from(light().map(|l| l * l).sum::<i32>());
-            let products = light().zip(shape).map(|(l, s)| l * i32::from(*s));
+            let products = row.iter().zip(shape);
+            let products = products.map(|(light, s)| i32::from(*light) * i32::from(*s));
             common += i64::from(products.sum::<i32>());
+            count += self.width;
         }
-        let spread = squares as f64 - (sum as f64).powi(2) / count as f64;
+        let spread = squares - sum.powi(2) / count as f64;
         if spread < 1.0 {
             return 0.0;
         }
-        let strength = self.strength / (step as f64).sqrt();
+        let strength = self.strength / (rows.step as f64).sqrt();
         common as f64 / (spread.sqrt() * strength) * (self.width as f64).sqrt()
+    }
+}
+
+/// Some rows of a strip, to compare with many shapes.
+pub struct Rows<'a> {
+    strip: &'a Strip,
+    top: usize,
+    height: usize,
+    step: usize,
+    /// The sum of all pixels to the left of each column, and of their squares.
+    before: Vec<(i64, i64)>,
+}
+
+impl Rows<'_> {
+    fn light(&self) -> impl Iterator<Item = &[u8]> {
+        let rows = self.strip.light.chunks_exact(self.strip.width);
+        rows.skip(self.top).take(self.height).step_by(self.step)
     }
 }
 
@@ -134,6 +151,33 @@ impl Strip {
             width: columns,
             light,
         }
+    }
+
+    /// One in `step` of the `height` rows from `top` on.
+    pub fn rows(&self, top: usize, height: usize, step: usize) -> Rows<'_> {
+        let mut rows = Rows {
+            strip: self,
+            top,
+            height,
+            step,
+            before: Vec::with_capacity(self.width + 1),
+        };
+        let mut columns = vec![(0u32, 0u32); self.width];
+        for row in rows.light() {
+            for ((sum, squares), light) in columns.iter_mut().zip(row) {
+                let light = u32::from(*light);
+                *sum += light;
+                *squares += light * light;
+            }
+        }
+        let mut total = (0, 0);
+        rows.before.push(total);
+        rows.before.extend(columns.iter().map(|(sum, squares)| {
+            total.0 += i64::from(*sum);
+            total.1 += i64::from(*squares);
+            total
+        }));
+        rows
     }
 }
 

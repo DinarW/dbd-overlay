@@ -12,10 +12,3 @@ pub use self::{reader::start_reader, windows::*};
 mod other;
 #[cfg(not(windows))]
 pub use self::other::*;
-
-#[derive(Clone, Copy, Debug)]
-#[cfg_attr(not(windows), allow(dead_code))]
-pub enum KeyPress {
-    Map,
-    Settings,
-}

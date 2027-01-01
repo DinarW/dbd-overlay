@@ -19,11 +19,35 @@ pub struct Map {
     pub name: Names,
 }
 
+/// What the game calls a map or a realm.
 #[derive(Deserialize)]
 pub struct Names {
     pub en: String,
     pub de: String,
     pub ru: String,
+    pub pt: String,
+    pub es: String,
+    /// Only where it differs from the Spanish of Spain. The screens don't show it.
+    #[serde(rename = "es-419")]
+    pub latin_american: Option<String>,
+    pub pl: String,
+}
+
+impl Names {
+    /// In how many languages the overlay finds a name in the game.
+    pub const LANGUAGES: usize = 7;
+
+    pub fn all(&self) -> [&str; Self::LANGUAGES] {
+        [
+            &self.en,
+            &self.de,
+            &self.ru,
+            &self.pt,
+            &self.es,
+            self.latin_american.as_ref().unwrap_or(&self.es),
+            &self.pl,
+        ]
+    }
 }
 
 pub fn realms() -> &'static [Realm] {
@@ -43,12 +67,12 @@ mod tests {
     fn ids_and_names_are_unique_and_filled_in() {
         let maps: Vec<_> = realms().iter().flat_map(|r| &r.maps).collect();
         assert_eq!(maps.len(), 45);
-        let pick: [fn(&Map) -> &str; 4] =
-            [|m| &m.id, |m| &m.name.en, |m| &m.name.de, |m| &m.name.ru];
-        for field in pick {
-            let values: HashSet<_> = maps.iter().map(|m| field(m)).collect();
-            assert_eq!(values.len(), maps.len());
-            assert!(!values.contains(""));
+        let ids: HashSet<_> = maps.iter().map(|map| &map.id).collect();
+        assert_eq!(ids.len(), maps.len());
+        for language in 0..Names::LANGUAGES {
+            let names: HashSet<_> = maps.iter().map(|map| map.name.all()[language]).collect();
+            assert_eq!(names.len(), maps.len());
+            assert!(!names.contains(""));
         }
     }
 

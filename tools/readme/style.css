@@ -26,15 +26,15 @@ iframe {
   border: 0;
 }
 
-/* Both tabs of the settings beside each other. */
+/* The tabs of the settings beside each other. */
 .tabs {
-  width: 1130px !important;
+  width: 2190px !important;
   height: 1016px !important;
 }
 
 .tabs canvas {
-  left: -330px;
-  height: 1016px;
+  width: 2190px;
+  height: auto;
 }
 
 .tabs iframe {

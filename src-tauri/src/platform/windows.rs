@@ -2,10 +2,9 @@
 //! its process. Keys are observed through Raw Input, which only delivers a copy,
 //! so the game still receives every key it would get without the overlay.
 
-use super::KeyPress;
 use overlay_core::{
     is_game_title,
-    keys::{Chord, Mods, PressDetector},
+    keys::{Bindings, Chord, KeyPress, Mods, PressDetector},
     layout::Rect,
 };
 use std::{
@@ -18,13 +17,14 @@ use tauri::WebviewWindow;
 use windows_sys::{
     w,
     Win32::{
-        Foundation::{HWND, POINT, RECT},
+        Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM},
         Graphics::Gdi::ClientToScreen,
         UI::{
             Input::{
                 GetRawInputData, KeyboardAndMouse::*, RegisterRawInputDevices, HRAWINPUT, RAWINPUT,
                 RAWINPUTDEVICE, RAWINPUTHEADER, RIDEV_INPUTSINK, RID_INPUT, RIM_TYPEKEYBOARD,
             },
+            Shell::{DefSubclassProc, SetWindowSubclass},
             WindowsAndMessaging::*,
         },
     },
@@ -121,10 +121,38 @@ pub fn hide(window: &WebviewWindow) -> tauri::Result<()> {
     Ok(())
 }
 
+/// Calls `changed` on the main thread whenever a screen gets another size.
+/// Windows tells every window about that, also hidden ones, but Tauri doesn't
+/// pass it on. Has to be called on the main thread, once for the whole app.
+pub fn on_screen_change(window: &WebviewWindow, changed: impl Fn() + 'static) -> tauri::Result<()> {
+    let hwnd = window.hwnd()?.0 as HWND;
+    // Kept until the app ends, as the window is.
+    let changed = Box::into_raw(Box::<Callback>::new(Box::new(changed)));
+    unsafe { SetWindowSubclass(hwnd, Some(watch_screen), 1, changed as usize) };
+    Ok(())
+}
+
+type Callback = Box<dyn Fn()>;
+
+unsafe extern "system" fn watch_screen(
+    hwnd: HWND,
+    message: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+    _id: usize,
+    changed: usize,
+) -> LRESULT {
+    let result = unsafe { DefSubclassProc(hwnd, message, wparam, lparam) };
+    if message == WM_DISPLAYCHANGE {
+        let changed = unsafe { &*(changed as *const Callback) };
+        changed();
+    }
+    result
+}
+
 enum Command {
     Bind {
-        map: Chord,
-        settings: Chord,
+        keys: Box<Bindings>,
         reply: Sender<bool>,
     },
     Pause(bool),
@@ -177,13 +205,10 @@ impl Keys {
 
     /// Switches to new keys. Returns false, keeping any old ones, if another
     /// program has reserved the settings key.
-    pub fn bind(&self, map: &Chord, settings: &Chord) -> bool {
+    pub fn bind(&self, keys: Bindings) -> bool {
         let (reply, answer) = channel();
-        self.send(Command::Bind {
-            map: map.clone(),
-            settings: settings.clone(),
-            reply,
-        });
+        let keys = Box::new(keys);
+        self.send(Command::Bind { keys, reply });
         answer.recv().unwrap_or(false)
     }
 
@@ -214,7 +239,7 @@ fn watch_keyboard(hwnd: HWND) {
 struct Listener {
     hwnd: HWND,
     commands: Receiver<Command>,
-    keys: Option<(Chord, Chord)>,
+    keys: Option<Bindings>,
     hotkeys: Vec<i32>,
 }
 
@@ -227,9 +252,10 @@ impl Listener {
                 WM_HOTKEY => on_press(KeyPress::Settings),
                 WM_INPUT => {
                     let event = read_key(message.lParam as HRAWINPUT);
-                    if let (Some((scancode, down)), Some((map, _))) = (event, &self.keys) {
-                        if presses.on_key(scancode, down, held_modifiers(), map) {
-                            on_press(KeyPress::Map);
+                    if let (Some((scancode, down)), Some(keys)) = (event, &self.keys) {
+                        if presses.on_key(scancode, down) {
+                            let pressed = keys.pressed(scancode, held_modifiers());
+                            pressed.into_iter().for_each(&on_press);
                         }
                     }
                 }
@@ -243,26 +269,22 @@ impl Listener {
     fn run_commands(&mut self) {
         while let Ok(command) = self.commands.try_recv() {
             match command {
-                Command::Bind {
-                    map,
-                    settings,
-                    reply,
-                } => {
-                    let free = self.reserve(&settings);
+                Command::Bind { keys, reply } => {
+                    let free = self.reserve(&keys.settings);
                     match self.keys.clone() {
-                        Some((_, old)) if !free => {
-                            self.reserve(&old);
+                        Some(old) if !free => {
+                            self.reserve(&old.settings);
                         }
-                        // At startup the map key should work even if the
+                        // At startup the other keys should work even if the
                         // settings key is taken.
-                        _ => self.keys = Some((map, settings)),
+                        _ => self.keys = Some(*keys),
                     }
                     let _ = reply.send(free);
                 }
                 Command::Pause(paused) => {
                     self.release();
-                    if let (false, Some((_, settings))) = (paused, self.keys.clone()) {
-                        self.reserve(&settings);
+                    if let (false, Some(keys)) = (paused, self.keys.clone()) {
+                        self.reserve(&keys.settings);
                     }
                 }
             }

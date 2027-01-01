@@ -7,6 +7,7 @@ use crate::{
     maps::{self, Map, Names},
 };
 use std::{
+    array::from_fn,
     sync::LazyLock,
     time::{Duration, Instant},
 };
@@ -32,6 +33,8 @@ pub enum Spot {
 }
 
 impl Spot {
+    pub const ALL: [Spot; 4] = [Spot::Sign, Spot::Title, Spot::Details, Spot::Button];
+
     pub fn area(self, game: Rect) -> Rect {
         match self {
             Spot::Sign => sign_area(game),
@@ -258,7 +261,7 @@ pub fn find_map(lines: &[Line], bar: bool) -> Option<&'static str> {
                 let sure = name_score >= 0.85 && *letters >= sure_size && names[0].len() >= 9;
                 if name_score < 0.7
                     || (realm_score == 0.0 && !sure)
-                    || !realm.sets_apart(text, names)
+                    || !sets_apart(text, names, realm.maps.iter().map(|(_, names)| names))
                 {
                     continue;
                 }
@@ -284,30 +287,38 @@ pub fn find_in_details(lines: &[Line]) -> Option<&'static str> {
     // A long line may be wrapped, or torn into two pieces.
     let pairs = lines
         .iter()
-        .flat_map(|a| lines.iter().map(move |b| format!("{}{}", a.text, b.text)));
+        .flat_map(|a| lines.iter().map(move |b| (a, b)))
+        .filter(|(a, b)| !std::ptr::eq(*a, *b))
+        .map(|(a, b)| format!("{}{}", a.text, b.text));
     let texts: Vec<String> = lines
         .iter()
         .map(|line| line.text.clone())
         .chain(pairs)
         .map(|text| simplify(&text))
         .collect();
-    let mut scores: Vec<(f64, &str)> = SIMPLE_REALMS
-        .iter()
-        .flat_map(|realm| {
-            realm
-                .maps
-                .iter()
-                .map(move |(map, names)| (realm, map, names))
-        })
-        .map(|(realm, map, names)| {
-            let whole = [0, 1, 2].map(|i| format!("{}{}", realm.names[i], names[i]));
-            let best = texts.iter().map(|text| score(text, &whole));
-            (best.fold(0.0, f64::max), map.id.as_str())
-        })
-        .collect();
+    let mut scores: Vec<(f64, &str)> = vec![(0.0, "")];
+    for realm in SIMPLE_REALMS.iter() {
+        let wholes: Vec<SimpleNames> = realm
+            .maps
+            .iter()
+            .map(|(_, names)| from_fn(|i| format!("{}{}", realm.names[i], names[i])))
+            .collect();
+        for ((map, names), whole) in realm.maps.iter().zip(&wholes) {
+            // A realm with a long name must not do for a map with a short one.
+            let has_name = |text: &str| {
+                let mut pairs = whole.iter().zip(names);
+                pairs.any(|(whole, name)| distance(text, whole) < name.chars().count())
+            };
+            let fitting = texts.iter().filter(|text| {
+                score(text, whole) >= 0.85 && has_name(text) && sets_apart(text, whole, &wholes)
+            });
+            let best = fitting.map(|text| score(text, whole)).fold(0.0, f64::max);
+            scores.push((best, &map.id));
+        }
+    }
     scores.sort_by(|a, b| b.0.total_cmp(&a.0));
     let (best, id) = scores[0];
-    (best >= 0.85 && best - scores[1].0 > 0.02).then_some(id)
+    (best > 0.0 && best - scores[1].0 > 0.02).then_some(id)
 }
 
 /// Whether `b` goes on with the text of `a`, to its right or on the next line.
@@ -375,39 +386,49 @@ impl Sightings {
     }
 }
 
-/// A name in English, German and Russian, simplified for comparing.
-type SimpleNames = [String; 3];
+/// A name in each language, simplified for comparing.
+type SimpleNames = [String; Names::LANGUAGES];
 
 struct SimpleRealm {
     names: SimpleNames,
     maps: Vec<(&'static Map, SimpleNames)>,
 }
 
-impl SimpleRealm {
-    /// Whether the part of a name was read that sets it apart from similar ones
-    /// in the realm. The two wings of the police station share most letters, so
-    /// a title without its first word fits both.
-    fn sets_apart(&self, text: &str, names: &SimpleNames) -> bool {
-        const SIMILAR: f64 = 0.7;
-        (0..names.len()).any(|language| {
-            let name = &names[language];
-            similarity(text, name) >= SIMILAR
-                && self
-                    .maps
-                    .iter()
-                    .map(|(_, others)| &others[language])
-                    .filter(|other| *other != name && similarity(name, other) >= SIMILAR)
-                    .all(|other| {
-                        let closer = distance(text, other) as i32 - distance(text, name) as i32;
-                        closer * 2 > distance(name, other) as i32
-                    })
-        })
-    }
+/// Whether the part of a name was read that sets it apart from similar ones
+/// among `all` names of its realm. The two wings of the police station share most
+/// letters, so a title without its first word fits both.
+fn sets_apart<'a>(
+    text: &str,
+    names: &SimpleNames,
+    all: impl IntoIterator<Item = &'a SimpleNames> + Clone,
+) -> bool {
+    const SIMILAR: f64 = 0.7;
+    let length = |text: &str| text.chars().count() as i32;
+    names.iter().enumerate().any(|(language, name)| {
+        similarity(text, name) >= SIMILAR
+            && all
+                .clone()
+                .into_iter()
+                .map(|others| &others[language])
+                .filter(|other| *other != name && similarity(name, other) >= SIMILAR)
+                .all(|other| {
+                    let closer = distance(text, other) as i32 - distance(text, name) as i32;
+                    // A text with missing letters is closer to the shorter name just
+                    // because of its length. In Spanish, the wings are "este" and
+                    // "oeste".
+                    let by_length = if length(text) < length(name) {
+                        (length(other) - length(name)).max(0)
+                    } else {
+                        0
+                    };
+                    (closer - by_length) * 2 > distance(name, other) as i32 - by_length
+                })
+    })
 }
 
 /// Prepared once, because every text is compared with every name.
 static SIMPLE_REALMS: LazyLock<Vec<SimpleRealm>> = LazyLock::new(|| {
-    let simple = |names: &Names| [&names.en, &names.de, &names.ru].map(|name| simplify(name));
+    let simple = |names: &Names| names.all().map(simplify);
     maps::realms()
         .iter()
         .map(|realm| SimpleRealm {
@@ -439,22 +460,24 @@ fn simplify(text: &str) -> String {
         .filter(|c| c.is_alphanumeric())
     {
         simple.push(match c {
-            'а' | 'ä' | 'á' | 'à' => 'a',
+            'а' | 'ä' | 'á' | 'à' | 'â' | 'ã' | 'ą' => 'a',
             'в' => 'b',
-            'е' | 'ё' | 'é' | 'è' | 'ê' => 'e',
+            'е' | 'ё' | 'é' | 'è' | 'ê' | 'ę' => 'e',
             'к' => 'k',
             'м' => 'm',
             'н' => 'h',
-            'о' | 'ö' | 'ó' | '0' => 'o',
+            'о' | 'ö' | 'ó' | 'ô' | 'õ' | '0' => 'o',
             'р' => 'p',
-            'с' => 'c',
+            'с' | 'ç' | 'ć' => 'c',
             'т' => 't',
             'у' => 'y',
             'х' => 'x',
             'й' => 'и',
             'ü' | 'ú' => 'u',
-            'ß' => 's',
-            '1' | 'l' | '|' => 'i',
+            'ß' | 'ś' => 's',
+            'ñ' | 'ń' => 'n',
+            'ź' | 'ż' => 'z',
+            '1' | 'l' | 'ł' | '|' | 'í' => 'i',
             other => other,
         });
     }
@@ -519,14 +542,10 @@ mod tests {
 
     #[test]
     fn finds_every_map_in_every_language() {
-        let pick: [fn(&Names) -> &str; 3] = [|n| &n.en, |n| &n.de, |n| &n.ru];
         for realm in maps::realms() {
             for map in &realm.maps {
-                for name in pick {
-                    let shown = title(
-                        &name(&map.name).to_uppercase(),
-                        &name(&realm.name).to_uppercase(),
-                    );
+                for (name, realm) in map.name.all().into_iter().zip(realm.name.all()) {
+                    let shown = title(&name.to_uppercase(), &realm.to_uppercase());
                     assert_eq!(seen(&shown), Some(map.id.as_str()), "{shown:?}");
                 }
             }
@@ -567,11 +586,9 @@ mod tests {
 
     #[test]
     fn finds_every_map_in_the_match_details() {
-        let pick: [fn(&Names) -> &str; 3] = [|n| &n.en, |n| &n.de, |n| &n.ru];
         for realm in maps::realms() {
             for map in &realm.maps {
-                for name in pick {
-                    let (realm, name) = (name(&realm.name), name(&map.name));
+                for (name, realm) in map.name.all().into_iter().zip(realm.name.all()) {
                     let whole = format!("{realm} - {name}").to_uppercase();
                     let shown = [line(&whole, 875, 72, 27), line("Some_Map", 1087, 115, 27)];
                     assert_eq!(find_in_details(&shown), Some(map.id.as_str()), "{whole}");
@@ -641,18 +658,17 @@ mod tests {
     #[test]
     fn never_mixes_up_the_two_wings() {
         let station = maps::realms().iter().find(|r| r.id == "raccoon-city");
-        let wings = &station.unwrap().maps;
+        let station = station.unwrap();
         let shown = title(
             "ЗАПАДНОЕ КРЫЛО ПОЛИЦЕЙСКОГО УЧАСТКА РАККУН-СИ",
             "РАККУН-СИТИ",
         );
         assert_eq!(seen(&shown), Some("rpd-west-wing"));
-        for wing in wings {
-            for (name, realm) in [
-                (&wing.name.en, "RACCOON CITY"),
-                (&wing.name.de, "RACCOON CITY"),
-                (&wing.name.ru, "РАККУН-СИТИ"),
-            ] {
+        for wing in &station.maps {
+            let other = station.maps.iter().find(|map| map.id != wing.id).unwrap();
+            for (index, name) in wing.name.all().into_iter().enumerate() {
+                let realm = station.name.all()[index];
+                let other = simplify(other.name.all()[index]);
                 let letters: Vec<char> = name.to_uppercase().chars().collect();
                 for start in 0..letters.len() {
                     for end in (start..=letters.len()).rev().step_by(5) {
@@ -661,6 +677,10 @@ mod tests {
                         let middle: String =
                             letters[..start].iter().chain(&letters[end..]).collect();
                         for text in [ends, middle] {
+                            // "Oeste" without its first letter.
+                            if simplify(&text) == other {
+                                continue;
+                            }
                             let found = seen(&title(&text, realm));
                             assert!(found.is_none_or(|id| id == wing.id), "{text}: {found:?}");
                             let found = find_map(&title(&text, realm), true);
@@ -671,9 +691,15 @@ mod tests {
                         }
                     }
                 }
-                // Nearly complete is enough.
+                // Nearly complete is enough, unless "este" could be a part of "oeste".
                 let most: String = letters[..letters.len() * 9 / 10].iter().collect();
-                assert_eq!(seen(&title(&most, realm)), Some(wing.id.as_str()));
+                let found = seen(&title(&most, realm));
+                if other.replacen("oe", "e", 1) == simplify(name) {
+                    assert_eq!(found, None, "{most}");
+                    assert_eq!(seen(&title(name, realm)), Some(wing.id.as_str()));
+                } else {
+                    assert_eq!(found, Some(wing.id.as_str()), "{most}");
+                }
             }
         }
     }

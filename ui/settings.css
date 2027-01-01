@@ -137,33 +137,33 @@ button {
 
 #tabs {
   position: relative;
-  display: grid;
+  display: flex;
   flex: none;
-  grid-template-columns: 1fr 1fr;
   padding: 4px;
   background: var(--sunken);
   border-radius: 12px;
 }
 
-/* Slides under the open tab. */
+/* Slides under the open tab. settings.js sets --left and --width. */
 #tabs::before {
   position: absolute;
   top: 4px;
-  left: 4px;
-  width: calc(50% - 4px);
+  left: 0;
+  width: var(--width);
   height: 36px;
   background: var(--accent);
   border-radius: 9px;
-  transition: transform 280ms var(--ease);
+  transform: translateX(var(--left));
+  transition:
+    transform 280ms var(--ease),
+    width 280ms var(--ease);
   content: "";
-}
-
-#tabs:has(#more-tab[aria-selected="true"])::before {
-  transform: translateX(100%);
 }
 
 [role="tab"] {
   position: relative;
+  /* As wide as its word needs, and an equal part of what is left. */
+  flex: auto;
   height: 36px;
   border-radius: 9px;
   font-weight: 600;
@@ -174,7 +174,7 @@ button {
   color: var(--on-accent);
 }
 
-/* Both tabs lie on the same place. The closed one waits a little to its side. */
+/* All tabs lie on the same place. The closed ones wait a little to their side. */
 #panes {
   position: relative;
   flex: 1;
@@ -206,21 +206,18 @@ button {
     visibility 0s 200ms;
 }
 
-#map-pane[inert] {
-  transform: translateX(-40px);
+#panes > [inert] {
+  transform: translateX(40px);
 }
 
-#more-pane[inert] {
-  transform: translateX(40px);
+#panes > [inert]:has(~ :not([inert])) {
+  transform: translateX(-40px);
 }
 
 /* A small screen on which the map can be put at nine places. --size and
    --opacity are the player's settings, --screen is the shape of the screen. */
-#position {
+.screen {
   position: relative;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: repeat(3, 1fr);
   overflow: hidden;
   width: 100%;
   max-width: calc(236px * var(--screen, 16 / 9));
@@ -230,6 +227,12 @@ button {
   border-radius: 10px;
   box-shadow: inset 0 0 0 1px var(--edge);
   container-type: size;
+}
+
+#position {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
 }
 
 #position input {
@@ -256,7 +259,7 @@ button {
 }
 
 /* The margin matches `layout.rs`. */
-#small-map {
+.small-map {
   --margin: 4cqh;
   --height: min(var(--size) * 100cqh, 92cqh);
   position: absolute;
@@ -272,37 +275,37 @@ button {
 }
 
 /* Without a map, a plain area shows its place. */
-#small-map:empty {
+.small-map:empty {
   background: rgb(154 162 247 / 30%);
   border-radius: 6px;
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 
-[data-place="top"] > #small-map,
-[data-place="center"] > #small-map,
-[data-place="bottom"] > #small-map {
+[data-place="top"] > .small-map,
+[data-place="center"] > .small-map,
+[data-place="bottom"] > .small-map {
   left: 50%;
   translate: -50% var(--up, 0);
 }
 
-[data-place$="right"] > #small-map {
+[data-place$="right"] > .small-map {
   left: calc(100% - var(--margin));
   translate: -100% var(--up, 0);
 }
 
-[data-place="left"] > #small-map,
-[data-place="center"] > #small-map,
-[data-place="right"] > #small-map {
+[data-place="left"] > .small-map,
+[data-place="center"] > .small-map,
+[data-place="right"] > .small-map {
   --up: -50%;
   top: 50%;
 }
 
-[data-place^="bottom"] > #small-map {
+[data-place^="bottom"] > .small-map {
   --up: -100%;
   top: calc(100% - var(--margin));
 }
 
-[data-place$="left"] > #small-map {
+[data-place$="left"] > .small-map {
   translate: 0 var(--up, 0);
 }
 
@@ -508,11 +511,10 @@ kbd {
   translate: 0 2px;
 }
 
-/* Opens upwards, because it is used at the end of the drawer. */
 .dropdown ul {
   position: absolute;
   right: 0;
-  bottom: calc(100% + 8px);
+  top: calc(100% + 8px);
   z-index: 2;
   overflow: hidden auto;
   width: 210px;
@@ -527,8 +529,8 @@ kbd {
   list-style: none;
   opacity: 0;
   visibility: hidden;
-  transform: scale(0.94) translateY(6px);
-  transform-origin: 100% 100%;
+  transform: scale(0.94) translateY(-6px);
+  transform-origin: 100% 0;
   transition:
     opacity 110ms,
     transform 110ms,

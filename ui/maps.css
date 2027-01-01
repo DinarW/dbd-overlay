@@ -20,6 +20,12 @@
   --marks: calc(0.8 + 0.2 * var(--opacity, 1));
 }
 
+/* A picture of the player can only fade as a whole. */
+.map.own {
+  object-fit: contain;
+  opacity: var(--opacity, 1);
+}
+
 .map .ground {
   fill: var(--map-ground);
   fill-opacity: var(--opacity, 1);

@@ -1,89 +1,89 @@
 [
-  {"id": "autohaven-wreckers", "name": {"en": "Autohaven Wreckers", "de": "Autohaven-Schrottplatz", "ru": "Свалка Автохевен"}, "maps": [
-    {"id": "azarovs-resting-place", "name": {"en": "Azarov's Resting Place", "de": "Azarovs Ruhestätte", "ru": "Место упокоения Азарова"}},
-    {"id": "blood-lodge", "name": {"en": "Blood Lodge", "de": "Bluthütte", "ru": "Кровавая лачуга"}},
-    {"id": "gas-heaven", "name": {"en": "Gas Heaven", "de": "Sprithimmel", "ru": "Гэс Хевен"}},
-    {"id": "wreckers-yard", "name": {"en": "Wreckers' Yard", "de": "Schrottplatz", "ru": "Зона свалки"}},
-    {"id": "wretched-shop", "name": {"en": "Wretched Shop", "de": "Werkstatt", "ru": "Магазин барахольщика"}}
+  {"id": "autohaven-wreckers", "name": {"en": "Autohaven Wreckers", "de": "Autohaven-Schrottplatz", "ru": "Свалка Автохевен", "pt": "Ferro-Velho Autohaven", "es": "Desguace Autohaven", "pl": "Złomowisko Autohaven"}, "maps": [
+    {"id": "azarovs-resting-place", "name": {"en": "Azarov's Resting Place", "de": "Azarovs Ruhestätte", "ru": "Место упокоения Азарова", "pt": "Sepultura de Azarov", "es": "Lugar de descanso de Azarov", "pl": "Miejsce Spoczynku Azarowa"}},
+    {"id": "blood-lodge", "name": {"en": "Blood Lodge", "de": "Bluthütte", "ru": "Кровавая лачуга", "pt": "Abrigo Sangrento", "es": "Cabaña de sangre", "pl": "Krwawa Stróżówka"}},
+    {"id": "gas-heaven", "name": {"en": "Gas Heaven", "de": "Sprithimmel", "ru": "Гэс Хевен", "pt": "Paraíso do Combustível", "es": "Gasolinera", "pl": "Stacja Paliw"}},
+    {"id": "wreckers-yard", "name": {"en": "Wreckers' Yard", "de": "Schrottplatz", "ru": "Зона свалки", "pt": "Quintal do Ferro-Velho", "es": "Desguace", "pl": "Podwórze Złomowiska"}},
+    {"id": "wretched-shop", "name": {"en": "Wretched Shop", "de": "Werkstatt", "ru": "Магазин барахольщика", "pt": "Loja Desgraçada", "es": "Taller ruinoso", "pl": "Sklep Nędzy"}}
   ]},
-  {"id": "backwater-swamp", "name": {"en": "Backwater Swamp", "de": "Backwater-Sumpf", "ru": "Гнилое болото"}, "maps": [
-    {"id": "grim-pantry", "name": {"en": "Grim Pantry", "de": "Schaurige Speisekammer", "ru": "Чудовищная Кладовая"}},
-    {"id": "the-pale-rose", "name": {"en": "The Pale Rose", "de": "Die Pale Rose", "ru": "Бледная Роза"}}
+  {"id": "backwater-swamp", "name": {"en": "Backwater Swamp", "de": "Backwater-Sumpf", "ru": "Гнилое болото", "pt": "Pântano do Remanso", "es": "Pantano de aguas estancadas", "pl": "Bagienne Rozlewisko"}, "maps": [
+    {"id": "grim-pantry", "name": {"en": "Grim Pantry", "de": "Schaurige Speisekammer", "ru": "Чудовищная Кладовая", "pt": "Despensa Cruel", "es": "Despensa sombría", "pl": "Ponura Spiżarnia"}},
+    {"id": "the-pale-rose", "name": {"en": "The Pale Rose", "de": "Die Pale Rose", "ru": "Бледная Роза", "pt": "A Rosa Lívida", "es": "La rosa pálida", "pl": "Blada Róża"}}
   ]},
-  {"id": "coldwind-farm", "name": {"en": "Coldwind Farm", "de": "Coldwind Farm", "ru": "Ферма Колдвинд"}, "maps": [
-    {"id": "fractured-cowshed", "name": {"en": "Fractured Cowshed", "de": "Verfallener Kuhstall", "ru": "Разрушенный Хлев"}},
-    {"id": "rancid-abattoir", "name": {"en": "Rancid Abattoir", "de": "Widerliches Schlachthaus", "ru": "Заброшенная скотобойня"}},
-    {"id": "rotten-fields", "name": {"en": "Rotten Fields", "de": "Faulige Felder", "ru": "Сгнившие Поля"}},
-    {"id": "the-thompson-house", "name": {"en": "The Thompson House", "de": "Das Thompson-Haus", "ru": "Дом Томпсонов"}},
-    {"id": "torment-creek", "name": {"en": "Torment Creek", "de": "Tal der Qual", "ru": "Ручей Страданий"}}
+  {"id": "coldwind-farm", "name": {"en": "Coldwind Farm", "de": "Coldwind Farm", "ru": "Ферма Колдвинд", "pt": "Fazenda Coldwind", "es": "Granja Coldwind", "pl": "Farma Coldwind"}, "maps": [
+    {"id": "fractured-cowshed", "name": {"en": "Fractured Cowshed", "de": "Verfallener Kuhstall", "ru": "Разрушенный Хлев", "pt": "Estábulo Arruinado", "es": "Establo en ruinas", "pl": "Spękana Obora"}},
+    {"id": "rancid-abattoir", "name": {"en": "Rancid Abattoir", "de": "Widerliches Schlachthaus", "ru": "Заброшенная скотобойня", "pt": "Abatedouro Asqueroso", "es": "Matadero pestilente", "pl": "Zjełczała Rzeźnia"}},
+    {"id": "rotten-fields", "name": {"en": "Rotten Fields", "de": "Faulige Felder", "ru": "Сгнившие Поля", "pt": "Campos Pútridos", "es": "Campos podridos", "pl": "Zbutwiałe Pola"}},
+    {"id": "the-thompson-house", "name": {"en": "The Thompson House", "de": "Das Thompson-Haus", "ru": "Дом Томпсонов", "pt": "Casa dos Thompson", "es": "La casa de los Thompson", "pl": "Dom Thompsona"}},
+    {"id": "torment-creek", "name": {"en": "Torment Creek", "de": "Tal der Qual", "ru": "Ручей Страданий", "pt": "Córrego Atormentador", "es": "Arroyo del tormento", "pl": "Przełęcz Udręki"}}
   ]},
-  {"id": "crotus-prenn-asylum", "name": {"en": "Crotus Prenn Asylum", "de": "Crotus-Prenn-Anstalt", "ru": "Психлечебница Кротус Пренн"}, "maps": [
-    {"id": "disturbed-ward", "name": {"en": "Disturbed Ward", "de": "Gestörtenabteilung", "ru": "Отделение для Буйных"}},
-    {"id": "father-campbells-chapel", "name": {"en": "Father Campbell's Chapel", "de": "Pater Campbells Kapelle", "ru": "Часовня Отца Кэмпбелла"}}
+  {"id": "crotus-prenn-asylum", "name": {"en": "Crotus Prenn Asylum", "de": "Crotus-Prenn-Anstalt", "ru": "Психлечебница Кротус Пренн", "pt": "Hospício de Crotus Prenn", "es": "Psiquiátrico Crotus Prenn", "pl": "Przytułek Crotus Prenn"}, "maps": [
+    {"id": "disturbed-ward", "name": {"en": "Disturbed Ward", "de": "Gestörtenabteilung", "ru": "Отделение для Буйных", "pt": "Enfermaria Conturbada", "es": "Sala de transtornados", "pl": "Niespokojny Oddział"}},
+    {"id": "father-campbells-chapel", "name": {"en": "Father Campbell's Chapel", "de": "Pater Campbells Kapelle", "ru": "Часовня Отца Кэмпбелла", "pt": "Capela do Padre Campbell", "es": "Capilla del padre Campbell", "pl": "Kaplica Ojca Campbella"}}
   ]},
-  {"id": "decimated-borgo", "name": {"en": "The Decimated Borgo", "de": "Das dezimierte Borgo", "ru": "Разоренная деревушка-борго"}, "maps": [
-    {"id": "the-shattered-square", "name": {"en": "The Shattered Square", "de": "Der zerstörte Platz", "ru": "Разрушенная площадь"}},
-    {"id": "forgotten-ruins", "name": {"en": "Forgotten Ruins", "de": "Vergessene Ruinen", "ru": "Забытые руины"}}
+  {"id": "decimated-borgo", "name": {"en": "The Decimated Borgo", "de": "Das dezimierte Borgo", "ru": "Разоренная деревушка-борго", "pt": "Borgo Dizimado", "es": "El Burgo diezmado", "es-419": "El Pueblo Diezmado", "pl": "Zdziesiątkowane Borgo"}, "maps": [
+    {"id": "the-shattered-square", "name": {"en": "The Shattered Square", "de": "Der zerstörte Platz", "ru": "Разрушенная площадь", "pt": "Praça Arrasada", "es": "La plaza desolada", "es-419": "El Cuadrado Roto", "pl": "Roztrzaskany plac"}},
+    {"id": "forgotten-ruins", "name": {"en": "Forgotten Ruins", "de": "Vergessene Ruinen", "ru": "Забытые руины", "pt": "Ruínas Esquecidas", "es": "Ruinas olvidadas", "pl": "Zapomniane Ruiny"}}
   ]},
-  {"id": "dvarka-deepwood", "name": {"en": "Dvarka Deepwood", "de": "Dvarka-Dschungel", "ru": "Заросли Дварки"}, "maps": [
-    {"id": "toba-landing", "name": {"en": "Toba Landing", "de": "Toba-Landeplatz", "ru": "Площадка Тоба"}},
-    {"id": "nostromo-wreckage", "name": {"en": "Nostromo Wreckage", "de": "Nostromo-Wrack", "ru": "Крушение «Ностромо»"}}
+  {"id": "dvarka-deepwood", "name": {"en": "Dvarka Deepwood", "de": "Dvarka-Dschungel", "ru": "Заросли Дварки", "pt": "Floresta de Dvarka", "es": "Espesura de Dvarka", "es-419": "Bosque Profundo de Dvarka", "pl": "Gęsty las Dvarki"}, "maps": [
+    {"id": "toba-landing", "name": {"en": "Toba Landing", "de": "Toba-Landeplatz", "ru": "Площадка Тоба", "pt": "Pouso do Lago Toba", "es": "Aterrizaje en Toba", "es-419": "Desembarco en Toba", "pl": "Ziemie Toba"}},
+    {"id": "nostromo-wreckage", "name": {"en": "Nostromo Wreckage", "de": "Nostromo-Wrack", "ru": "Крушение «Ностромо»", "pt": "Destroços da Nostromo", "es": "Restos de la Nostromo", "es-419": "Ruinas de la Nostromo", "pl": "Wrak Nostromo"}}
   ]},
-  {"id": "forsaken-boneyard", "name": {"en": "Forsaken Boneyard", "de": "Einsamer Friedhof", "ru": "Заброшенное кладбище"}, "maps": [
-    {"id": "eyrie-of-crows", "name": {"en": "Eyrie of Crows", "de": "Krähenhorst", "ru": "Воронье гнездовье"}},
-    {"id": "dead-sands", "name": {"en": "Dead Sands", "de": "Tote Sande", "ru": "Бесплодные пески"}}
+  {"id": "forsaken-boneyard", "name": {"en": "Forsaken Boneyard", "de": "Einsamer Friedhof", "ru": "Заброшенное кладбище", "pt": "Cemitério Renegado", "es": "Cementerio abandonado", "pl": "Zapomniany cmentarz"}, "maps": [
+    {"id": "eyrie-of-crows", "name": {"en": "Eyrie of Crows", "de": "Krähenhorst", "ru": "Воронье гнездовье", "pt": "Ninho dos Corvos", "es": "Nido de cuervos", "es-419": "Aviario de Cuervos", "pl": "Gniazdo kruków"}},
+    {"id": "dead-sands", "name": {"en": "Dead Sands", "de": "Tote Sande", "ru": "Бесплодные пески", "pt": "Areias Mortas", "es": "Arenas muertas", "es-419": "Arenas Mortales", "pl": "Martwe piaski"}}
   ]},
-  {"id": "gideon-meat-plant", "name": {"en": "Gideon Meat Plant", "de": "Gideon-Fleischfabrik", "ru": "Мясокомбинат Гидеон"}, "maps": [
-    {"id": "the-game", "name": {"en": "The Game", "de": "Das Spiel", "ru": "Игра"}}
+  {"id": "gideon-meat-plant", "name": {"en": "Gideon Meat Plant", "de": "Gideon-Fleischfabrik", "ru": "Мясокомбинат Гидеон", "pt": "Fábrica de Embalagem de Carnes Gideon", "es": "Planta procesadora de carne Gideon", "pl": "Zakład Mięsny Gideon"}, "maps": [
+    {"id": "the-game", "name": {"en": "The Game", "de": "Das Spiel", "ru": "Игра", "pt": "O Jogo", "es": "El juego", "pl": "Rozgrywka"}}
   ]},
-  {"id": "grave-of-glenvale", "name": {"en": "Grave of Glenvale", "de": "Grab von Glenvale", "ru": "Могила в Гленвейле"}, "maps": [
-    {"id": "dead-dawg-saloon", "name": {"en": "Dead Dawg Saloon", "de": "Dead Dawg Saloon", "ru": "Салун «Мертвяк вусмерть»"}}
+  {"id": "grave-of-glenvale", "name": {"en": "Grave of Glenvale", "de": "Grab von Glenvale", "ru": "Могила в Гленвейле", "pt": "Túmulo de Glenvale", "es": "Tumba de Glenvale", "pl": "Grób w Glenvale"}, "maps": [
+    {"id": "dead-dawg-saloon", "name": {"en": "Dead Dawg Saloon", "de": "Dead Dawg Saloon", "ru": "Салун «Мертвяк вусмерть»", "pt": "Saloon do Cachorro Morto", "es": "Salón Dead Dawg", "es-419": "Cantina El Perro Muerto", "pl": "Knajpa pod Martwym Ziomkiem"}}
   ]},
-  {"id": "hawkins-national-laboratory", "name": {"en": "Hawkins National Laboratory", "de": "Hawkins National Laboratory", "ru": "Национальная лаборатория Хоукинса"}, "maps": [
-    {"id": "the-underground-complex", "name": {"en": "The Underground Complex", "de": "Der Untergrundkomplex", "ru": "Подземный комплекс"}}
+  {"id": "hawkins-national-laboratory", "name": {"en": "Hawkins National Laboratory", "de": "Hawkins National Laboratory", "ru": "Национальная лаборатория Хоукинса", "pt": "Laboratório Nacional de Hawkins", "es": "Laboratorio Nacional de Hawkins", "pl": "Hawkins National Laboratory"}, "maps": [
+    {"id": "the-underground-complex", "name": {"en": "The Underground Complex", "de": "Der Untergrundkomplex", "ru": "Подземный комплекс", "pt": "O Complexo Subterrâneo", "es": "El complejo subterráneo", "pl": "Podziemny kompleks"}}
   ]},
-  {"id": "lerys-memorial-institute", "name": {"en": "Léry's Memorial Institute", "de": "Lérys Gedenkinstitut", "ru": "Мемориальный институт Лэри"}, "maps": [
-    {"id": "treatment-theatre", "name": {"en": "Treatment Theater", "de": "Behandlungsbereich", "ru": "Лечебный зал"}}
+  {"id": "lerys-memorial-institute", "name": {"en": "Léry's Memorial Institute", "de": "Lérys Gedenkinstitut", "ru": "Мемориальный институт Лэри", "pt": "Instituto Memorial do Léry", "es": "Instituto Conmemorativo Léry", "pl": "Léry's Memorial Institute"}, "maps": [
+    {"id": "treatment-theatre", "name": {"en": "Treatment Theater", "de": "Behandlungsbereich", "ru": "Лечебный зал", "pt": "Centro de Tratamento", "es": "Centro de tratamiento", "pl": "Placówka Medyczna"}}
   ]},
-  {"id": "macmillan-estate", "name": {"en": "The MacMillan Estate", "de": "Das MacMillan-Anwesen", "ru": "Поместье МакМиллан"}, "maps": [
-    {"id": "coal-tower", "name": {"en": "Coal Tower", "de": "Kohlelager", "ru": "Угольная башня"}},
-    {"id": "groaning-storehouse", "name": {"en": "Groaning Storehouse", "de": "Seufzendes Lagerhaus", "ru": "Стонущий склад"}},
-    {"id": "ironworks-of-misery", "name": {"en": "Ironworks of Misery", "de": "Eisenwerk der Qual", "ru": "Завод страданий"}},
-    {"id": "shelter-woods", "name": {"en": "Shelter Woods", "de": "Schutzwald", "ru": "Лесная опушка"}},
-    {"id": "suffocation-pit", "name": {"en": "Suffocation Pit", "de": "Grubenschacht", "ru": "Удушающая яма"}}
+  {"id": "macmillan-estate", "name": {"en": "The MacMillan Estate", "de": "Das MacMillan-Anwesen", "ru": "Поместье МакМиллан", "pt": "A Propriedade MacMillan", "es": "La finca Macmillan", "pl": "Posiadłość Macmillanów"}, "maps": [
+    {"id": "coal-tower", "name": {"en": "Coal Tower", "de": "Kohlelager", "ru": "Угольная башня", "pt": "Torre de Carvão", "es": "Torre de carbón", "pl": "Wieża Węglowa"}},
+    {"id": "groaning-storehouse", "name": {"en": "Groaning Storehouse", "de": "Seufzendes Lagerhaus", "ru": "Стонущий склад", "pt": "Armazém Rangente", "es": "Almacén quejumbroso", "pl": "Jęczący Magazyn"}},
+    {"id": "ironworks-of-misery", "name": {"en": "Ironworks of Misery", "de": "Eisenwerk der Qual", "ru": "Завод страданий", "pt": "Fábrica da Miséria", "es": "Fundición de la Miseria", "pl": "Huta Niedoli"}},
+    {"id": "shelter-woods", "name": {"en": "Shelter Woods", "de": "Schutzwald", "ru": "Лесная опушка", "pt": "Abrigo Florestal", "es": "Bosque refugio", "pl": "Leśne Schronisko"}},
+    {"id": "suffocation-pit", "name": {"en": "Suffocation Pit", "de": "Grubenschacht", "ru": "Удушающая яма", "pt": "Fosso do Sufocamento", "es": "Pozo de asfixia", "pl": "Duszna Kopalnia"}}
   ]},
-  {"id": "ormond", "name": {"en": "Ormond", "de": "Ormond", "ru": "Ормонд"}, "maps": [
-    {"id": "mount-ormond-resort", "name": {"en": "Mount Ormond Resort", "de": "Skiort am Mount Ormond", "ru": "Курорт «Гора Ормонд»"}},
-    {"id": "ormond-lake-mine", "name": {"en": "Ormond Lake Mine", "de": "Mine am Ormond-See", "ru": "Шахта у озера Ормонд"}}
+  {"id": "ormond", "name": {"en": "Ormond", "de": "Ormond", "ru": "Ормонд", "pt": "Ormond", "es": "Ormond", "pl": "Ormond"}, "maps": [
+    {"id": "mount-ormond-resort", "name": {"en": "Mount Ormond Resort", "de": "Skiort am Mount Ormond", "ru": "Курорт «Гора Ормонд»", "pt": "Resort do Monte Ormond", "es": "Complejo del monte Ormond", "pl": "Ośrodek Mount Ormond"}},
+    {"id": "ormond-lake-mine", "name": {"en": "Ormond Lake Mine", "de": "Mine am Ormond-See", "ru": "Шахта у озера Ормонд", "pt": "Mina do Lago de Ormond", "es": "Mina del lago Ormond", "pl": "Kopalnia nad jeziorem Ormond"}}
   ]},
-  {"id": "raccoon-city", "name": {"en": "Raccoon City", "de": "Raccoon City", "ru": "Раккун-Сити"}, "maps": [
-    {"id": "rpd-east-wing", "name": {"en": "Raccoon City Police Station East Wing", "de": "Ostflügel der Polizeistation von Raccoon City", "ru": "Восточное крыло полицейского участка Раккун-Сити"}},
-    {"id": "rpd-west-wing", "name": {"en": "Raccoon City Police Station West Wing", "de": "Westflügel der Polizeistation von Raccoon City", "ru": "Западное крыло полицейского участка Раккун-Сити"}}
+  {"id": "raccoon-city", "name": {"en": "Raccoon City", "de": "Raccoon City", "ru": "Раккун-Сити", "pt": "Raccoon City", "es": "Raccoon City", "pl": "Raccoon City"}, "maps": [
+    {"id": "rpd-east-wing", "name": {"en": "Raccoon City Police Station East Wing", "de": "Ostflügel der Polizeistation von Raccoon City", "ru": "Восточное крыло полицейского участка Раккун-Сити", "pt": "Ala Leste da Delegacia de Raccoon City", "es": "Ala este de la comisaría de Raccoon City", "es-419": "Ala Este del Departamento de Policía de Raccoon City", "pl": "Posterunek policji Raccoon City – wschodnie skrzydło"}},
+    {"id": "rpd-west-wing", "name": {"en": "Raccoon City Police Station West Wing", "de": "Westflügel der Polizeistation von Raccoon City", "ru": "Западное крыло полицейского участка Раккун-Сити", "pt": "Ala Oeste da Delegacia de Raccoon City", "es": "Ala oeste de la comisaría de Raccoon City", "es-419": "Ala Oeste del Departamento de Policía de Raccoon City", "pl": "Posterunek policji Raccoon City – zachodnie skrzydło"}}
   ]},
-  {"id": "red-forest", "name": {"en": "Red Forest", "de": "Roter Wald", "ru": "Красный лес"}, "maps": [
-    {"id": "mothers-dwelling", "name": {"en": "Mother's Dwelling", "de": "Mutters Behausung", "ru": "Обитель матери"}},
-    {"id": "temple-of-purgation", "name": {"en": "The Temple of Purgation", "de": "Der Tempel der Reinigung", "ru": "Храм очищения"}}
+  {"id": "red-forest", "name": {"en": "Red Forest", "de": "Roter Wald", "ru": "Красный лес", "pt": "Floresta Vermelha", "es": "Bosque rojo", "pl": "Czerwony Las"}, "maps": [
+    {"id": "mothers-dwelling", "name": {"en": "Mother's Dwelling", "de": "Mutters Behausung", "ru": "Обитель матери", "pt": "A Casa da Mamãe", "es": "Morada maternal", "pl": "Dom Matki"}},
+    {"id": "temple-of-purgation", "name": {"en": "The Temple of Purgation", "de": "Der Tempel der Reinigung", "ru": "Храм очищения", "pt": "O Templo da Purgação", "es": "El Templo de la Purgación", "pl": "Świątynia Oczyszczenia"}}
   ]},
-  {"id": "silent-hill", "name": {"en": "Silent Hill", "de": "Silent Hill", "ru": "Сайлент Хилл"}, "maps": [
-    {"id": "midwich-elementary-school", "name": {"en": "Midwich Elementary School", "de": "Midwich Elementary School", "ru": "Начальная школа Мидвича"}}
+  {"id": "silent-hill", "name": {"en": "Silent Hill", "de": "Silent Hill", "ru": "Сайлент Хилл", "pt": "Silent Hill", "es": "Silent Hill", "pl": "Silent Hill"}, "maps": [
+    {"id": "midwich-elementary-school", "name": {"en": "Midwich Elementary School", "de": "Midwich Elementary School", "ru": "Начальная школа Мидвича", "pt": "Escola Primária de Midwich", "es": "Escuela de primaria Midwich", "es-419": "Primaria Midwich", "pl": "Szkoła podstawowa Midwich"}}
   ]},
-  {"id": "sleepless-district", "name": {"en": "Sleepless District", "de": "Schlafloses Viertel", "ru": "Бессонный район"}, "maps": [
-    {"id": "tricksters-delusion", "name": {"en": "Trickster's Delusion", "de": "Illusion des Tricksters", "ru": "Морок Трюкача"}}
+  {"id": "sleepless-district", "name": {"en": "Sleepless District", "de": "Schlafloses Viertel", "ru": "Бессонный район", "pt": "Distrito Insone", "es": "Barrio insomne", "es-419": "Distrito Insomne", "pl": "Bezsenna dzielnica"}, "maps": [
+    {"id": "tricksters-delusion", "name": {"en": "Trickster's Delusion", "de": "Illusion des Tricksters", "ru": "Морок Трюкача", "pt": "Desilusão do Trapaça", "es": "Delirio del Traicionero", "es-419": "Delirio del Embaucador", "pl": "Urojenia Magika"}}
   ]},
-  {"id": "springwood", "name": {"en": "Springwood", "de": "Springwood", "ru": "Спрингвуд"}, "maps": [
-    {"id": "badham-preschool", "name": {"en": "Badham Preschool", "de": "Badham-Vorschule", "ru": "Детский Сад Бэдхем"}}
+  {"id": "springwood", "name": {"en": "Springwood", "de": "Springwood", "ru": "Спрингвуд", "pt": "Springwood", "es": "Springwood", "pl": "Springwood"}, "maps": [
+    {"id": "badham-preschool", "name": {"en": "Badham Preschool", "de": "Badham-Vorschule", "ru": "Детский Сад Бэдхем", "pt": "Escola Primária Badham", "es": "Guardería Badham", "pl": "Przedszkole w Badham"}}
   ]},
-  {"id": "the-subdivisions", "name": {"en": "The Subdivisions", "de": "Die Unterabteilungen", "ru": "Подотделы"}, "maps": [
-    {"id": "hartshorne-mall", "name": {"en": "Hartshorne Mall", "de": "Hartshorne Mall", "ru": "Торговый центр Хартшорн"}}
+  {"id": "the-subdivisions", "name": {"en": "The Subdivisions", "de": "Die Unterabteilungen", "ru": "Подотделы", "pt": "As Subdivisões", "es": "Las subdivisiones", "pl": "Oddziały"}, "maps": [
+    {"id": "hartshorne-mall", "name": {"en": "Hartshorne Mall", "de": "Hartshorne Mall", "ru": "Торговый центр Хартшорн", "pt": "Shopping de Hartshorne", "es": "Centro comercial Hartshorne", "pl": "Galeria handlowa Hartshorne"}}
   ]},
-  {"id": "yamaoka-estate", "name": {"en": "Yamaoka Estate", "de": "Yamaoka-Anwesen", "ru": "Поместье Ямаоки"}, "maps": [
-    {"id": "family-residence", "name": {"en": "Family Residence", "de": "Familiensitz", "ru": "Семейная резиденция"}},
-    {"id": "sanctum-of-wrath", "name": {"en": "Sanctum of Wrath", "de": "Heiligtum des Zorns", "ru": "Прибежище гнева"}}
+  {"id": "yamaoka-estate", "name": {"en": "Yamaoka Estate", "de": "Yamaoka-Anwesen", "ru": "Поместье Ямаоки", "pt": "Propriedade dos Yamaoka", "es": "Residencia Yamaoka", "pl": "Posiadłość Rodziny Yamaoka"}, "maps": [
+    {"id": "family-residence", "name": {"en": "Family Residence", "de": "Familiensitz", "ru": "Семейная резиденция", "pt": "Residência da Família", "es": "Residencia familiar", "pl": "Rezydencja Rodzinna"}},
+    {"id": "sanctum-of-wrath", "name": {"en": "Sanctum of Wrath", "de": "Heiligtum des Zorns", "ru": "Прибежище гнева", "pt": "Santuário da Ira", "es": "Santuario de la cólera", "es-419": "Santuario de la Ira", "pl": "Sanktuarium Gniewu"}}
   ]},
-  {"id": "withered-isle", "name": {"en": "Withered Isle", "de": "Verkümmerte Insel", "ru": "Зачахший остров"}, "maps": [
-    {"id": "garden-of-joy", "name": {"en": "Garden of Joy", "de": "Garten der Freude", "ru": "Сад счастья"}},
-    {"id": "greenville-square", "name": {"en": "Greenville Square", "de": "Hauptplatz von Greenville", "ru": "Площадь Гринвилла"}},
-    {"id": "fallen-refuge", "name": {"en": "Fallen Refuge", "de": "Gefallene Zuflucht", "ru": "Павший приют"}},
-    {"id": "freddy-fazbears-pizza", "name": {"en": "Freddy Fazbear's Pizza", "de": "Freddy Fazbear's Pizza", "ru": "Пиццерия Фредди Фазбера"}}
+  {"id": "withered-isle", "name": {"en": "Withered Isle", "de": "Verkümmerte Insel", "ru": "Зачахший остров", "pt": "Ilha sem Vida", "es": "Isla marchita", "pl": "Uschnięta Wyspa"}, "maps": [
+    {"id": "garden-of-joy", "name": {"en": "Garden of Joy", "de": "Garten der Freude", "ru": "Сад счастья", "pt": "Jardim da Alegria", "es": "Jardín del Júbilo", "es-419": "Jardín de Dicha", "pl": "Ogród Radości"}},
+    {"id": "greenville-square", "name": {"en": "Greenville Square", "de": "Hauptplatz von Greenville", "ru": "Площадь Гринвилла", "pt": "Praça de Greenville", "es": "Plaza de Greenville", "pl": "Plac Greenville"}},
+    {"id": "fallen-refuge", "name": {"en": "Fallen Refuge", "de": "Gefallene Zuflucht", "ru": "Павший приют", "pt": "Refúgio Caído", "es": "Refugio caído", "pl": "Upadły azyl"}},
+    {"id": "freddy-fazbears-pizza", "name": {"en": "Freddy Fazbear's Pizza", "de": "Freddy Fazbear's Pizza", "ru": "Пиццерия Фредди Фазбера", "pt": "Pizzaria do Freddy Fazbear", "es": "Freddy Fazbear's Pizza", "pl": "Pizzeria Freddy Fazbear"}}
   ]}
 ]

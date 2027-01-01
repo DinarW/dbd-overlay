@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Lets the two overlay windows receive state updates. Everything else goes through the app's own commands.",
-  "windows": ["map", "settings"],
+  "description": "Lets the overlay windows receive state updates. Everything else goes through the app's own commands.",
+  "windows": ["map", "timers", "crosshair", "widgets", "settings"],
   "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
 }

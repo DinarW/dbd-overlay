@@ -1,16 +1,24 @@
 //! The parts of the overlay that don't depend on Windows or Tauri.
 
+pub mod countdowns;
+pub mod crosshair;
 pub mod ending;
+mod files;
 pub mod keys;
+pub mod killers;
 pub mod layout;
 pub mod maps;
 pub mod overlay;
+pub mod pictures;
 pub mod reader;
 pub mod settings;
 mod shape;
+pub mod streaks;
+pub mod timers;
 pub mod title;
 pub mod visible;
 pub mod watch;
+pub mod widgets;
 
 /// Whether a window title belongs to the game. The real title has trailing
 /// spaces, so spacing and case are ignored.

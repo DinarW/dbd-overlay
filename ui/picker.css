@@ -33,6 +33,55 @@
   margin-top: 4px;
 }
 
+#own-picture {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-top: 12px;
+}
+
+#own-picture[hidden] {
+  display: none;
+}
+
+#own-picture button {
+  height: 32px;
+  padding: 0 12px;
+  background: var(--control);
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+#own-picture button:hover {
+  background: #4c5082;
+}
+
+#paste-hint {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+#map-settings {
+  margin: 0;
+}
+
+#map-settings > summary {
+  width: auto;
+  color: inherit;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+#map-settings > h3 {
+  margin-top: 10px;
+}
+
+/* The tab scrolls then. */
+#map-settings[open] ~ #picker {
+  flex-basis: 420px;
+}
+
 #find {
   flex: none;
   width: 100%;
@@ -255,5 +304,13 @@
   #map-picture {
     width: 80px;
     height: 76px;
+  }
+
+  #own-picture {
+    margin-top: 6px;
+  }
+
+  #own-picture button {
+    height: 28px;
   }
 }

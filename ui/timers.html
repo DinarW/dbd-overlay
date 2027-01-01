@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Timers</title>
+    <link rel="stylesheet" href="look.css" />
+    <link rel="stylesheet" href="timers.css" />
+    <script type="module" src="timers.js"></script>
+  </head>
+  <body>
+    <ul id="timers"></ul>
+    <template>
+      <li>
+        <div class="dial">
+          <svg viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="46" />
+            <circle class="left" cx="50" cy="50" r="46" pathLength="1" />
+          </svg>
+        </div>
+        <b></b>
+        <span class="name"></span>
+      </li>
+    </template>
+  </body>
+</html>

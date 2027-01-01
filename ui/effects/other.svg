@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- A crosshair. -->
+  <path fill-rule="evenodd" d="M32 12a20 20 0 1 1 0 40 20 20 0 0 1 0-40Zm0 7a13 13 0 1 0 0 26 13 13 0 0 0 0-26Z"/>
+  <path d="M28.500 4h7v16h-7ZM28.500 44h7v16h-7ZM4 28.500h16v7H4ZM44 28.500h16v7H44Z"/>
+  <circle cx="32" cy="32" r="4"/>
+</svg>

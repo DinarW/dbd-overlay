@@ -2,6 +2,20 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.0.3]
+
+- Perk timers: press a key when an effect starts, and its icon appears in a circle that runs down. F2 starts Off the Record and Decisive Strike for a survivor who was just unhooked.
+- The settings have a new tab for the timers. There are 15 ready-made ones for survivors and killers, such as Borrowed Time and Corrupt Intervention, and you can make your own. Up to eight fit on the screen.
+- Every timer has its own key, size, opacity and color. Drag it to another place on the small screen in the settings if you don't want it beside the map.
+- Crosshairs for killers who throw, shoot or strike from afar, such as the Huntress, Springtrap, Art the Clown and the Artist. Choose your killer in the new Crosshair tab and press F3 in the match. Each killer keeps a crosshair with its own shape, size, color and place.
+- Streaks: a new tab in the settings has three panels that can stay over the game. They show your win streak with your best and a goal, your wins and losses, and how many killers you have won with in a row. F6 counts a won match and F7 a lost one. Every killer has a streak of its own, there are three for survivors, and you can add your own. All panels are off until you switch them on.
+- Your own map pictures: give any map your own picture, for example with the callouts of your team. Choose the map in the settings, then a PNG, JPEG or WebP file, or paste a picture with Ctrl + V. One click brings the built-in map back.
+- The settings of the map are now in the Map tab, under "Map settings": its key, place, opacity and size, and how it opens by itself.
+- New languages: Brazilian Portuguese, Spanish and Polish, for recognising maps and for the settings. The map names of the Spanish of Latin America are recognised too.
+- The search for a map also works without accents, so "wieza" finds "Wieża Węglowa".
+- New icon in the app's violet. It is also sharper beside the clock.
+- The settings and the map keep their right size when Windows changes the resolution, as it does when you open the settings over a fullscreen game with a lower one.
+
 ## [0.0.2]
 
 This version was first published without the new look. If your settings don't have two tabs, download it again. The installer then says that 0.0.2 is already installed: leave "Add/Reinstall components" selected and choose **Next**. Your settings stay.

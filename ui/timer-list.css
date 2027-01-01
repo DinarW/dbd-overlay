@@ -1,0 +1,250 @@
+#timers-pane > p {
+  flex: none;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+#timer-list {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#timer-list > li {
+  padding: 8px 16px;
+}
+
+#timer-list:empty {
+  display: none;
+}
+
+#timer-screen button {
+  --width: calc(10.8cqh * var(--timer-size));
+  --height: var(--width);
+  position: absolute;
+  top: calc(var(--y) * (100% - var(--height)));
+  left: calc(var(--x) * (100% - var(--width)));
+  display: grid;
+  justify-items: center;
+  width: var(--width);
+  height: var(--height);
+  padding: 0;
+  opacity: var(--timer-opacity);
+  cursor: grab;
+  touch-action: none;
+}
+
+/* Room for the seconds, which are too small to read here. */
+#timer-screen.with-seconds button {
+  --height: calc(13.8cqh * var(--timer-size));
+}
+
+#timer-screen button:active {
+  cursor: grabbing;
+}
+
+/* The circle is not part of the icon, because the mask of a drawn icon would cut
+   it off. */
+#timer-screen button::before,
+#timer-screen .effect {
+  grid-area: 1 / 1;
+  width: calc(10cqh * var(--timer-size));
+  height: calc(10cqh * var(--timer-size));
+}
+
+#timer-screen button::before {
+  background: rgb(20 21 42 / 78%);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px var(--color);
+  content: "";
+}
+
+#timer-screen .effect {
+  color: #fff;
+  font-size: 8px;
+}
+
+#timers-look > p {
+  margin-bottom: 4px;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+#timer-list .effect {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  font-size: 12px;
+}
+
+h4 {
+  flex: 1;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+h4 > small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.25;
+}
+
+details {
+  margin: 2px 0 4px;
+}
+
+summary {
+  width: fit-content;
+  color: var(--muted);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+summary:hover {
+  color: var(--text);
+}
+
+details > .sliders {
+  margin-top: 8px;
+}
+
+#timer-list .sliders label {
+  color: inherit;
+}
+
+.colors {
+  display: flex;
+  gap: 8px;
+}
+
+.colors input {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  background: var(--color);
+  border: 3px solid var(--card);
+  border-radius: 50%;
+  appearance: none;
+}
+
+.colors input:checked {
+  box-shadow: 0 0 0 2px var(--color);
+}
+
+.back {
+  padding: 6px 11px;
+  background: var(--control);
+  border-radius: 9px;
+  font-size: 14px;
+}
+
+#timer-list :is([type="number"], [type="text"]) {
+  height: 32px;
+  background: var(--sunken);
+  border: 0;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+
+#timer-list [type="text"] {
+  flex: 1;
+  min-width: 0;
+  margin-left: -8px;
+  padding: 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+#timer-list ::placeholder {
+  color: var(--muted);
+}
+
+#timer-list [type="number"] {
+  width: 58px;
+  margin: 0 8px 0 -8px;
+  padding: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: center;
+  appearance: textfield;
+}
+
+#timer-list label {
+  color: var(--muted);
+}
+
+.remove {
+  width: 32px;
+  height: 32px;
+  margin-right: -8px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 22px;
+  line-height: 1;
+}
+
+.remove:hover {
+  background: var(--control);
+  color: var(--text);
+}
+
+/* The timer does nothing without a key. */
+.key.missing kbd {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+  color: var(--accent);
+}
+
+#more-timers {
+  display: grid;
+  gap: 6px;
+}
+
+#more-timers > p {
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+#more-timers > h4 {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin: 0 -8px;
+}
+
+.choices > button {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 4px;
+  padding: 7px 4px;
+  border-radius: 9px;
+  font-size: 13px;
+  line-height: 1.2;
+  text-align: center;
+  white-space: normal;
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+
+.choices > button:hover {
+  background: var(--control);
+}
+
+.choices .effect {
+  width: 60px;
+  height: 60px;
+}

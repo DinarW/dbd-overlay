@@ -1,0 +1,16 @@
+body {
+  /* Has to be shorter than MAP_CLOSING in layout.rs. */
+  --closing: 80ms;
+}
+
+#crosshair {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  opacity: 0;
+  transition: opacity var(--closing) linear;
+}
+
+#crosshair.shown {
+  opacity: var(--opacity);
+}

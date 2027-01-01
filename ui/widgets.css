@@ -1,0 +1,30 @@
+body {
+  /* Has to be shorter than MAP_CLOSING in layout.rs. */
+  --closing: 150ms;
+  position: relative;
+}
+
+/* --x, --y and --unit come from the app: the place of the widget in the window,
+   and one percent of its size, as shares of the window. */
+.widget {
+  --p: calc(var(--unit) * 100vh);
+  position: absolute;
+  top: calc(var(--y) * 100%);
+  left: calc(var(--x) * 100%);
+  transition: opacity 100ms linear;
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+.widget.glides {
+  transition:
+    opacity 100ms linear,
+    top var(--closing) ease-out,
+    left var(--closing) ease-out;
+}
+
+.widget.gone {
+  opacity: 0;
+}

@@ -1,5 +1,5 @@
 import { chordText, texts } from "./i18n.js";
-import { drawing, realms, showDrawing } from "./maps.js";
+import { drawing, lookOf, realms, showDrawing, takeOwnPictures } from "./maps.js";
 
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
@@ -11,11 +11,12 @@ let wanted = null;
 
 /** Crossfades to another map, or to nothing without an id. */
 async function showPicture(id) {
-  if (id === wanted) return;
-  wanted = id;
+  const look = lookOf(id);
+  if (look === wanted) return;
+  wanted = look;
   const next = id && (await drawing(id));
   // The player may have chosen another map while this one was loading.
-  if (id !== wanted) return;
+  if (look !== wanted) return;
   for (const old of $("#picture").children) {
     old.classList.add("gone");
     setTimeout(() => old.remove(), 200);
@@ -58,7 +59,8 @@ function showNotice(map, settings, t) {
   $("kbd").textContent = chordText(map ? settings.map_key : settings.settings_key, t);
 }
 
-function render({ settings, map: id, map_is_old, closing, show, unit, caption }) {
+function render(state) {
+  const { settings, settings_open, map: id, map_is_old, pictures, closing, show, unit, caption } = state;
   const t = texts(settings.language);
   const map = maps.get(id);
   document.documentElement.lang = settings.language;
@@ -70,6 +72,7 @@ function render({ settings, map: id, map_is_old, closing, show, unit, caption })
   body.dataset.x = parts.find((part) => part === "left" || part === "right") ?? "middle";
   body.dataset.y = parts.find((part) => part === "top" || part === "bottom") ?? "middle";
 
+  takeOwnPictures(pictures);
   showPicture(map?.id ?? null);
   // Nothing changes while it fades out, so the old text doesn't jump.
   if (show !== "nothing") {
@@ -80,8 +83,10 @@ function render({ settings, map: id, map_is_old, closing, show, unit, caption })
     showClosing(closing);
     showNotice(map, settings, t);
   }
-  // Without a map there is only the hint where to choose one.
-  body.dataset.show = show === "map" && !map ? "notice" : show;
+  // Without a map there is only the hint where to choose one. The settings say
+  // it themselves, and there it would be between the timers.
+  const instead = settings_open ? "nothing" : "notice";
+  body.dataset.show = show === "map" && !map ? instead : show;
 }
 
 await listen("state", (event) => render(event.payload));

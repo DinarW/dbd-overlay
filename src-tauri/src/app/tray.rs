@@ -19,6 +19,9 @@ impl TrayMenu {
             Language::En => ("Settings", "Quit"),
             Language::De => ("Einstellungen", "Beenden"),
             Language::Ru => ("Настройки", "Выход"),
+            Language::Pt => ("Configurações", "Sair"),
+            Language::Es => ("Ajustes", "Salir"),
+            Language::Pl => ("Ustawienia", "Zakończ"),
         }
     }
 
@@ -34,18 +37,17 @@ impl TrayMenu {
             settings: MenuItem::with_id(app, "settings", settings, true, None::<&str>)?,
             quit: MenuItem::with_id(app, "quit", quit, true, None::<&str>)?,
         };
-        let mut tray = TrayIconBuilder::new()
+        TrayIconBuilder::new()
+            // Windows shows it at 16 pixels or a little more. The window icon has 256.
+            .icon(tauri::include_image!("icons/32x32.png"))
             .tooltip(NAME)
             .menu(&Menu::with_items(app, &[&menu.settings, &menu.quit])?)
             .on_menu_event(|app, event| match event.id().as_ref() {
                 "settings" => open_settings(app),
                 "quit" => app.exit(0),
                 _ => {}
-            });
-        if let Some(icon) = app.default_window_icon() {
-            tray = tray.icon(icon.clone());
-        }
-        tray.build(app)?;
+            })
+            .build(app)?;
         Ok(menu)
     }
 }

@@ -4,7 +4,7 @@ Run it again whenever ui changes. It replaces these files in docs:
 
     demo.webp        the animation at the top
     demo-still.webp  its first picture, for players who switched off animations
-    settings.webp    both tabs of the settings
+    settings.webp    the tabs of the settings
     maps.webp        all maps
     download.webp    the download button
 
@@ -50,7 +50,7 @@ def save(image, name, width=None):
 
 def open_page(browser, address, sharpness):
     page = browser.new_page(viewport=STAGE, device_scale_factor=sharpness)
-    page.add_init_script("if (top !== window) window.__TAURI__ = top.app;")
+    page.add_init_script("if (top !== window) top.enter(window);")
     page.goto(address)
     page.wait_for_selector("body[data-ready]")
     return page
@@ -103,7 +103,7 @@ def main():
         save(picture(page, "#download"), "download.webp")
         page.evaluate("showSettings()")
         finish(page)
-        save(picture(page, "#stage"), "settings.webp", 1650)
+        save(picture(page, "#stage"), "settings.webp", 2100)
         browser.close()
 
     save(pictures[0], "demo-still.webp")

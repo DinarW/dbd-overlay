@@ -2,6 +2,14 @@ import { showDrawing } from "./maps.js";
 
 const $ = (selector) => document.querySelector(selector);
 
+/** A text as the search compares it. Accents may be left out, as in "wieza". */
+export const plain = (text) =>
+  text
+    .toLowerCase()
+    .replaceAll("ł", "l")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
 /** The list of realms with the maps of one of them, and the search.
     `choose` gets the map that was clicked. */
 export function createPicker(realms, choose) {
@@ -26,12 +34,11 @@ export function createPicker(realms, choose) {
       Object.assign(button, { type: "button", className: "tile" });
       const picture = document.createElement("div");
       picture.className = "picture";
-      showDrawing(picture, id);
       const label = document.createElement("span");
       button.append(picture, label);
       button.addEventListener("click", () => choose(id));
-      const words = [...Object.values(name), ...Object.values(realm.name)].join(" ").toLowerCase();
-      return { id, name, realm, realmIndex, button, label, words };
+      const words = plain([...Object.values(name), ...Object.values(realm.name)].join(" "));
+      return { id, name, realm, realmIndex, button, picture, label, words };
     }),
   );
   $("#tiles").append(...tiles.map((tile) => tile.button));
@@ -41,7 +48,7 @@ export function createPicker(realms, choose) {
 
   /** Shows the maps that match the search, or else those of the opened realm. */
   function showTiles() {
-    const text = $("#find").value.trim().toLowerCase();
+    const text = plain($("#find").value.trim());
     const shown = tiles.filter(({ words, realmIndex }) =>
       text ? words.includes(text) : realmIndex === openedRealm,
     );
@@ -50,6 +57,8 @@ export function createPicker(realms, choose) {
       tile.button.hidden = place < 0;
       tile.button.classList.toggle("alone", shown.length === 1);
       tile.button.style.setProperty("--n", Math.min(place, 8));
+      // The player's own pictures can be large, so only those in view are loaded.
+      if (place >= 0) showDrawing(tile.picture, tile.id);
     }
     realmChoices.forEach(({ row, input }, index) => {
       // Without a checked realm, any of them can be clicked to leave the search.
@@ -110,7 +119,11 @@ export function createPicker(realms, choose) {
 
     /** Marks the current map and its realm. */
     render(map) {
-      for (const { id, button } of tiles) button.setAttribute("aria-pressed", id === map);
+      for (const { id, button, picture } of tiles) {
+        button.setAttribute("aria-pressed", id === map);
+        // The player may have changed it.
+        if (!button.hidden) showDrawing(picture, id);
+      }
       const current = this.find(map);
       realmChoices.forEach(({ row }, index) =>
         row.classList.toggle("current-map", index === current?.realmIndex),

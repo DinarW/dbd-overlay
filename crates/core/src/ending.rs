@@ -57,7 +57,6 @@ fn likeness(prepared: &[u8], width: usize) -> f64 {
         return 0.0;
     }
     let height = prepared.len() / width;
-    let shifts = || (0..=2 * SLACK).flat_map(|x| (0..=2 * SLACK).map(move |y| (x, y)));
     // On a wide screen, the button may be in the corner or where that of a 16:9
     // picture in the middle would be.
     let beside = width.saturating_sub(USUAL_WIDTH);
@@ -71,10 +70,12 @@ fn likeness(prepared: &[u8], width: usize) -> f64 {
         let left = end as f32 - (RIGHT + (columns - SLACK) as f32) * scale;
         let top = height as f32 - (BASELINE + (ABOVE + SLACK) as f32) * scale;
         let strip = Strip::new(prepared, width, (left, top), (columns, rows), scale);
-        for shape in SHAPES.iter() {
-            let start = widest - shape.width;
-            for (x, y) in shifts() {
-                best = shape.likeness(&strip, (start + x, y), 1).max(best);
+        for rows in (0..=2 * SLACK).map(|y| strip.rows(y, LETTERING.rows(), 1)) {
+            for shape in SHAPES.iter() {
+                let start = widest - shape.width;
+                for x in 0..=2 * SLACK {
+                    best = shape.likeness(&rows, start + x).max(best);
+                }
             }
         }
     }
@@ -138,7 +139,15 @@ mod tests {
         assert!(!is_over(&[255; 300 * HEIGHT], 300));
         assert!(!is_over(&[], 0));
         // The font only has the letters of the real words.
-        for word in ["UNIT", "NOTICE", "RETTEN", "ТОЛПОЙ"] {
+        for word in [
+            "UNIT",
+            "NOTICE",
+            "RETTEN",
+            "ТОЛПОЙ",
+            "READY",
+            "CANCELAR",
+            "ANULUJ",
+        ] {
             assert!(!is_over(&picture(word, 300, 0, 1.0), 300), "{word}");
         }
     }

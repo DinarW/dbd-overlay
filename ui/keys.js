@@ -14,24 +14,28 @@ function labelFor(event) {
 
 const MODIFIER = /^(Control|Shift|Alt|Meta)/;
 
-/** The buttons that wait for a new key. `save` gets the setting's name and the
-    key. `pause` switches the overlay's own keys off meanwhile. */
-export function createKeyButtons(buttons, { save, pause }) {
-  /** The setting that waits for a key press: "map_key", "settings_key" or null. */
+/** The buttons that wait for a new key, which are all with the class "key".
+    Their data-key is the name of what the key does. `save` gets that name and
+    the key. `pause` switches the overlay's own keys off meanwhile. */
+export function createKeyButtons({ save, pause }) {
+  /** The name of the button that waits for a key press, or null. */
   let waiting = null;
   let shown = null;
 
-  function render(settings, t) {
-    shown = [settings, t];
-    for (const button of buttons) {
+  /** `actions` has the label and the key of each name. The key can be null. */
+  function render(actions, t) {
+    shown = [actions, t];
+    for (const button of document.querySelectorAll(".key")) {
       const { key } = button.dataset;
-      const text = key === waiting ? t.pressKey : chordText(settings[key], t);
+      const { label, chord } = actions[key];
+      const text = key === waiting ? t.pressKey : chord ? chordText(chord, t) : t.noKey;
       button.classList.toggle("waiting", key === waiting);
-      const caps = key === waiting ? [text] : text.split(" + ");
+      button.classList.toggle("missing", key !== waiting && !chord);
+      const caps = key === waiting || !chord ? [text] : text.split(" + ");
       button.replaceChildren(
         ...caps.map((cap) => Object.assign(document.createElement("kbd"), { textContent: cap })),
       );
-      button.setAttribute("aria-label", `${key === "map_key" ? t.mapKey : t.settingsKey}: ${text}`);
+      button.setAttribute("aria-label", `${label}: ${text}`);
     }
   }
 
@@ -67,11 +71,16 @@ export function createKeyButtons(buttons, { save, pause }) {
     await pause(false);
   }
 
-  for (const button of buttons) {
-    button.addEventListener("click", () => start(button.dataset.key));
-    // Space and Enter press a focused button when released.
-    button.addEventListener("keyup", (event) => event.preventDefault());
-  }
+  document.addEventListener("click", ({ target }) => {
+    const button = target.closest(".key");
+    if (button) start(button.dataset.key);
+    // The waiting timer may be removed.
+    else stop();
+  });
+  // Space and Enter press a focused button when released.
+  document.addEventListener("keyup", (event) => {
+    if (event.target.closest?.(".key")) event.preventDefault();
+  });
   // Leaving the window while it waits would leave the settings key switched off.
   window.addEventListener("blur", stop);
 

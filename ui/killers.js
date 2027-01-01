@@ -1,0 +1,152 @@
+import { CROSSHAIR_SHAPES, drawCrosshair } from "./crosshair-shape.js";
+import { effectIcon } from "./effects.js";
+import { showSlider } from "./slider.js";
+
+const $ = (selector) => document.querySelector(selector);
+
+/** The killers to choose from and the shape that suits their power.
+    `crosshair.rs` has the same. */
+const KILLERS = {
+  huntress: "steps",
+  springtrap: "steps",
+  clown: "steps",
+  plague: "steps",
+  unknown: "steps",
+  krasue: "steps",
+  art: "cross",
+  trickster: "cross",
+  deathslinger: "cross",
+  jason: "cross",
+  singularity: "cross",
+  artist: "line",
+  pyramid_head: "line",
+  nemesis: "line",
+  xenomorph: "line",
+  dracula: "line",
+  other: "cross",
+};
+const COLORS = ["white", "violet", "blue", "green", "orange", "red"];
+/** How far the crosshair can be moved, in thousandths of the screen height. */
+const FARTHEST = 200;
+/** The part of the screen that the preview shows, in the same measure. */
+const PREVIEW = 480;
+
+const inside = (value) => Math.round(Math.max(-FARTHEST, Math.min(FARTHEST, value)));
+
+function radio(name, value) {
+  return Object.assign(document.createElement("input"), { type: "radio", name, value });
+}
+
+/** The tab with the crosshairs. `change` gets the settings that are new. */
+export function createKillers(change) {
+  let settings = null;
+  let look = null;
+  /** The language that the list was made for. */
+  let made = null;
+  const aim = $("#aim");
+  const drawing = $("#aim > svg");
+
+  const set = (values) =>
+    change({ crosshairs: { ...settings.crosshairs, [settings.killer]: { ...look, ...values } } });
+  const move = (x, y) => set({ x: inside(x), y: inside(y) });
+
+  /** Follows the pointer from the point where it took hold of the preview. */
+  aim.addEventListener("pointerdown", (event) => {
+    aim.setPointerCapture(event.pointerId);
+    const from = look;
+    const thousandths = PREVIEW / aim.clientHeight;
+    const follow = ({ clientX, clientY }) =>
+      move(
+        from.x + (clientX - event.clientX) * thousandths,
+        from.y + (clientY - event.clientY) * thousandths,
+      );
+    aim.addEventListener("pointermove", follow);
+    aim.addEventListener("lostpointercapture", () => aim.removeEventListener("pointermove", follow), {
+      once: true,
+    });
+  });
+  aim.addEventListener("keydown", (event) => {
+    const by = event.shiftKey ? 10 : 1;
+    const ways = { ArrowLeft: [-by, 0], ArrowRight: [by, 0], ArrowUp: [0, -by], ArrowDown: [0, by] };
+    const way = ways[event.key];
+    if (!way) return;
+    event.preventDefault();
+    move(look.x + way[0], look.y + way[1]);
+  });
+  $("#to-middle").addEventListener("click", () => move(0, 0));
+  for (const name of ["size", "opacity"]) {
+    $(`#crosshair-${name}`).addEventListener("input", ({ target }) => set({ [name]: Number(target.value) }));
+  }
+
+  for (const shape of CROSSHAIR_SHAPES) {
+    const label = document.createElement("label");
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "crosshair");
+    svg.dataset.shape = shape;
+    label.append(radio("crosshair-shape", shape), svg);
+    $("#crosshair-shapes").append(label);
+  }
+  $("#crosshair-shapes").addEventListener("change", ({ target }) => set({ shape: target.value }));
+  for (const color of COLORS) {
+    const input = radio("crosshair-color", color);
+    input.dataset.color = color;
+    $("#crosshair-colors").append(input);
+  }
+  $("#crosshair-colors").addEventListener("change", ({ target }) => set({ color: target.value }));
+
+  function choice(killer, t) {
+    const button = Object.assign(document.createElement("button"), { type: "button" });
+    button.dataset.killer = killer;
+    const name = Object.assign(document.createElement("span"), { textContent: t.killers[killer] });
+    button.append(effectIcon(killer), name);
+    // Choosing the current one again takes the crosshair away.
+    button.addEventListener("click", () => change({ killer: killer === settings.killer ? null : killer }));
+    return button;
+  }
+
+  function translate(t) {
+    if (made === settings.language) return;
+    made = settings.language;
+    for (const input of document.querySelectorAll("#crosshair-colors input")) {
+      input.title = t.colors[input.value];
+      input.setAttribute("aria-label", t.colors[input.value]);
+    }
+    for (const input of document.querySelectorAll("#crosshair-shapes input")) {
+      input.parentElement.title = t.shapes[input.value];
+      input.setAttribute("aria-label", t.shapes[input.value]);
+    }
+    $("#killers").replaceChildren(...Object.keys(KILLERS).map((killer) => choice(killer, t)));
+  }
+
+  function renderLook(t) {
+    $("#crosshair-of").textContent = t.killers[settings.killer];
+    for (const name of ["size", "opacity"]) showSlider($(`#crosshair-${name}`), look[name]);
+    $(`#crosshair-shapes [value=${look.shape}]`).checked = true;
+    $(`#crosshair-colors [value=${look.color}]`).checked = true;
+    $("#to-middle").disabled = look.x === 0 && look.y === 0;
+    for (const svg of document.querySelectorAll("#crosshair-shapes svg")) {
+      drawCrosshair(svg, svg.dataset.shape, svg.dataset.shape === "steps" ? 2.4 : 4);
+    }
+    const height = aim.clientHeight;
+    drawing.dataset.color = look.color;
+    drawing.style.opacity = look.opacity / 100;
+    drawing.style.translate = `${(look.x / PREVIEW) * height}px ${(look.y / PREVIEW) * height}px`;
+    drawCrosshair(drawing, look.shape, (height / PREVIEW) * 10 * (look.size / 100));
+  }
+
+  return {
+    render(newSettings, t) {
+      settings = newSettings;
+      translate(t);
+      const { killer } = settings;
+      for (const button of document.querySelectorAll("#killers button")) {
+        button.setAttribute("aria-pressed", button.dataset.killer === killer);
+      }
+      $("#crosshair-look").hidden = !killer;
+      if (!killer) return;
+      const start = { shape: KILLERS[killer], size: 100, opacity: 100, color: "white", x: 0, y: 0 };
+      look = settings.crosshairs[killer] ?? start;
+      renderLook(t);
+    },
+  };
+}

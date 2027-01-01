@@ -1,9 +1,13 @@
 use crate::{
-    keys::{Chord, KeyError, Mods},
+    crosshair::{Crosshair, Crosshairs, Killer},
+    files,
+    keys::{check_other, check_pair, Bindings, Chord, KeyError, Mods},
     layout::Position,
+    timers::{Effect, PerkTimer, MOST_TIMERS},
     visible::AutoOpen,
+    widgets::Widgets,
 };
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use std::{fs, io, ops::RangeInclusive, path::Path};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -12,6 +16,9 @@ pub enum Language {
     En,
     De,
     Ru,
+    Pt,
+    Es,
+    Pl,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -19,6 +26,10 @@ pub enum Language {
 pub struct Settings {
     pub map_key: Chord,
     pub settings_key: Chord,
+    pub crosshair_key: Option<Chord>,
+    /// Counts a match that was won.
+    pub won_key: Option<Chord>,
+    pub lost_key: Option<Chord>,
     /// Percent.
     pub opacity: u8,
     /// Height of the map in percent of the screen height.
@@ -27,12 +38,30 @@ pub struct Settings {
     /// Write the map's name below the map.
     pub show_name: bool,
     pub language: Language,
-    /// Ignore the map key unless the game is the active window.
+    /// Ignore the keys of the map, the timers, the crosshair and the streaks
+    /// unless the game is the active window.
     pub only_in_game: bool,
     /// Look for the map name on the screen when a match starts.
     pub read_screen: bool,
     /// What happens once that name was read.
     pub auto_open: AutoOpen,
+    #[serde(deserialize_with = "known_timers")]
+    pub timers: Vec<PerkTimer>,
+    /// Write the seconds that are left below the timers.
+    pub timer_seconds: bool,
+    /// Whose crosshair is shown, if the player wants one.
+    pub killer: Option<Killer>,
+    pub crosshairs: Crosshairs,
+    pub widgets: Widgets,
+}
+
+/// Leaves out timers that this version of the overlay doesn't have, so the other
+/// settings in the file stay.
+fn known_timers<'de, D: Deserializer<'de>>(file: D) -> Result<Vec<PerkTimer>, D::Error> {
+    let timers = Vec::<serde_json::Value>::deserialize(file)?.into_iter();
+    Ok(timers
+        .filter_map(|timer| serde_json::from_value(timer).ok())
+        .collect())
 }
 
 impl Default for Settings {
@@ -41,9 +70,14 @@ impl Default for Settings {
             shift: true,
             ..Mods::default()
         };
+        // Both start when a survivor is unhooked.
+        let unhooked = Chord::new("F2", "F2", Mods::default());
         Self {
             map_key: Chord::new("KeyM", "M", Mods::default()),
             settings_key: Chord::new("F1", "F1", shift),
+            crosshair_key: Some(Chord::new("F3", "F3", Mods::default())),
+            won_key: Some(Chord::new("F6", "F6", Mods::default())),
+            lost_key: Some(Chord::new("F7", "F7", Mods::default())),
             opacity: 60,
             size: 40,
             position: Position::TopRight,
@@ -52,6 +86,13 @@ impl Default for Settings {
             only_in_game: true,
             read_screen: true,
             auto_open: AutoOpen::Briefly,
+            timers: [Effect::OffTheRecord, Effect::DecisiveStrike]
+                .map(|effect| PerkTimer::new(effect, Some(unhooked.clone())))
+                .into(),
+            timer_seconds: false,
+            killer: None,
+            crosshairs: Crosshairs::new(),
+            widgets: Widgets::default(),
         }
     }
 }
@@ -71,15 +112,52 @@ pub const OPACITY: RangeInclusive<u8> = 10..=100;
 pub const SIZE: RangeInclusive<u8> = 15..=95;
 
 impl Settings {
-    /// Brings numbers into range and replaces key pairs that can't work.
+    pub fn bindings(&self) -> Bindings {
+        Bindings {
+            map: self.map_key.clone(),
+            settings: self.settings_key.clone(),
+            crosshair: self.crosshair_key.clone(),
+            won: self.won_key.clone(),
+            lost: self.lost_key.clone(),
+            timers: self.timers.iter().map(|timer| timer.key.clone()).collect(),
+        }
+    }
+
+    /// The crosshair to show, if the player wants one.
+    pub fn crosshair(&self) -> Option<Crosshair> {
+        let killer = self.killer?;
+        let changed = self.crosshairs.get(&killer).copied();
+        Some(changed.unwrap_or_else(|| Crosshair::of(killer)))
+    }
+
+    /// Brings numbers into range and replaces keys that can't work.
     pub fn repaired(mut self) -> Self {
         self.opacity = self.opacity.clamp(*OPACITY.start(), *OPACITY.end());
         self.size = self.size.clamp(*SIZE.start(), *SIZE.end());
-        if crate::keys::check_pair(&self.map_key, &self.settings_key).is_err() {
+        if check_pair(&self.map_key, &self.settings_key).is_err() {
             let defaults = Self::default();
             self.map_key = defaults.map_key;
             self.settings_key = defaults.settings_key;
         }
+        self.timers.truncate(MOST_TIMERS);
+        let mut taken = vec![self.map_key.clone(), self.settings_key.clone()];
+        for timer in &mut self.timers {
+            timer.repair(&taken);
+        }
+        self.crosshairs.values_mut().for_each(Crosshair::repair);
+        // Can also happen when an older version of the overlay had no
+        // crosshairs or streaks and the player already uses their keys.
+        taken.extend(self.timers.iter().filter_map(|timer| timer.key.clone()));
+        let others = [
+            &mut self.crosshair_key,
+            &mut self.won_key,
+            &mut self.lost_key,
+        ];
+        for key in others {
+            *key = (key.take()).filter(|key| check_other(key, &taken).is_ok());
+            taken.extend(key.clone());
+        }
+        self.widgets.repair();
         self
     }
 
@@ -98,20 +176,15 @@ impl Settings {
         }
     }
 
-    /// Writes to a temporary file first, so a crash can't leave half a file.
     pub fn save(&self, path: &Path) -> io::Result<()> {
-        if let Some(dir) = path.parent() {
-            fs::create_dir_all(dir)?;
-        }
-        let temporary = path.with_extension("tmp");
-        fs::write(&temporary, serde_json::to_string_pretty(self)?)?;
-        fs::rename(temporary, path)
+        files::write(path, serde_json::to_string_pretty(self)?.as_bytes())
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::timers::{FreePlace, LONGEST_NAME};
 
     #[test]
     fn survives_a_round_trip() {
@@ -167,5 +240,110 @@ mod tests {
         let fixed = bad.repaired();
         assert_eq!((fixed.opacity, fixed.size), (10, 95));
         assert_eq!(fixed.settings_key, Settings::default().settings_key);
+    }
+
+    #[test]
+    fn repairs_timers_edited_by_hand() {
+        let timer = |seconds, name: &str| PerkTimer {
+            seconds,
+            name: name.into(),
+            size: 0,
+            opacity: 0,
+            place: Some(FreePlace { x: 7, y: 9999 }),
+            ..PerkTimer::new(Effect::Own, None)
+        };
+        let bad = Settings {
+            timers: vec![timer(0, &"\u{44f}".repeat(99)); MOST_TIMERS + 1],
+            ..Settings::default()
+        };
+        let good = PerkTimer {
+            size: 50,
+            opacity: 20,
+            place: Some(FreePlace { x: 7, y: 1000 }),
+            ..timer(1, &"\u{44f}".repeat(LONGEST_NAME))
+        };
+        assert_eq!(bad.repaired().timers, vec![good; MOST_TIMERS]);
+    }
+
+    #[test]
+    fn a_timer_that_is_gone_leaves_the_other_settings_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        let old = Settings {
+            size: 77,
+            ..Settings::default()
+        };
+        let mut file = serde_json::to_value(&old).unwrap();
+        let mut gone = file["timers"][0].clone();
+        gone["effect"] = "hook_stage".into();
+        file["timers"].as_array_mut().unwrap().insert(1, gone);
+        fs::write(&path, file.to_string()).unwrap();
+        assert_eq!(Settings::load(&path), old);
+    }
+
+    #[test]
+    fn timers_that_are_new_leave_the_players_keys_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        let mut old = serde_json::to_value(Settings {
+            map_key: Chord::new("F2", "F2", Mods::default()),
+            ..Settings::default()
+        })
+        .unwrap();
+        old.as_object_mut().unwrap().remove("timers");
+        fs::write(&path, old.to_string()).unwrap();
+        let settings = Settings::load(&path);
+        assert_eq!(settings.map_key.code, "F2");
+        assert!(settings.timers.iter().all(|timer| timer.key.is_none()));
+        assert_eq!(settings.bindings().check(), Ok(()));
+    }
+
+    #[test]
+    fn a_crosshair_leaves_the_players_keys_alone() {
+        let f3 = Settings::default().crosshair_key;
+        let old = Settings {
+            timers: vec![PerkTimer::new(Effect::Own, f3.clone())],
+            ..Settings::default()
+        };
+        let settings = old.repaired();
+        assert_eq!(settings.timers[0].key, f3);
+        assert_eq!(settings.crosshair_key, None);
+        assert_eq!(settings.bindings().check(), Ok(()));
+    }
+
+    #[test]
+    fn every_killer_keeps_an_own_crosshair() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        let changed = Crosshair {
+            size: 0,
+            x: -999,
+            y: 30,
+            ..Crosshair::of(Killer::PyramidHead)
+        };
+        let mut settings = Settings {
+            killer: Some(Killer::PyramidHead),
+            crosshairs: [(Killer::PyramidHead, changed)].into(),
+            ..Settings::default()
+        };
+        settings.save(&path).unwrap();
+        settings = Settings::load(&path);
+        let repaired = Crosshair {
+            size: 50,
+            x: -200,
+            ..changed
+        };
+        assert_eq!(settings.crosshair(), Some(repaired));
+        settings.killer = Some(Killer::Huntress);
+        assert_eq!(settings.crosshair(), Some(Crosshair::of(Killer::Huntress)));
+        settings.killer = None;
+        assert_eq!(settings.crosshair(), None);
+    }
+
+    #[test]
+    fn the_defaults_need_no_repair() {
+        let defaults = Settings::default();
+        assert_eq!(defaults.clone().repaired(), defaults);
+        assert_eq!(defaults.bindings().check(), Ok(()));
     }
 }

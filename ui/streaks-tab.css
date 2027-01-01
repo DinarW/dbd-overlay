@@ -1,0 +1,279 @@
+/* The tab with the streaks and their widgets. */
+#streaks-pane > p {
+  flex: none;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+#streaks-pane [hidden] {
+  display: none;
+}
+
+#widget-cards {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 10px;
+}
+
+#playing-picture {
+  flex: none;
+  overflow: hidden;
+  width: 52px;
+  height: 60px;
+  background: var(--sunken);
+  border-radius: 10px;
+}
+
+#playing-picture:empty {
+  display: none;
+}
+
+#playing-picture > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 0;
+}
+
+#playing-picture + div {
+  flex: 1;
+  min-width: 0;
+}
+
+#playing h3 {
+  margin-bottom: 2px;
+}
+
+#playing-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:is(#choose-streak, #won, #lost, #undo-match, #random-killer, #add-streak button, .small-button) {
+  flex: none;
+  height: 34px;
+  padding: 0 12px;
+  background: var(--control);
+  border-radius: 9px;
+  font-size: 14px;
+}
+
+:is(#choose-streak, #won, #lost, #undo-match, #random-killer, #add-streak button, .small-button):hover {
+  background: #4c5082;
+}
+
+#playing #won {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+#playing #won:hover {
+  background: #b4baff;
+}
+
+#playing > .row:nth-last-child(2) {
+  justify-content: flex-start;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+#lost {
+  margin-left: 6px;
+}
+
+#undo-match {
+  margin-left: auto;
+}
+
+#undo-match:disabled {
+  opacity: 0.4;
+}
+
+#undo-match:disabled:hover {
+  background: var(--control);
+}
+
+#streak-picker {
+  margin: 10px 0 4px;
+}
+
+#streak-choices {
+  overflow: hidden auto;
+  max-height: 330px;
+  margin: 4px -8px 4px 0;
+  padding: 2px 8px 2px 2px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+#streak-choices > h4 {
+  margin: 8px 0 6px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+#streaks-pane :is([type="search"], [type="text"], [type="number"]) {
+  height: 34px;
+  background: var(--sunken);
+  border: 0;
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+
+#streaks-pane :is([type="search"], [type="text"]) {
+  flex: 1;
+  min-width: 0;
+  padding: 0 12px;
+}
+
+#streaks-pane ::placeholder {
+  color: var(--muted);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  overflow: hidden;
+  height: 34px;
+  padding: 0 11px;
+  background: var(--sunken);
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 1px var(--edge);
+  font-size: 14px;
+}
+
+.chip:hover {
+  background: var(--control);
+}
+
+.chip[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.chip.left-out {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+
+.chip .portrait {
+  align-self: flex-end;
+  width: 28px;
+  height: 32px;
+  margin-left: -6px;
+  object-fit: cover;
+  object-position: 50% 0;
+}
+
+.chip b {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.chip[aria-pressed="true"] b {
+  color: inherit;
+}
+
+.own-streak {
+  display: flex;
+}
+
+.own-streak .remove {
+  height: 34px;
+  margin: 0;
+}
+
+/* The small screen. The widgets on it are the real ones. */
+#widget-screen button {
+  position: absolute;
+  top: calc(var(--y) * (100% - 9 * var(--p)));
+  left: calc(var(--x) * (100% - 28 * var(--p)));
+  width: calc(28 * var(--p));
+  height: calc(9 * var(--p));
+  padding: 0;
+  cursor: grab;
+  touch-action: none;
+  transition:
+    top 180ms var(--ease),
+    left 180ms var(--ease);
+}
+
+#widget-screen .dragged {
+  cursor: grabbing;
+  transition: none;
+}
+
+#playing > p {
+  margin-top: 6px;
+  font-size: 14px;
+}
+
+:is(#playing, #widgets-look) > p {
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+#widget-cards > .card {
+  padding: 8px 16px;
+}
+
+#widget-cards label.row > h4 {
+  flex: 1;
+}
+
+.options {
+  margin-top: 6px;
+}
+
+.options .colors + .choice {
+  margin-right: -4px;
+}
+
+.numbers-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 6px;
+}
+
+.numbers-row label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+
+.numbers-row [type="number"] {
+  width: 62px;
+  padding: 0;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: center;
+  appearance: textfield;
+}
+
+.numbers-row .small-button {
+  margin-left: auto;
+}
+
+.options .chips {
+  margin: 4px 0 8px;
+}
+
+.options .chip {
+  height: 30px;
+  padding: 0 10px;
+}

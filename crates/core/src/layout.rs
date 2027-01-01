@@ -15,8 +15,27 @@ pub enum Position {
     BottomRight,
 }
 
+#[cfg(test)]
+impl Position {
+    pub(crate) const ALL: [Position; 9] = {
+        use Position::*;
+        [
+            TopLeft,
+            Top,
+            TopRight,
+            Left,
+            Center,
+            Right,
+            BottomLeft,
+            Bottom,
+            BottomRight,
+        ]
+    };
+}
+
 /// How long a window stays after it was closed, so its closing animation can
-/// finish. Slightly longer than `--closing` in ui/map.css and ui/settings.css.
+/// finish. Slightly longer than `--closing` in ui/map.css, ui/timers.css and
+/// ui/settings.css.
 pub const MAP_CLOSING: Duration = Duration::from_millis(180);
 pub const DRAWER_CLOSING: Duration = Duration::from_millis(260);
 
@@ -41,6 +60,32 @@ impl Rect {
         }
     }
 
+    /// The same rectangle with a border of this width around it.
+    pub(crate) fn grown(self, border: i32) -> Rect {
+        Rect {
+            x: self.x - border,
+            y: self.y - border,
+            width: self.width + 2 * border,
+            height: self.height + 2 * border,
+        }
+    }
+
+    /// The part of it that is in the other one.
+    pub(crate) fn within(self, other: Rect) -> Rect {
+        let (x, y) = (self.x.max(other.x), self.y.max(other.y));
+        Rect {
+            x,
+            y,
+            width: (self.x + self.width).min(other.x + other.width) - x,
+            height: (self.y + self.height).min(other.y + other.height) - y,
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn holds(self, other: Rect) -> bool {
+        self.around(other) == self
+    }
+
     pub fn overlaps(self, other: Rect) -> bool {
         self.x < other.x + other.width
             && other.x < self.x + self.width
@@ -52,7 +97,7 @@ impl Rect {
 /// Height of the space for a callout map divided by its width.
 const MAP_ASPECT: f64 = 1.1;
 /// Gap to the screen edge, as a share of the screen height.
-const MARGIN: f64 = 0.02;
+pub(crate) const MARGIN: f64 = 0.02;
 /// Space for the map's name below it, as a share of the map's height.
 const CAPTION: f64 = 0.125;
 /// Limits for that space, as shares of the screen height. The name stays
@@ -111,12 +156,7 @@ pub fn place_map(screen: Rect, size: u8, position: Position, named: bool, taken:
         width,
         height,
     };
-    let window = Rect {
-        x: drawn.x - margin,
-        y: drawn.y - margin,
-        width: width + 2 * margin,
-        height: height + 2 * margin,
-    };
+    let window = drawn.grown(margin);
     MapPlace {
         drawn,
         window,
@@ -154,21 +194,6 @@ mod tests {
         y: 0,
         width: 1920,
         height: 1080,
-    };
-
-    const ALL: [Position; 9] = {
-        use Position::*;
-        [
-            TopLeft,
-            Top,
-            TopRight,
-            Left,
-            Center,
-            Right,
-            BottomLeft,
-            Bottom,
-            BottomRight,
-        ]
     };
 
     fn right(r: Rect) -> i32 {
@@ -231,7 +256,9 @@ mod tests {
         let screens = [(HD, 0), (HD, 750), (tall, 0), (tall, 540)];
         let maps = [(15, false), (15, true), (100, false), (100, true)];
         for (screen, taken) in screens {
-            for (position, (size, named)) in ALL.iter().flat_map(|p| maps.map(|map| (*p, map))) {
+            for (position, (size, named)) in
+                Position::ALL.iter().flat_map(|p| maps.map(|map| (*p, map)))
+            {
                 let r = place_map(screen, size, position, named, taken).window;
                 assert!(r.x >= 0 && r.y >= 0, "{position:?} {r:?}");
                 assert!(right(r) <= screen.width, "{position:?} {r:?}");
@@ -244,7 +271,7 @@ mod tests {
     fn the_map_makes_room_for_the_settings() {
         let drawer = place_drawer(HD, 500.0);
         assert_eq!((drawer.width, drawer.height), (500, 1080));
-        for position in ALL {
+        for position in Position::ALL {
             let r = place_map(HD, 95, position, true, drawer.width).drawn;
             assert!(!r.overlaps(drawer), "{position:?} {r:?}");
         }
