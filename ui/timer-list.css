@@ -24,7 +24,7 @@
 
 #timer-screen button {
   --width: calc(10.8cqh * var(--timer-size));
-  --height: var(--width);
+  --height: calc(10.8cqh * var(--timer-size));
   position: absolute;
   top: calc(var(--y) * (100% - var(--height)));
   left: calc(var(--x) * (100% - var(--width)));
@@ -41,6 +41,13 @@
 /* Room for the seconds, which are too small to read here. */
 #timer-screen.with-seconds button {
   --height: calc(13.8cqh * var(--timer-size));
+}
+
+/* Room for the arrow of Borrowed Time. */
+#timer-screen button:has(.arrow) {
+  --width: calc(11.6cqh * var(--timer-size));
+  justify-content: start;
+  padding-left: calc(0.4cqh * var(--timer-size));
 }
 
 #timer-screen button:active {

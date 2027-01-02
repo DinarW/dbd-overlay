@@ -168,7 +168,7 @@ pub fn check_pair(map: &Chord, settings: &Chord) -> Result<(), KeyError> {
     Ok(())
 }
 
-/// Checks the key of a timer, the streaks or the crosshair. `taken` has the keys
+/// Checks the key of a timer, the streaks, the 1v1 timer or the crosshair. `taken` has the keys
 /// it can't share.
 pub fn check_other<'a>(
     key: &Chord,
@@ -183,6 +183,21 @@ pub fn check_other<'a>(
     Ok(())
 }
 
+/// What the keys of the 1v1 timer do.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DuelKey {
+    /// Starts or stops the chase.
+    Clock,
+    /// Takes the last press back.
+    Back,
+    /// The other player is chased.
+    Swap,
+}
+
+impl DuelKey {
+    pub const ALL: [Self; 3] = [Self::Clock, Self::Back, Self::Swap];
+}
+
 /// What the player wants with a key press.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum KeyPress {
@@ -193,6 +208,16 @@ pub enum KeyPress {
     Timer(usize),
     /// A match is over.
     Match(Outcome),
+    Duel(DuelKey),
+}
+
+/// The mouse buttons that a killer throws with. They are the game's default keys.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ThrowButton {
+    /// Right.
+    Power,
+    /// Left.
+    Attack,
 }
 
 /// All keys that the overlay listens for.
@@ -205,6 +230,8 @@ pub struct Bindings {
     /// For a match that was won or lost.
     pub won: Option<Chord>,
     pub lost: Option<Chord>,
+    /// In the order of `DuelKey::ALL`. None has a key while the 1v1 timer is off.
+    pub duel: [Option<Chord>; 3],
     /// In the order of the settings. A timer may have no key yet.
     pub timers: Vec<Option<Chord>>,
 }
@@ -213,7 +240,8 @@ impl Bindings {
     pub fn check(&self) -> Result<(), KeyError> {
         check_pair(&self.map, &self.settings)?;
         let mut taken = vec![&self.map, &self.settings];
-        for (key, _) in self.matches() {
+        let matches = self.matches().map(|(key, _)| key);
+        for key in matches.chain(self.duel.iter().flatten()) {
             check_other(key, taken.iter().copied())?;
             taken.push(key);
         }
@@ -247,10 +275,19 @@ impl Bindings {
             let pressed = key.is_pressed(scancode, held);
             pressed.then_some(KeyPress::Match(outcome))
         });
+        let duel = self
+            .duel
+            .iter()
+            .zip(DuelKey::ALL)
+            .filter_map(|(key, what)| {
+                let pressed = key.as_ref()?.is_pressed(scancode, held);
+                pressed.then_some(KeyPress::Duel(what))
+            });
         map.then_some(KeyPress::Map)
             .into_iter()
             .chain(crosshair)
             .chain(matches)
+            .chain(duel)
             .chain(timers)
             .collect()
     }
@@ -336,6 +373,7 @@ mod tests {
             crosshair: Some(chord("F4", NONE)),
             won: Some(chord("F6", NONE)),
             lost: Some(chord("F7", NONE)),
+            duel: ["KeyJ", "KeyK", "KeyL"].map(|key| Some(chord(key, NONE))),
             timers: timers
                 .iter()
                 .map(|key| Some(chord((*key)?, NONE)))
@@ -372,6 +410,19 @@ mod tests {
         assert_eq!(bindings(&[Some("F4")]).check(), Err(KeyError::SameKey));
         let crosshair = Some(chord("F6", NONE));
         let same = Bindings { crosshair, ..keys };
+        assert_eq!(same.check(), Err(KeyError::SameKey));
+    }
+
+    #[test]
+    fn the_1v1_timer_needs_keys_of_its_own() {
+        let keys = bindings(&[]);
+        for (key, what) in ["KeyJ", "KeyK", "KeyL"].into_iter().zip(DuelKey::ALL) {
+            let pressed = keys.pressed(scancode(key).unwrap(), SHIFT);
+            assert_eq!(pressed, [KeyPress::Duel(what)]);
+            assert_eq!(bindings(&[Some(key)]).check(), Err(KeyError::SameKey));
+        }
+        let duel = [None, Some(chord("F7", NONE)), None];
+        let same = Bindings { duel, ..keys };
         assert_eq!(same.check(), Err(KeyError::SameKey));
     }
 

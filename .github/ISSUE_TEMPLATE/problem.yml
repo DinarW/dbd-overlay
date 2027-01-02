@@ -12,7 +12,7 @@ body:
     id: version
     attributes:
       label: Overlay version
-      description: Windows settings, Apps, Installed apps, DBD Overlay
+      description: The Settings tab of the overlay shows it. If the overlay does not start, look in the Windows settings under Apps, Installed apps.
     validations:
       required: true
   - type: dropdown

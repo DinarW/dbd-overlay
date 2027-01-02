@@ -1,8 +1,11 @@
 use crate::{
     crosshair::{Crosshair, Crosshairs, Killer},
+    duel::Players,
     files,
     keys::{check_other, check_pair, Bindings, Chord, KeyError, Mods},
     layout::Position,
+    pages::{self, Page},
+    presets::Presets,
     timers::{Effect, PerkTimer, MOST_TIMERS},
     visible::AutoOpen,
     widgets::Widgets,
@@ -30,6 +33,10 @@ pub struct Settings {
     /// Counts a match that was won.
     pub won_key: Option<Chord>,
     pub lost_key: Option<Chord>,
+    /// The keys of the 1v1 timer, as in `DuelKey`.
+    pub duel_clock_key: Option<Chord>,
+    pub duel_back_key: Option<Chord>,
+    pub duel_swap_key: Option<Chord>,
     /// Percent.
     pub opacity: u8,
     /// Height of the map in percent of the screen height.
@@ -38,8 +45,8 @@ pub struct Settings {
     /// Write the map's name below the map.
     pub show_name: bool,
     pub language: Language,
-    /// Ignore the keys of the map, the timers, the crosshair and the streaks
-    /// unless the game is the active window.
+    /// Ignore all keys except the one for the settings unless the game is the
+    /// active window.
     pub only_in_game: bool,
     /// Look for the map name on the screen when a match starts.
     pub read_screen: bool,
@@ -53,6 +60,14 @@ pub struct Settings {
     pub killer: Option<Killer>,
     pub crosshairs: Crosshairs,
     pub widgets: Widgets,
+    /// Web pages over the game.
+    pub pages: Vec<Page>,
+    /// The player opened the sign-in of a website, and hasn't signed out since.
+    pub signed_in: bool,
+    /// Who plays the 1v1.
+    pub duel: Players,
+    /// Change ReShade's preset with the map.
+    pub reshade: Presets,
 }
 
 /// Leaves out timers that this version of the overlay doesn't have, so the other
@@ -78,6 +93,9 @@ impl Default for Settings {
             crosshair_key: Some(Chord::new("F3", "F3", Mods::default())),
             won_key: Some(Chord::new("F6", "F6", Mods::default())),
             lost_key: Some(Chord::new("F7", "F7", Mods::default())),
+            duel_clock_key: Some(Chord::new("F4", "F4", Mods::default())),
+            duel_back_key: Some(Chord::new("F5", "F5", Mods::default())),
+            duel_swap_key: Some(Chord::new("F8", "F8", Mods::default())),
             opacity: 60,
             size: 40,
             position: Position::TopRight,
@@ -93,6 +111,10 @@ impl Default for Settings {
             killer: None,
             crosshairs: Crosshairs::new(),
             widgets: Widgets::default(),
+            pages: vec![],
+            signed_in: false,
+            duel: Players::default(),
+            reshade: Presets::default(),
         }
     }
 }
@@ -113,12 +135,20 @@ pub const SIZE: RangeInclusive<u8> = 15..=95;
 
 impl Settings {
     pub fn bindings(&self) -> Bindings {
+        // Few players need the 1v1 timer, so its keys are free while it is off.
+        let duel = [
+            &self.duel_clock_key,
+            &self.duel_back_key,
+            &self.duel_swap_key,
+        ]
+        .map(|key| key.clone().filter(|_| self.widgets.duel.shown));
         Bindings {
             map: self.map_key.clone(),
             settings: self.settings_key.clone(),
             crosshair: self.crosshair_key.clone(),
             won: self.won_key.clone(),
             lost: self.lost_key.clone(),
+            duel,
             timers: self.timers.iter().map(|timer| timer.key.clone()).collect(),
         }
     }
@@ -144,20 +174,27 @@ impl Settings {
         for timer in &mut self.timers {
             timer.repair(&taken);
         }
-        self.crosshairs.values_mut().for_each(Crosshair::repair);
+        for (killer, crosshair) in &mut self.crosshairs {
+            crosshair.repair(*killer);
+        }
         // Can also happen when an older version of the overlay had no
-        // crosshairs or streaks and the player already uses their keys.
+        // crosshairs, streaks or 1v1 timer and the player already uses their keys.
         taken.extend(self.timers.iter().filter_map(|timer| timer.key.clone()));
         let others = [
             &mut self.crosshair_key,
             &mut self.won_key,
             &mut self.lost_key,
+            &mut self.duel_clock_key,
+            &mut self.duel_back_key,
+            &mut self.duel_swap_key,
         ];
         for key in others {
             *key = (key.take()).filter(|key| check_other(key, &taken).is_ok());
             taken.extend(key.clone());
         }
         self.widgets.repair();
+        self.duel.repair();
+        pages::repair(&mut self.pages);
         self
     }
 
@@ -309,6 +346,23 @@ mod tests {
         assert_eq!(settings.timers[0].key, f3);
         assert_eq!(settings.crosshair_key, None);
         assert_eq!(settings.bindings().check(), Ok(()));
+    }
+
+    #[test]
+    fn the_keys_of_the_1v1_timer_are_free_while_it_is_off() {
+        let f4 = Settings::default().duel_clock_key;
+        let mut settings = Settings {
+            timers: vec![PerkTimer::new(Effect::Own, f4.clone())],
+            ..Settings::default()
+        };
+        assert_eq!(settings.bindings().check(), Ok(()));
+        settings.widgets.duel.shown = true;
+        assert_eq!(settings.bindings().check(), Err(KeyError::SameKey));
+        let settings = settings.repaired();
+        assert_eq!(settings.timers[0].key, f4);
+        assert_eq!(settings.duel_clock_key, None);
+        assert_eq!(settings.bindings().check(), Ok(()));
+        assert!(settings.bindings().duel[1].is_some());
     }
 
     #[test]

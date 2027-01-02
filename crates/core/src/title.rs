@@ -5,7 +5,7 @@
 
 use crate::{
     maps,
-    shape::{Lettering, Shape, Strip},
+    shape::{Lettering, Shape, Size, Strip},
 };
 use ab_glyph::FontRef;
 use std::{cell::LazyCell, collections::BTreeSet, sync::LazyLock};
@@ -26,6 +26,8 @@ const BELOW: usize = 12;
 const ROWS: usize = ABOVE + BELOW;
 /// A 16:9 picture has this width in the reader. Wider ones have more on the left.
 const USUAL_WIDTH: usize = 1536;
+/// A game of this height has the reading size.
+const USUAL_HEIGHT: f32 = 1080.0;
 
 /// How far the title may be from its usual place.
 const SHIFTS: [(usize, usize); 5] = [(1, 1), (0, 1), (2, 1), (1, 0), (1, 2)];
@@ -33,8 +35,8 @@ const SHIFTS: [(usize, usize); 5] = [(1, 1), (0, 1), (2, 1), (1, 0), (1, 2)];
 const WORTH_A_LOOK: f64 = 1.0;
 const QUICK: usize = 3;
 
-/// Titles on snow and grass reach 4.4 to 7 in real pictures, and clean ones 18.
-/// Pictures without a title stay below 2.
+/// Titles on snow and grass reach 6 to 17 in real pictures, and clean ones 28.
+/// Pictures without a title stay below 3.
 const LEAST_LIKENESS: f64 = 3.5;
 /// The same without the dark bar of a match that starts. The player may stand
 /// still in front of grass that happens to look a little like a title.
@@ -42,23 +44,98 @@ const LEAST_WITHOUT_BAR: f64 = 5.0;
 /// How much more alike the picture has to be than any other title.
 const LEAD: f64 = 1.25;
 
-static LETTERING: LazyLock<Lettering> = LazyLock::new(|| Lettering {
-    font: FontRef::try_from_slice(FONT).expect("the font is part of the app"),
-    size: SIZE,
-    above: ABOVE,
-    below: BELOW,
+static LETTERING: LazyLock<Lettering> = LazyLock::new(|| {
+    let font = FontRef::try_from_slice(FONT).expect("the font is part of the app");
+    Lettering::new(&font, SIZE, (ABOVE, BELOW))
 });
 
-static SHAPES: LazyLock<Vec<(&str, Shape)>> = LazyLock::new(|| {
+/// What all titles look like in a game of one size.
+#[derive(Default)]
+pub struct Titles {
+    /// The height of the game's picture on the screen.
+    height: i32,
+    /// For each of the `SCALES`, all maps with the shapes of their names.
+    shapes: Vec<Vec<(&'static str, Shape<'static>)>>,
+}
+
+impl Titles {
+    /// Gets ready for a game of this height.
+    fn fit(&mut self, height: i32) {
+        if self.height == height {
+            return;
+        }
+        self.height = height;
+        self.shapes = SCALES.map(|scale| shapes(height, scale)).into();
+    }
+
+    /// The map whose title is in the picture, if one clearly is. `prepared` is what
+    /// `reader::prepare` made of it, and `bar` tells whether it has the dark bar of a
+    /// match that starts. `height` is the one of the game on the screen.
+    pub fn find(
+        &mut self,
+        prepared: &[u8],
+        width: usize,
+        height: i32,
+        bar: bool,
+    ) -> Option<&'static str> {
+        if prepared.is_empty() {
+            return None;
+        }
+        self.fit(height);
+        // On a wide screen, the title may start at the edge or where a 16:9 picture
+        // in the middle would.
+        let beside = width.saturating_sub(USUAL_WIDTH);
+        let starts = if beside > 0 { vec![0, beside] } else { vec![0] };
+        let mut best = (0.0, "");
+        let mut runner_up = 0.0;
+        let scales = SCALES.iter().zip(&self.shapes);
+        for (start, (scale, shapes)) in starts
+            .iter()
+            .flat_map(|s| scales.clone().map(move |scale| (*s, scale)))
+        {
+            let strip = strip(prepared, width, start, *scale);
+            let (left, top) = SHIFTS[0];
+            let quick = strip.rows(top, ROWS, QUICK);
+            let close =
+                LazyCell::new(|| SHIFTS.map(|(left, top)| (left, strip.rows(top, ROWS, 1))));
+            for (map, shape) in shapes {
+                if shape.likeness(&quick, left) < WORTH_A_LOOK {
+                    continue;
+                }
+                let likeness = close
+                    .iter()
+                    .map(|(left, rows)| shape.likeness(rows, *left))
+                    .fold(0.0, f64::max);
+                if likeness > best.0 {
+                    if *map != best.1 {
+                        runner_up = best.0;
+                    }
+                    best = (likeness, *map);
+                } else if *map != best.1 {
+                    runner_up = likeness.max(runner_up);
+                }
+            }
+        }
+        let least = if bar {
+            LEAST_LIKENESS
+        } else {
+            LEAST_WITHOUT_BAR
+        };
+        (best.0 >= least && best.0 >= runner_up * LEAD).then_some(best.1)
+    }
+}
+
+fn shapes(height: i32, scale: f32) -> Vec<(&'static str, Shape<'static>)> {
+    let size = Size::new(SIZE, height as f32 / USUAL_HEIGHT * scale);
     let maps = maps::realms().iter().flat_map(|realm| &realm.maps);
     maps.flat_map(|map| {
         // Some names are the same in several languages.
         let names = BTreeSet::from(map.name.all().map(str::to_uppercase));
-        let shapes = names.into_iter().map(|name| Shape::new(&name, &LETTERING));
+        let shapes = (names.into_iter()).map(move |name| Shape::new(&name, &LETTERING, size));
         shapes.map(|shape| (map.id.as_str(), shape))
     })
     .collect()
-});
+}
 
 /// The part of a picture where a title may be, with room for `SHIFTS` around it.
 /// `start` is where the left edge of a 16:9 screen would be.
@@ -115,60 +192,24 @@ pub fn has_line(bgra: &[u8], width: usize) -> bool {
     })
 }
 
-/// The map whose title is in the picture, if one clearly is. `prepared` is what
-/// `reader::prepare` made of it, and `bar` tells whether it has the dark bar of a
-/// match that starts.
-pub fn find_title(prepared: &[u8], width: usize, bar: bool) -> Option<&'static str> {
-    if prepared.is_empty() {
-        return None;
-    }
-    // On a wide screen, the title may start at the edge or where a 16:9 picture
-    // in the middle would.
-    let beside = width.saturating_sub(USUAL_WIDTH);
-    let starts = if beside > 0 { vec![0, beside] } else { vec![0] };
-    let mut best = (0.0, "");
-    let mut runner_up = 0.0;
-    for (start, scale) in starts.iter().flat_map(|s| SCALES.map(|scale| (*s, scale))) {
-        let strip = strip(prepared, width, start, scale);
-        let (left, top) = SHIFTS[0];
-        let quick = strip.rows(top, ROWS, QUICK);
-        let close = LazyCell::new(|| SHIFTS.map(|(left, top)| (left, strip.rows(top, ROWS, 1))));
-        for (map, shape) in SHAPES.iter() {
-            if shape.likeness(&quick, left) < WORTH_A_LOOK {
-                continue;
-            }
-            let likeness = close
-                .iter()
-                .map(|(left, rows)| shape.likeness(rows, *left))
-                .fold(0.0, f64::max);
-            if likeness > best.0 {
-                if *map != best.1 {
-                    runner_up = best.0;
-                }
-                best = (likeness, *map);
-            } else if *map != best.1 {
-                runner_up = likeness.max(runner_up);
-            }
-        }
-    }
-    let least = if bar {
-        LEAST_LIKENESS
-    } else {
-        LEAST_WITHOUT_BAR
-    };
-    (best.0 >= least && best.0 >= runner_up * LEAD).then_some(best.1)
-}
-
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
-    use ab_glyph::Font;
+    use std::cell::RefCell;
 
     const HEIGHT: usize = 378;
 
-    /// A prepared picture with a title that is `left` pixels from its usual place.
-    fn picture(name: &str, width: usize, left: usize, scale: f32) -> Vec<u8> {
-        let (drawn_width, drawn) = LETTERING.draw(name);
+    /// A prepared picture with a title that is `left` pixels from its usual place,
+    /// in a game of the reading size.
+    pub(crate) fn picture(name: &str, width: usize, left: usize, scale: f32) -> Vec<u8> {
+        picture_in(1080, name, width, left, scale)
+    }
+
+    /// The same for a game of another height.
+    fn picture_in(game: i32, name: &str, width: usize, left: usize, scale: f32) -> Vec<u8> {
+        let size = Size::new(SIZE, game as f32 / USUAL_HEIGHT * scale);
+        let shape = Shape::new(name, &LETTERING, size);
+        let (drawn_width, drawn) = (shape.width, shape.draw(ROWS));
         let mut prepared = vec![255; width * HEIGHT];
         let top = HEIGHT as f32 - (BASELINE + ABOVE as f32) * scale;
         for (y, row) in prepared.chunks_exact_mut(width).enumerate() {
@@ -199,6 +240,15 @@ mod tests {
         }
     }
 
+    thread_local! {
+        static TITLES: RefCell<Titles> = RefCell::default();
+    }
+
+    /// The map in a picture of a game of the reading size.
+    fn find(prepared: &[u8], width: usize) -> Option<&'static str> {
+        TITLES.with_borrow_mut(|titles| titles.find(prepared, width, 1080, true))
+    }
+
     fn names() -> impl Iterator<Item = (&'static str, &'static str)> {
         let maps = maps::realms().iter().flat_map(|realm| &realm.maps);
         maps.flat_map(|map| map.name.all().map(|name| (map.id.as_str(), name)))
@@ -206,11 +256,8 @@ mod tests {
 
     #[test]
     fn the_font_has_every_letter() {
-        let font = &LETTERING.font;
         for (_, name) in names() {
-            for letter in name.to_uppercase().chars() {
-                assert_ne!(font.glyph_id(letter).0, 0, "{letter} in {name}");
-            }
+            assert!(LETTERING.has(name), "{name}");
         }
     }
 
@@ -220,8 +267,40 @@ mod tests {
             let scale = SCALES[index % SCALES.len()];
             let mut shown = picture(name, USUAL_WIDTH, 1, scale);
             grow_grass(&mut shown, USUAL_WIDTH, 700);
-            let found = find_title(&shown, USUAL_WIDTH, true);
-            assert_eq!(found, Some(map), "{name} at {scale}");
+            assert_eq!(find(&shown, USUAL_WIDTH), Some(map), "{name} at {scale}");
+        }
+    }
+
+    /// Widths of titles in pictures of the real game, in pixels of the screen.
+    #[test]
+    fn letters_are_where_the_game_draws_them() {
+        let west = "Западное крыло полицейского участка Раккун-сити";
+        for (name, height, scale, width) in [
+            ("Family Residence", 2160, 1.0, 781.0),
+            ("Курорт «Гора Ормонд»", 2160, 1.0, 1048.0),
+            (west, 2160, 0.7, 1793.0),
+        ] {
+            let unit = height as f32 / USUAL_HEIGHT * scale;
+            let shape = Shape::new(name, &LETTERING, Size::new(SIZE, unit));
+            let width = width / unit;
+            assert!(
+                (shape.width as f32 - width).abs() <= 2.5,
+                "{name}: {} {width}",
+                shape.width
+            );
+        }
+    }
+
+    #[test]
+    fn finds_titles_in_games_of_every_size() {
+        let (map, name) = ("family-residence", "Family Residence");
+        for height in [720, 1080, 1440, 2160] {
+            let mut titles = Titles::default();
+            for scale in SCALES {
+                let shown = picture_in(height, name, USUAL_WIDTH, 0, scale);
+                let found = titles.find(&shown, USUAL_WIDTH, height, false);
+                assert_eq!(found, Some(map), "{height} {scale}");
+            }
         }
     }
 
@@ -230,7 +309,7 @@ mod tests {
         let (map, name) = names().next().unwrap();
         for left in [0, 320] {
             let shown = picture(name, USUAL_WIDTH + 320, left, 1.0);
-            assert_eq!(find_title(&shown, USUAL_WIDTH + 320, false), Some(map));
+            assert_eq!(find(&shown, USUAL_WIDTH + 320), Some(map));
         }
     }
 
@@ -269,14 +348,14 @@ mod tests {
     #[test]
     fn finds_nothing_without_a_title() {
         let mut empty = vec![255; USUAL_WIDTH * HEIGHT];
-        assert_eq!(find_title(&empty, USUAL_WIDTH, true), None);
+        assert_eq!(find(&empty, USUAL_WIDTH), None);
         for _ in 0..4 {
             grow_grass(&mut empty, USUAL_WIDTH, 400);
-            assert_eq!(find_title(&empty, USUAL_WIDTH, true), None);
+            assert_eq!(find(&empty, USUAL_WIDTH), None);
         }
         // Something else in the same place.
         let other = picture("PRESS SPACE TO SKIP", USUAL_WIDTH, 0, 1.0);
-        assert_eq!(find_title(&other, USUAL_WIDTH, true), None);
-        assert_eq!(find_title(&[], 0, true), None);
+        assert_eq!(find(&other, USUAL_WIDTH), None);
+        assert_eq!(find(&[], 0), None);
     }
 }

@@ -1,12 +1,14 @@
 //! Everything that talks to the operating system directly: global keys, the
-//! active window, and showing windows without disturbing the game.
+//! active window, the folders of games, and showing windows without disturbing the game.
 
+#[cfg(windows)]
+mod disk;
 #[cfg(windows)]
 mod reader;
 #[cfg(windows)]
 mod windows;
 #[cfg(windows)]
-pub use self::{reader::start_reader, windows::*};
+pub use self::{disk::*, reader::start_reader, windows::*};
 
 #[cfg(not(windows))]
 mod other;

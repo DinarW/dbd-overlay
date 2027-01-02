@@ -1,24 +1,33 @@
 //! Checks that the screens in `ui` agree with the core on what both need to know.
 
 use overlay_core::{
-    crosshair::{Killer, Shape, CROSSHAIR_OPACITY, CROSSHAIR_SIZE, FARTHEST},
+    crosshair::{Killer, Shape, CHARGE, CROSSHAIR_OPACITY, CROSSHAIR_SIZE, FARTHEST},
+    duel::{LONGEST_CHASE, LONGEST_PLAYER, MOST_POINTS},
     keys::KeyError,
     killers::killers,
     layout::{Position, DRAWER_CLOSING, MAP_CLOSING},
     maps,
     overlay::Overlay,
+    pages::{
+        PageState, LEAST_LEFT, LONGEST_LINK, MOST_PAGES, PAGE_HEIGHT, PAGE_SIZE, PAGE_WIDTH,
+        REFRESH,
+    },
     pictures::{PictureError, LONGEST_SIDE},
+    reshade::Progress,
     settings::{Language, SaveError, Settings, OPACITY, SIZE},
     streaks::{LONGEST_STREAK_NAME, MOST, OWN, SURVIVOR, WRONG_KEY},
     timers::{Color, Effect, LONGEST_NAME, MOST_TIMERS, SECONDS, TIMER_OPACITY, TIMER_SIZE},
     visible::{AutoOpen, BRIEFLY},
-    widgets::{WidgetKind, WidgetLook, WIDGET_OPACITY, WIDGET_SIZE},
+    widgets::{
+        Motion, Third, WidgetKind, WidgetLook, LONGEST_HEADING, WIDGET_OPACITY, WIDGET_SIZE,
+    },
 };
 use serde::Serialize;
 use std::{ops::RangeInclusive, time::Duration};
 
 const TEXTS: &str = include_str!("../../../ui/i18n.js");
 const SETTINGS: &str = include_str!("../../../ui/settings.html");
+const TAB_ICONS: &str = include_str!("../../../ui/tab-icons.svg");
 const MAP_CODE: &str = include_str!("../../../ui/map.js");
 const SETTINGS_CODE: &str = include_str!("../../../ui/settings.js");
 const TIMERS_CODE: &str = include_str!("../../../ui/timers.js");
@@ -38,6 +47,12 @@ const STREAK_NAMES: &str = include_str!("../../../ui/streak-names.js");
 const WIDGETS_CODE: &str = include_str!("../../../ui/widgets.js");
 const WIDGETS_STYLE: &str = include_str!("../../../ui/widgets.css");
 const WIDGET_CODE: &str = include_str!("../../../ui/widget.js");
+const DUEL_CODE: &str = include_str!("../../../ui/duel.js");
+const DUEL_TAB: &str = include_str!("../../../ui/duel-tab.js");
+const PAGES_TAB: &str = include_str!("../../../ui/pages-tab.js");
+const UPDATES: &str = include_str!("../../../ui/updates.js");
+const CAPABILITIES: &str = include_str!("../../../src-tauri/capabilities/default.json");
+const CONFIG: &str = include_str!("../../../src-tauri/tauri.conf.json");
 const STREAKS_TAB: &str = include_str!("../../../ui/streaks-tab.js");
 const ROOT: &str = env!("CARGO_MANIFEST_DIR");
 const LANGUAGES: [Language; 6] = [
@@ -103,6 +118,17 @@ fn own_pictures_fit_both_sides() {
 }
 
 #[test]
+fn every_tab_has_an_icon() {
+    let tabs = SETTINGS.matches("role=\"tab\"").count();
+    let icons: Vec<_> = SETTINGS.split("tab-icons.svg#").skip(1).collect();
+    assert_eq!(icons.len(), tabs);
+    for icon in icons {
+        let name = icon.split('"').next().unwrap();
+        assert!(TAB_ICONS.contains(&format!("id=\"{name}\"")), "{name}");
+    }
+}
+
+#[test]
 fn every_position_is_translated() {
     use Position::*;
     for position in [
@@ -142,16 +168,18 @@ fn every_way_to_open_the_map_can_be_chosen() {
 
 #[test]
 fn sliders_have_the_right_ends() {
-    let has_slider = |name: &str, ends: RangeInclusive<u8>| {
+    let has_slider = |name: &str, ends: RangeInclusive<u16>| {
         let (min, max) = ends.into_inner();
         SETTINGS.contains(&format!(
             "id=\"{name}\" type=\"range\" min=\"{min}\" max=\"{max}\""
         ))
     };
-    assert!(has_slider("opacity", OPACITY));
-    assert!(has_slider("size", SIZE));
-    assert!(has_slider("crosshair-size", CROSSHAIR_SIZE));
-    assert!(has_slider("crosshair-opacity", CROSSHAIR_OPACITY));
+    let wide = |ends: RangeInclusive<u8>| u16::from(*ends.start())..=u16::from(*ends.end());
+    assert!(has_slider("opacity", wide(OPACITY)));
+    assert!(has_slider("size", wide(SIZE)));
+    assert!(has_slider("crosshair-size", wide(CROSSHAIR_SIZE)));
+    assert!(has_slider("crosshair-opacity", wide(CROSSHAIR_OPACITY)));
+    assert!(has_slider("crosshair-charge", CHARGE));
 }
 
 #[test]
@@ -202,6 +230,10 @@ fn every_killer_can_be_chosen() {
         assert_eq!(translations, LANGUAGES.len(), "{killer:?}");
         let choice = format!("\n  {id}: \"{}\",", name(killer.shape()));
         assert!(KILLERS.contains(&choice), "{killer:?}");
+        let charge = killer.charge().map(|time| format!("\n  {id}: {time},"));
+        let charges = KILLERS.matches(&format!("\n  {id}: ")).count() - 1;
+        assert_eq!(charges, usize::from(charge.is_some()), "{killer:?}");
+        assert!(charge.is_none_or(|charge| KILLERS.contains(&charge)));
         let has_short_name = ICONS.contains(&format!("\n  {id}: \""));
         assert_ne!(has_short_name, killer == Killer::Other, "{killer:?}");
     }
@@ -226,25 +258,117 @@ fn every_crosshair_is_drawn() {
 #[test]
 fn every_widget_can_be_chosen() {
     use WidgetKind::*;
-    for kind in [Streak, Score, Run] {
+    for kind in [Streak, Score, Duel] {
         match kind {
-            Streak | Score | Run => {}
+            Streak | Score | Duel => {}
         }
         let kind = name(kind);
         assert!(is_translated(&kind) && is_translated(&format!("{kind}Note")));
         assert!(WIDGET_CARDS.contains(&format!("\n  {kind}: [")), "{kind}");
-        assert!(WIDGET_CODE.contains(&format!("\n  {kind}({{")), "{kind}");
+        assert_eq!(
+            WIDGET_CODE.contains(&format!("\n  {kind}(")),
+            kind != "duel",
+            "{kind}"
+        );
     }
-    for look in [WidgetLook::Card, WidgetLook::Plain].map(name) {
-        assert!(is_translated(&format!("{look}Look")), "{look}");
-        assert!(WIDGET_CARDS.contains(&format!("\"{look}\"")), "{look}");
+    for look in WidgetLook::ALL {
+        let (width, height) = look.space(Streak);
+        let id = name(look);
+        assert!(is_translated(&format!("{id}Look")), "{id}");
+        let space = format!("\n  {id}: [{width}, {height}],");
+        assert!(WIDGET_CODE.contains(&space), "{space}");
     }
+    let quoted = |ids: Vec<String>| format!("[\"{}\"]", ids.join("\", \""));
+    let for_score = quoted(WidgetLook::FOR_SCORE.map(name).into());
+    let thirds = quoted([Third::Goal, Third::Record, Third::None].map(name).into());
+    let motions = quoted(
+        [Motion::Always, Motion::Matches, Motion::Off]
+            .map(name)
+            .into(),
+    );
     let has = |text: String| assert!(WIDGET_CARDS.contains(&text), "{text}");
     let (min, max) = WIDGET_SIZE.into_inner();
     has(format!("size: {{ min: {min}, max: {max},"));
     let (min, max) = WIDGET_OPACITY.into_inner();
     has(format!("opacity: {{ min: {min}, max: {max},"));
     has(format!("MOST = {MOST};"));
+    has(format!("LONGEST_HEADING = {LONGEST_HEADING};"));
+    for list in [for_score, thirds, motions] {
+        has(list);
+    }
+}
+
+#[test]
+fn the_screens_know_the_1v1_timer() {
+    for look in WidgetLook::FOR_DUEL {
+        let (width, height) = look.space(WidgetKind::Duel);
+        let space = format!("\n  {}: [{width}, {height}],", name(look));
+        assert!(DUEL_CODE.contains(&space), "{space}");
+    }
+    let looks = WidgetLook::FOR_DUEL.map(name).join("\", \"");
+    assert!(WIDGET_CARDS.contains(&format!("duel: [\"{looks}\"]")));
+    assert!(DUEL_CODE.contains(&format!("LONGEST_CHASE = {LONGEST_CHASE};")));
+    assert!(DUEL_TAB.contains(&format!("LONGEST_PLAYER = {LONGEST_PLAYER};")));
+    assert!(DUEL_TAB.contains(&format!("MOST_POINTS = {MOST_POINTS};")));
+    for key in ["duel_clock_key", "duel_back_key", "duel_swap_key"] {
+        assert!(SETTINGS.contains(&format!("data-key=\"{key}\"")), "{key}");
+        assert!(SETTINGS_CODE.contains(&format!("{key}: ")), "{key}");
+        assert!(DUEL_TAB.contains(&format!("\"{key}\"")), "{key}");
+    }
+}
+
+#[test]
+fn the_screens_know_the_web_pages() {
+    assert!(PAGES_TAB.contains(&format!("MOST_PAGES = {MOST_PAGES};")));
+    assert!(PAGES_TAB.contains(&format!("LONGEST_LINK = {LONGEST_LINK};")));
+    assert!(PAGES_TAB.contains(&format!("REFRESH = {REFRESH:?};")));
+    let has_ends = |name: &str, min: u16, max: u16| {
+        assert!(
+            PAGES_TAB.contains(&format!("{name}: {{ min: {min}, max: {max}")),
+            "{name}"
+        );
+    };
+    has_ends("width", *PAGE_WIDTH.start(), *PAGE_WIDTH.end());
+    has_ends("height", *PAGE_HEIGHT.start(), *PAGE_HEIGHT.end());
+    let (width, height) = LEAST_LEFT;
+    let least = format!("LEAST_LEFT = {{ width: {width}, height: {height} }};");
+    assert!(PAGES_TAB.contains(&least), "{least}");
+    for (name, ends) in [("size", PAGE_SIZE), ("opacity", WIDGET_OPACITY)] {
+        has_ends(name, (*ends.start()).into(), (*ends.end()).into());
+    }
+    for state in [
+        PageState::WrongLink,
+        PageState::Loading,
+        PageState::NotFound,
+    ] {
+        assert!(is_translated(&name(state)), "{state:?}");
+    }
+}
+
+/// Otherwise any website that the player adds could control the overlay.
+#[test]
+fn web_pages_cannot_ask_the_app_for_anything() {
+    assert!(!CAPABILITIES.contains("page"));
+    assert!(!CAPABILITIES.contains("sign"));
+    assert!(!CAPABILITIES.contains("records"));
+    assert!(!CAPABILITIES.contains('*'));
+    assert!(!CAPABILITIES.contains("remote"));
+}
+
+/// The app's security rules only let the screens go where updates are found.
+#[test]
+fn updates_come_from_the_projects_own_page() {
+    let project = env!("CARGO_PKG_REPOSITORY")
+        .strip_prefix("https://github.com/")
+        .unwrap();
+    let asked = format!("\"https://api.github.com/repos/{project}/releases/latest\"");
+    assert!(UPDATES.contains(&asked), "{asked}");
+    let page = format!("\"github.com/{project}/releases/latest\"");
+    assert!(UPDATES.contains(&page), "{page}");
+    assert_eq!(UPDATES.matches("https://").count(), 1);
+    assert!(
+        CONFIG.contains("connect-src 'self' ipc: http://ipc.localhost https://api.github.com\"")
+    );
 }
 
 #[test]
@@ -266,6 +390,16 @@ fn the_screens_know_the_streaks() {
     for key in ["won_key", "lost_key"] {
         assert!(SETTINGS.contains(&format!("data-key=\"{key}\"")), "{key}");
         assert!(SETTINGS_CODE.contains(&format!("{key}: ")), "{key}");
+    }
+}
+
+#[test]
+fn the_player_knows_why_presets_stay() {
+    for progress in [Progress::Ready, Progress::GameRuns, Progress::Failed] {
+        match progress {
+            Progress::Ready | Progress::GameRuns | Progress::Failed => {}
+        }
+        assert!(is_translated(&name(progress)), "{progress:?}");
     }
 }
 

@@ -1,12 +1,13 @@
-"""Makes the pictures in the README from the app's own screens.
+"""Makes the pictures in the README and the guide from the app's own screens.
 
 Run it again whenever ui changes. It replaces these files in docs:
 
-    demo.webp        the animation at the top
+    demo.webp        the animation at the top of the README
     demo-still.webp  its first picture, for players who switched off animations
-    settings.webp    the tabs of the settings
-    maps.webp        all maps
+    card-*.webp      one card for each feature
     download.webp    the download button
+    settings.webp    the tabs of the settings, for the guide
+    maps.webp        all maps, for the guide
 
 The scenes and the story of the animation are in tools/readme.
 
@@ -27,7 +28,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
-STAGE = {"width": 1700, "height": 956}  # As in tools/readme/style.css.
+STAGE = {"width": 1700, "height": 812}  # As in tools/readme/style.css.
 WIDTH = 1280  # Of the animation.
 STEP = 40  # Milliseconds between two pictures of a movement.
 
@@ -62,22 +63,20 @@ def film(page):
     # Start as if the animation had just played, because it repeats.
     page.evaluate("index => film.play(index)", count - 1)
     finish(page)
-    pictures, times, first = [], [], None
+    pictures, times, first = [], [], 0
     for index in range(count):
         part = page.evaluate("index => film.play(index)", index)
-        hold = part["hold"]
-        if hold == STEP:  # One step of a slider.
-            finish(page)
-        while page.evaluate("time => film.step(time)", STEP):
+        step = part.get("step", STEP)
+        while page.evaluate("time => film.step(time)", step):
             pictures.append(picture(page, "#stage"))
-            times.append(STEP)
-        first = len(pictures) if first is None else first
-        every = part.get("every", hold)
-        for _ in range(hold // every):
+            times.append(step)
+        if part.get("first"):
+            first = len(pictures)
+        every = part.get("every", part["hold"])
+        for _ in range(part["hold"] // every):
             pictures.append(picture(page, "#stage"))
             times.append(every)
             page.evaluate("time => film.step(time)", every)
-    # Begin with the open map, which is also what apps without animations show.
     return pictures[first:] + pictures[:first], times[first:] + times[:first]
 
 
@@ -99,6 +98,9 @@ def main():
         pictures, times = film(page)
         page.close()
         page = open_page(browser, address, 2)
+        for card in page.locator(".feature").all():
+            name = card.get_attribute("id")
+            save(picture(page, f"#{name}"), f"{name}.webp")
         save(picture(page, "#maps"), "maps.webp", 1700)
         save(picture(page, "#download"), "download.webp")
         page.evaluate("showSettings()")

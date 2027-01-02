@@ -2,9 +2,16 @@
 //! development. Global keys only work on Windows.
 
 use overlay_core::{
-    keys::{Bindings, KeyPress},
+    keys::{Bindings, KeyPress, ThrowButton},
     layout::Rect,
-    reader::{Readable, Sighting, Spot},
+    look::Observer,
+    reader::Readable,
+    reshade::Disk,
+};
+use std::{
+    io,
+    path::{Path, PathBuf},
+    process::Command,
 };
 use tauri::{PhysicalPosition, PhysicalSize, WebviewWindow};
 
@@ -41,8 +48,30 @@ pub fn show(window: &WebviewWindow, rect: Rect, activate: bool) -> tauri::Result
     Ok(())
 }
 
+pub fn open(window: &WebviewWindow, rect: Rect) -> tauri::Result<()> {
+    show(window, rect, true)
+}
+
 pub fn hide(window: &WebviewWindow) -> tauri::Result<()> {
     window.hide()
+}
+
+pub fn open_in_browser(address: &str) -> bool {
+    let program = if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    };
+    Command::new(program).arg(address).spawn().is_ok()
+}
+
+pub fn take_clicks(window: &WebviewWindow, clicks: bool) -> tauri::Result<()> {
+    window.set_focusable(clicks)?;
+    // Linux can't do this before the window is shown.
+    if cfg!(not(target_os = "linux")) {
+        window.set_ignore_cursor_events(!clicks)?;
+    }
+    Ok(())
 }
 
 pub fn on_screen_change(
@@ -52,13 +81,7 @@ pub fn on_screen_change(
     Ok(())
 }
 
-pub fn start_reader(
-    _wanted: impl Fn(Spot, Rect) -> bool + Send + 'static,
-    _on_map: impl Fn(Spot, &'static str) -> Sighting + Send + 'static,
-    _on_missed: impl Fn() + Send + 'static,
-    _on_over: impl Fn() + Send + 'static,
-    _on_look: impl Fn() + Send + 'static,
-) -> Readable {
+pub fn start_reader(_observer: impl Observer + Send + 'static) -> Readable {
     Readable {
         latin: true,
         cyrillic: true,
@@ -68,7 +91,10 @@ pub fn start_reader(
 pub struct Keys;
 
 impl Keys {
-    pub fn start(_on_press: impl Fn(KeyPress) + Send + 'static) -> Self {
+    pub fn start(
+        _on_press: impl Fn(KeyPress) + Send + 'static,
+        _on_button: impl Fn(ThrowButton, bool) + Send + 'static,
+    ) -> Self {
         Self
     }
 
@@ -77,4 +103,26 @@ impl Keys {
     }
 
     pub fn pause(&self, _paused: bool) {}
+
+    pub fn watch_mouse(&self, _watched: bool) {}
+}
+
+pub fn game_folders() -> Vec<PathBuf> {
+    vec![]
+}
+
+pub struct WindowsDisk;
+
+impl Disk for WindowsDisk {
+    fn is_busy(&self, _file: &Path) -> bool {
+        false
+    }
+
+    fn point(&self, _folder: &Path, _target: &Path) -> io::Result<()> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+
+    fn unpoint(&self, _folder: &Path) -> io::Result<()> {
+        Ok(())
+    }
 }

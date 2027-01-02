@@ -204,6 +204,8 @@ impl PerkTimer {
 /// ui/timers.css.
 const WIDTH: f64 = 10.8;
 const HEIGHT: f64 = 10.8;
+/// More for the arrow of Borrowed Time, which lies on the right of its circle.
+const ARROW: f64 = 0.8;
 /// More for the seconds that are left.
 const NUMBER: f64 = 3.0;
 /// More for the name of the player's own ones.
@@ -286,9 +288,14 @@ impl Room<'_> {
         if !self.timers[timer].name.is_empty() {
             height += NAME;
         }
+        let arrow = if self.has_arrow(timer) { ARROW } else { 0.0 };
         let unit = self.unit(timer) * shrunk;
         let pixels = |units: f64| (units * unit).round() as i32;
-        (pixels(WIDTH), pixels(height))
+        (pixels(WIDTH + arrow), pixels(height))
+    }
+
+    fn has_arrow(&self, timer: usize) -> bool {
+        self.timers[timer].effect == Effect::BorrowedTime
     }
 
     fn beside_the_map(&self) -> impl Iterator<Item = usize> + '_ {
@@ -333,7 +340,9 @@ impl Room<'_> {
 
         let unit = f64::from(self.around.screen.height) / 100.0 * shrunk;
         let widest = self.beside_the_map().map(|t| self.size(t, shrunk).0).max();
-        let row = IN_A_ROW * (WIDTH * unit).round() as i32;
+        let arrows = self.beside_the_map().filter(|timer| self.has_arrow(*timer));
+        let arrows: f64 = arrows.map(|timer| ARROW * self.unit(timer) * shrunk).sum();
+        let row = IN_A_ROW * (WIDTH * unit).round() as i32 + arrows.ceil() as i32;
         let row = row.max(widest.unwrap_or(0));
         let space = |x: i32, y: i32, width: i32, align, at_bottom| {
             let rows = self.rows(self.beside_the_map(), width, shrunk);
@@ -673,6 +682,25 @@ mod tests {
         };
         assert_eq!(heights(false), [117, 151]);
         assert_eq!(heights(true), [149, 184]);
+    }
+
+    #[test]
+    fn the_arrow_of_borrowed_time_has_room() {
+        let mut timers = some(4);
+        timers[1].effect = Effect::BorrowedTime;
+        let (place, _) = place(HD, 40, Position::TopRight, 0, &timers);
+        check(&place, HD, 4, "arrow");
+        let widths = [0, 1].map(|timer: usize| place.timers[timer].drawn.width);
+        assert_eq!(widths, [117, 125]);
+        let y = place.timers[0].drawn.y;
+        assert!(place.timers.iter().all(|t| t.drawn.y == y), "in one row");
+        // Two large ones have as much room as four others.
+        timers.truncate(2);
+        for timer in &mut timers {
+            timer.size = 200;
+        }
+        let (place, _) = self::place(HD, 40, Position::TopRight, 0, &timers);
+        assert_eq!(place.timers[0].drawn.y, place.timers[1].drawn.y);
     }
 
     #[test]

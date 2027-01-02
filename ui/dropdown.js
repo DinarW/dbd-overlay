@@ -16,9 +16,9 @@ export function createDropdown(root, labelId, options, choose) {
   list.setAttribute("role", "listbox");
   list.setAttribute("aria-labelledby", labelId);
   button.setAttribute("aria-controls", list.id);
-  const items = options.map(([value, name]) => {
+  const items = options.map(([value, name], place) => {
     const item = document.createElement("li");
-    item.id = `${root.id}-${value}`;
+    item.id = `${root.id}-${place}`;
     item.textContent = name;
     item.setAttribute("role", "option");
     item.addEventListener("click", () => pick(value));
@@ -40,11 +40,19 @@ export function createDropdown(root, labelId, options, choose) {
     list.setAttribute("aria-activedescendant", items[marked].id);
   }
 
+  function move(index) {
+    mark(index);
+    items[marked].scrollIntoView({ block: "nearest" });
+  }
+
   function open() {
     root.classList.add("open");
     button.setAttribute("aria-expanded", "true");
     mark(options.findIndex(([option]) => option === value));
     list.focus({ preventScroll: true });
+    // Long lists scroll, and the last rows of a page open below its end.
+    items[marked].scrollIntoView({ block: "nearest" });
+    list.scrollIntoView({ block: "nearest" });
   }
 
   function close() {
@@ -61,10 +69,10 @@ export function createDropdown(root, labelId, options, choose) {
   }
 
   const KEYS = {
-    ArrowDown: () => mark(marked + 1),
-    ArrowUp: () => mark(marked - 1),
-    Home: () => mark(0),
-    End: () => mark(items.length - 1),
+    ArrowDown: () => move(marked + 1),
+    ArrowUp: () => move(marked - 1),
+    Home: () => move(0),
+    End: () => move(items.length - 1),
     Enter: () => pick(options[marked][0]),
     " ": () => pick(options[marked][0]),
     Escape: close,

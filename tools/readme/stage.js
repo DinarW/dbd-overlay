@@ -1,10 +1,12 @@
 // Puts the app's own screens over a drawn scene and plays them step by step.
 import { drawing, realms } from "/ui/maps.js";
+import { drawCards } from "./cards.js";
 import { drawScene } from "./scene.js";
 
 const $ = (selector) => document.querySelector(selector);
 const stage = $("#stage");
-const SCREEN = { width: 1700, height: 956 };
+const SCREEN = { width: 1700, height: 812 };
+const DRAWER = { width: "500px", height: "956px" };
 
 const timer = (effect, seconds) => ({
   effect,
@@ -17,7 +19,18 @@ const timer = (effect, seconds) => ({
   key: { code: "F2", label: "F2", ctrl: false, alt: false, shift: false },
 });
 
-const widget = (x, y) => ({ shown: false, look: "card", size: 100, opacity: 100, color: "violet", place: { x, y } });
+const widget = (x, y, look) => ({
+  ...{ shown: false, look, size: 100, opacity: 100, color: "violet", place: { x, y } },
+  ...{ heading: "", portrait: true, best: true, third: "goal", ground: true, motion: "matches" },
+});
+
+/** The streak of the Huntress before and after the match. */
+const streaks = (now) => ({
+  playing: "huntress",
+  streaks: { huntress: { now, best: Math.max(now, 12), goal: 20 } },
+  score: { won: 14, lost: 3 },
+  without: [],
+});
 
 const state = {
   settings: {
@@ -26,7 +39,16 @@ const state = {
     crosshair_key: { code: "F3", label: "F3", ctrl: false, alt: false, shift: false },
     won_key: { code: "F6", label: "F6", ctrl: false, alt: false, shift: false },
     lost_key: { code: "F7", label: "F7", ctrl: false, alt: false, shift: false },
-    widgets: { streak: widget(328, 12), score: widget(328, 122), run: widget(596, 12) },
+    duel_clock_key: { code: "F4", label: "F4", ctrl: false, alt: false, shift: false },
+    duel_back_key: { code: "F5", label: "F5", ctrl: false, alt: false, shift: false },
+    duel_swap_key: { code: "F8", label: "F8", ctrl: false, alt: false, shift: false },
+    widgets: {
+      streak: widget(345, 12, "ring"),
+      score: widget(596, 12, "edge"),
+      duel: widget(500, 12, "strip"),
+    },
+    duel: { names: ["", ""], first_to: 0 },
+    pages: [],
     opacity: 60,
     size: 40,
     position: "top-right",
@@ -40,6 +62,7 @@ const state = {
     killer: "huntress",
     crosshairs: {},
   },
+  version: "1.0.0",
   settings_open: false,
   settings_key_taken: false,
   map: "mothers-dwelling",
@@ -55,17 +78,14 @@ const state = {
   crosshair: null,
   widgets: [],
   widget_places: {},
-  streaks: {
-    playing: "solo",
-    streaks: {},
-    score: { won: 0, lost: 0 },
-    run: { done: [], without: [], best: 0, lost: 0 },
-  },
+  streaks: streaks(12),
   can_undo: false,
+  pages: [],
+  duel: { runner: 0, clock: null, chases: [null, null], points: [0, 0], round: 1, winner: null },
 };
 
-/** The clock of the window with the timers, which `step` moves on. */
-const clock = { now: 0, waiting: [] };
+/** The clock of the windows over the game, which `step` moves on. */
+const clock = { now: 0, waiting: [], last: 0 };
 
 function moveClock(time) {
   clock.now += time;
@@ -76,11 +96,28 @@ function moveClock(time) {
 
 /** Prepares a screen before its code runs. readme_pictures.py calls this. */
 window.enter = (page) => {
-  page.__TAURI__ = window.app;
-  if (!page.location.pathname.endsWith("/timers.html")) return;
+  const shown = window.standIns.get(page.location.href);
+  page.__TAURI__ = shown ? standIn(shown) : window.app;
+  if (shown) return;
+  if (!/\/(timers|crosshair|widgets)\.html$/.test(page.location.pathname)) return;
   page.performance.now = () => clock.now;
-  page.setTimeout = (run, time) => clock.waiting.push({ run, end: clock.now + time });
+  page.setTimeout = (run, time) => {
+    clock.last -= 1;
+    clock.waiting.push({ id: clock.last, run, end: clock.now + time });
+    return clock.last;
+  };
+  page.clearTimeout = (id) => {
+    clock.waiting = clock.waiting.filter((wait) => wait.id !== id);
+  };
 };
+
+/** What the windows on the cards show, by their address. They never change. */
+window.standIns = new Map();
+
+const standIn = (state) => ({
+  core: { invoke: async () => state },
+  event: { listen: async () => {} },
+});
 
 /** Stands in for the app. */
 const listeners = [];
@@ -144,11 +181,23 @@ function openWindow(page) {
 
 const mapWindow = openWindow("map");
 const timersWindow = openWindow("timers");
+const crosshairWindow = openWindow("crosshair");
+const widgetsWindow = openWindow("widgets");
+/** Larger than at first in the app, because the picture is shown smaller. */
+const CROSSHAIR = { window: 320, unit: (2.4 * SCREEN.height) / 100 };
+Object.assign(crosshairWindow.style, {
+  width: `${CROSSHAIR.window}px`,
+  height: `${CROSSHAIR.window}px`,
+  left: `${(SCREEN.width - CROSSHAIR.window) / 2}px`,
+  top: `${(SCREEN.height - CROSSHAIR.window) / 2}px`,
+});
+Object.assign(widgetsWindow.style, { width: "100%", height: "100%", left: 0, top: 0 });
 const drawer = openWindow("settings");
-Object.assign(drawer.style, { width: "500px", height: `${SCREEN.height}px`, left: 0, top: 0 });
+Object.assign(drawer.style, { ...DRAWER, left: 0, top: 0 });
 placeMap();
 
-drawScene($("canvas"));
+drawScene($("#stage canvas"));
+await drawCards($("#stage canvas"));
 for (const { id } of realms.flatMap((realm) => realm.maps)) $("#maps").append(await drawing(id));
 
 /** Lets promises and events between the screens finish. */
@@ -181,21 +230,7 @@ function caption(text, key = "") {
   $("#caption span").textContent = text;
 }
 
-/** Moves a slider in the settings, as a player would. */
-function slide(name, value) {
-  const slider = drawer.contentDocument.getElementById(name);
-  slider.value = value;
-  slider.dispatchEvent(new Event("input"));
-}
-
 const openTab = (page, tab) => page.contentDocument.getElementById(tab).click();
-
-/** One slider from one value to another, in pictures of 40 ms. */
-const slider = (name, from, to, count) =>
-  Array.from({ length: count }, (_, index) => ({
-    run: () => slide(name, Math.round(from + ((to - from) * (index + 1)) / count)),
-    hold: 40,
-  }));
 
 let rounds = 0;
 
@@ -208,75 +243,76 @@ const startTimers = () =>
 
 const title = (shown) => stage.toggleAttribute("data-title", shown);
 
+/** The throw of the Huntress: `round` is another one for each throw. */
+const crosshair = (round) => ({
+  ...{ shape: "steps", color: "white", opacity: 100, unit: CROSSHAIR.unit / CROSSHAIR.window },
+  ...{ follows: true, charge: 1900, throw: round, waits: round === null },
+});
+
+/** The panel with the streak, at the top and left of the middle. */
+const streakPanel = () => ({
+  ...{ ...widget(300, 20, "ring"), kind: "streak", size: 120 },
+  ...{ x: 0.3, y: 0.02, unit: 0.012 },
+});
+
 /** The animation: what happens, and how long it stays afterwards. With `every`,
-    a new picture is taken in between, for the line that shows when the map closes. */
+    a new picture is taken in between, for what runs down. `first` is where the
+    film begins. */
 const story = [
   {
     run: () => {
       title(true);
-      caption("The map opens by itself");
+      caption("Finds your map by itself");
       rounds += 1;
       set({ show: "map", closing: { round: rounds, millis: 10000 } });
+    },
+    hold: 2000,
+    every: 200,
+  },
+  {
+    run: () => {
+      title(false);
+      caption("Times perks after an unhook", "F2");
+      set({ timers: startTimers() });
+    },
+    hold: 2000,
+    every: 200,
+  },
+  {
+    run: () => {
+      caption("Shows when your throw is ready", "F3");
+      rounds += 1;
+      set({ crosshair: crosshair(rounds), closing: null });
+    },
+    step: 80,
+    hold: 2000,
+    every: 200,
+    first: true,
+  },
+  {
+    run: () => {
+      caption("");
+      set({ crosshair: null, show: "nothing", timers: [] });
+    },
+    hold: 500,
+  },
+  {
+    run: () => {
+      caption("Counts your streak", "F6");
+      set({ streaks: streaks(13) });
     },
     hold: 2400,
     every: 200,
   },
   {
     run: () => {
-      title(false);
-      caption("Hide the map", "M");
-      set({ show: "nothing", closing: null });
-    },
-    hold: 1300,
-  },
-  {
-    run: () => {
-      caption("Show it again", "M");
-      set({ show: "map" });
-    },
-    hold: 1500,
-  },
-  {
-    run: () => {
-      caption("Time perks after an unhook", "F2");
-      set({ timers: startTimers() });
-    },
-    hold: 2600,
-    every: 200,
-  },
-  {
-    run: () => {
-      caption("Open the settings", "Shift + F1");
-      set({ settings_open: true });
-    },
-    hold: 1500,
-  },
-  {
-    run: () => {
-      caption("Make it yours");
-      drawer.contentDocument.querySelector("#map-settings").open = true;
-    },
-    hold: 700,
-  },
-  ...slider("size", 40, 58, 18),
-  { run: () => {}, hold: 400 },
-  ...slider("opacity", 60, 95, 7),
-  { run: () => {}, hold: 1600 },
-  {
-    run: () => {
-      caption("");
-      set({ settings_open: false, show: "nothing", timers: [] });
-    },
-    hold: 300,
-  },
-  {
-    run: () => {
-      slide("size", 40);
-      slide("opacity", 60);
       title(true);
       caption("A match starts");
+      // A new panel, because the old one would show a lost match.
+      set({ widgets: [] });
+      set({ streaks: streaks(12), widgets: [streakPanel()] });
     },
-    hold: 1300,
+    hold: 1200,
   },
 ];
 
@@ -295,10 +331,11 @@ window.film = {
 window.showSettings = async () => {
   stage.classList.add("tabs");
   mapWindow.remove();
-  timersWindow.remove();
+  for (const frame of [timersWindow, crosshairWindow, widgetsWindow]) frame.remove();
   // The screens read the settings when they open.
   const { widgets } = state.settings;
-  for (const widget of Object.values(widgets)) widget.shown = true;
+  state.streaks = streaks(7);
+  for (const kind of ["streak", "score"]) widgets[kind].shown = true;
   const others = ["timers-tab", "crosshair-tab", "streaks-tab"];
   const drawers = [drawer, ...others.map(() => openWindow("settings"))];
   await Promise.all(
@@ -307,16 +344,10 @@ window.showSettings = async () => {
   await settle();
   drawers.forEach((frame, index) => {
     const left = `${50 + index * 530}px`;
-    Object.assign(frame.style, { width: "500px", height: `${SCREEN.height}px`, left, top: "30px" });
+    Object.assign(frame.style, { ...DRAWER, left, top: "30px" });
   });
   set({
     settings_open: true,
-    streaks: {
-      playing: "solo",
-      streaks: { solo: { now: 7, best: 12, goal: 20 } },
-      score: { won: 14, lost: 3 },
-      run: { done: ["trapper", "nurse", "huntress"], without: [], best: 9, lost: 4 },
-    },
     widget_places: Object.fromEntries(Object.entries(widgets).map(([kind, { place }]) => [kind, place])),
     can_undo: true,
   });

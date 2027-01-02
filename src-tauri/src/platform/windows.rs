@@ -1,10 +1,11 @@
 //! The app must never touch the game: no hooks, no injected input, no access to
-//! its process. Keys are observed through Raw Input, which only delivers a copy,
-//! so the game still receives every key it would get without the overlay.
+//! its process. Keys and mouse buttons are observed through Raw Input, which only
+//! delivers a copy, so the game still receives everything it would get without the
+//! overlay. The mouse is only observed while a crosshair follows the throws.
 
 use overlay_core::{
     is_game_title,
-    keys::{Bindings, Chord, KeyPress, Mods, PressDetector},
+    keys::{Bindings, Chord, KeyPress, Mods, PressDetector, ThrowButton},
     layout::Rect,
 };
 use std::{
@@ -22,9 +23,10 @@ use windows_sys::{
         UI::{
             Input::{
                 GetRawInputData, KeyboardAndMouse::*, RegisterRawInputDevices, HRAWINPUT, RAWINPUT,
-                RAWINPUTDEVICE, RAWINPUTHEADER, RIDEV_INPUTSINK, RID_INPUT, RIM_TYPEKEYBOARD,
+                RAWINPUTDEVICE, RAWINPUTHEADER, RAWKEYBOARD, RAWMOUSE, RIDEV_INPUTSINK,
+                RIDEV_REMOVE, RID_INPUT, RIM_TYPEKEYBOARD, RIM_TYPEMOUSE,
             },
-            Shell::{DefSubclassProc, SetWindowSubclass},
+            Shell::{DefSubclassProc, SetWindowSubclass, ShellExecuteW},
             WindowsAndMessaging::*,
         },
     },
@@ -116,8 +118,66 @@ pub fn show(window: &WebviewWindow, rect: Rect, activate: bool) -> tauri::Result
     Ok(())
 }
 
+/// Opens an ordinary window in front, without Tauri's `set_focus` for the same
+/// reason. The player has just clicked in the overlay, so Windows allows it.
+pub fn open(window: &WebviewWindow, rect: Rect) -> tauri::Result<()> {
+    let hwnd = window.hwnd()?.0 as HWND;
+    let Rect {
+        x,
+        y,
+        width,
+        height,
+    } = rect;
+    unsafe {
+        // As in `show`.
+        SetWindowPos(hwnd, HWND_TOP, x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+        SetWindowPos(hwnd, HWND_TOP, x, y, width, height, SWP_SHOWWINDOW);
+        ShowWindow(hwnd, SW_RESTORE);
+        SetForegroundWindow(hwnd);
+    }
+    Ok(())
+}
+
 pub fn hide(window: &WebviewWindow) -> tauri::Result<()> {
     unsafe { ShowWindow(window.hwnd()?.0 as HWND, SW_HIDE) };
+    Ok(())
+}
+
+/// Opens a web page in the player's own browser. Has to be called on the main
+/// thread. Returns whether that worked.
+pub fn open_in_browser(address: &str) -> bool {
+    let address: Vec<u16> = address.encode_utf16().chain([0]).collect();
+    // SAFETY: both texts end with a zero and live until the end.
+    let result = unsafe {
+        ShellExecuteW(
+            null_mut(),
+            w!("open"),
+            address.as_ptr(),
+            null(),
+            null(),
+            SW_SHOWNORMAL,
+        )
+    };
+    // Errors are small numbers.
+    result as usize > 32
+}
+
+/// Lets the player use the window, or lets clicks through to the game. Tauri can do
+/// this too, but it also hides every window that wasn't shown with its own `show`.
+/// Has to be called on the main thread.
+pub fn take_clicks(window: &WebviewWindow, clicks: bool) -> tauri::Result<()> {
+    const PASS: u32 = WS_EX_TRANSPARENT | WS_EX_LAYERED | WS_EX_NOACTIVATE;
+    let hwnd = window.hwnd()?.0 as HWND;
+    unsafe {
+        let old = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
+        let new = if clicks { old & !PASS } else { old | PASS };
+        if new != old {
+            SetWindowLongW(hwnd, GWL_EXSTYLE, new as i32);
+            // Windows only looks at the new style after this.
+            let keep = SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE;
+            SetWindowPos(hwnd, null_mut(), 0, 0, 0, 0, keep | SWP_FRAMECHANGED);
+        }
+    }
     Ok(())
 }
 
@@ -156,9 +216,10 @@ enum Command {
         reply: Sender<bool>,
     },
     Pause(bool),
+    WatchMouse(bool),
 }
 
-/// The thread that listens for keys.
+/// The thread that listens for keys, and for mouse buttons while it has to.
 pub struct Keys {
     commands: Sender<Command>,
     window: isize,
@@ -167,7 +228,11 @@ pub struct Keys {
 const WAKE: u32 = WM_APP;
 
 impl Keys {
-    pub fn start(on_press: impl Fn(KeyPress) + Send + 'static) -> Self {
+    /// `on_button` also gets whether the button went down.
+    pub fn start(
+        on_press: impl Fn(KeyPress) + Send + 'static,
+        on_button: impl Fn(ThrowButton, bool) + Send + 'static,
+    ) -> Self {
         let (commands, receiver) = channel();
         let (send_window, window) = channel();
         thread::spawn(move || {
@@ -189,7 +254,7 @@ impl Keys {
                 )
             };
             assert!(!hwnd.is_null(), "could not create the key listener window");
-            watch_keyboard(hwnd);
+            watch_device(KEYBOARD, Some(hwnd));
             let _ = send_window.send(hwnd as isize);
             Listener {
                 hwnd,
@@ -197,7 +262,7 @@ impl Keys {
                 keys: None,
                 hotkeys: vec![],
             }
-            .run(on_press);
+            .run(on_press, on_button);
         });
         let window = window.recv().expect("the key listener starts");
         Self { commands, window }
@@ -217,6 +282,10 @@ impl Keys {
         self.send(Command::Pause(paused));
     }
 
+    pub fn watch_mouse(&self, watched: bool) {
+        self.send(Command::WatchMouse(watched));
+    }
+
     fn send(&self, command: Command) {
         if self.commands.send(command).is_ok() {
             unsafe { PostMessageW(self.window as HWND, WAKE, 0, 0) };
@@ -224,16 +293,25 @@ impl Keys {
     }
 }
 
-/// Only one window per process can watch the keyboard. Tauri's event loop also
-/// asks for it when it starts, so this has to run after that.
-fn watch_keyboard(hwnd: HWND) {
-    let keyboard = RAWINPUTDEVICE {
+/// Numbers of devices in the HID standard.
+const KEYBOARD: u16 = 6;
+const MOUSE: u16 = 2;
+
+/// Sends a copy of what a device reports to this window, or to none. Only one
+/// window per process can get it. Tauri's event loop also asks for it when it
+/// starts, so this has to run after that.
+fn watch_device(device: u16, window: Option<HWND>) {
+    let device = RAWINPUTDEVICE {
         usUsagePage: 1,
-        usUsage: 6,
-        dwFlags: RIDEV_INPUTSINK,
-        hwndTarget: hwnd,
+        usUsage: device,
+        dwFlags: if window.is_some() {
+            RIDEV_INPUTSINK
+        } else {
+            RIDEV_REMOVE
+        },
+        hwndTarget: window.unwrap_or(null_mut()),
     };
-    unsafe { RegisterRawInputDevices(&keyboard, 1, size_of::<RAWINPUTDEVICE>() as u32) };
+    unsafe { RegisterRawInputDevices(&device, 1, size_of::<RAWINPUTDEVICE>() as u32) };
 }
 
 struct Listener {
@@ -244,21 +322,29 @@ struct Listener {
 }
 
 impl Listener {
-    fn run(mut self, on_press: impl Fn(KeyPress)) {
+    fn run(mut self, on_press: impl Fn(KeyPress), on_button: impl Fn(ThrowButton, bool)) {
         let mut presses = PressDetector::default();
         let mut message: MSG = unsafe { zeroed() };
         while unsafe { GetMessageW(&mut message, null_mut(), 0, 0) } > 0 {
             match message.message {
                 WM_HOTKEY => on_press(KeyPress::Settings),
-                WM_INPUT => {
-                    let event = read_key(message.lParam as HRAWINPUT);
-                    if let (Some((scancode, down)), Some(keys)) = (event, &self.keys) {
-                        if presses.on_key(scancode, down) {
+                WM_INPUT => match read_input(message.lParam as HRAWINPUT) {
+                    Some(Report::Key(scancode, down)) => {
+                        let pressed = presses.on_key(scancode, down);
+                        if let Some(keys) = self.keys.as_ref().filter(|_| pressed) {
                             let pressed = keys.pressed(scancode, held_modifiers());
                             pressed.into_iter().for_each(&on_press);
                         }
                     }
-                }
+                    Some(Report::Mouse(flags)) => {
+                        for (flag, button, down) in BUTTONS {
+                            if flags & flag != 0 {
+                                on_button(button, down);
+                            }
+                        }
+                    }
+                    None => {}
+                },
                 WAKE => self.run_commands(),
                 _ => {}
             }
@@ -280,6 +366,9 @@ impl Listener {
                         _ => self.keys = Some(*keys),
                     }
                     let _ = reply.send(free);
+                }
+                Command::WatchMouse(watched) => {
+                    watch_device(MOUSE, watched.then_some(self.hwnd));
                 }
                 Command::Pause(paused) => {
                     self.release();
@@ -329,8 +418,22 @@ impl Listener {
     }
 }
 
-/// Scan code of a key event and whether the key went down.
-fn read_key(handle: HRAWINPUT) -> Option<(u16, bool)> {
+enum Report {
+    /// Scan code of a key, and whether it went down.
+    Key(u16, bool),
+    /// What happened to the buttons of the mouse. Nothing if it was only moved.
+    Mouse(u32),
+}
+
+/// What tells that a button went down or up.
+const BUTTONS: [(u32, ThrowButton, bool); 4] = [
+    (RI_MOUSE_RIGHT_BUTTON_DOWN, ThrowButton::Power, true),
+    (RI_MOUSE_RIGHT_BUTTON_UP, ThrowButton::Power, false),
+    (RI_MOUSE_LEFT_BUTTON_DOWN, ThrowButton::Attack, true),
+    (RI_MOUSE_LEFT_BUTTON_UP, ThrowButton::Attack, false),
+];
+
+fn read_input(handle: HRAWINPUT) -> Option<Report> {
     let mut input: RAWINPUT = unsafe { zeroed() };
     let mut size = size_of::<RAWINPUT>() as u32;
     let read = unsafe {
@@ -342,13 +445,26 @@ fn read_key(handle: HRAWINPUT) -> Option<(u16, bool)> {
             size_of::<RAWINPUTHEADER>() as u32,
         )
     };
-    if read == u32::MAX || input.header.dwType != RIM_TYPEKEYBOARD {
+    if read == u32::MAX {
         return None;
     }
-    let key = unsafe { input.data.keyboard };
+    match input.header.dwType {
+        RIM_TYPEKEYBOARD => Some(read_key(unsafe { input.data.keyboard })),
+        RIM_TYPEMOUSE => Some(read_mouse(unsafe { input.data.mouse })),
+        _ => None,
+    }
+}
+
+fn read_mouse(mouse: RAWMOUSE) -> Report {
+    Report::Mouse(u32::from(unsafe {
+        mouse.Anonymous.Anonymous.usButtonFlags
+    }))
+}
+
+fn read_key(key: RAWKEYBOARD) -> Report {
     let extended = u32::from(key.Flags) & RI_KEY_E0 != 0;
     let scancode = key.MakeCode | if extended { 0xE000 } else { 0 };
-    Some((scancode, u32::from(key.Flags) & RI_KEY_BREAK == 0))
+    Report::Key(scancode, u32::from(key.Flags) & RI_KEY_BREAK == 0)
 }
 
 fn held_modifiers() -> Mods {

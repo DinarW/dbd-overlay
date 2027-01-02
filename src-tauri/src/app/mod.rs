@@ -2,19 +2,28 @@
 //! happens, and carries out what it decides.
 
 mod commands;
+mod pages;
 mod panes;
+mod presets;
+mod records;
 mod tray;
 
 use self::{
+    pages::PageThread,
     panes::{label, move_pane},
+    presets::PresetSwitch,
     tray::TrayMenu,
 };
 use crate::platform::{self, ActiveWindow, Keys};
 use overlay_core::{
-    keys::KeyPress,
+    keys::{KeyPress, ThrowButton},
     layout::Rect,
+    look::Observer,
     overlay::{drawer, Action, Active, Overlay, Pane},
+    pages::MOST_PAGES,
     pictures::Pictures,
+    reader::{Sighting, Spot},
+    records::Records,
     settings::Settings,
     streaks::Streaks,
 };
@@ -28,7 +37,7 @@ use std::{
 use tauri::{
     http::{header, Response, StatusCode},
     webview::PageLoadEvent,
-    AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent, Wry,
+    AppHandle, Emitter, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent, Wry,
 };
 
 const NAME: &str = "DBD Overlay";
@@ -37,6 +46,11 @@ const TIMERS: &str = "timers";
 const CROSSHAIR: &str = "crosshair";
 const WIDGETS: &str = "widgets";
 const SETTINGS: &str = "settings";
+/// The windows for web pages. They must not be in capabilities/default.json, so
+/// that a page can't ask the app for anything.
+const PAGES: [&str; MOST_PAGES] = ["page-1", "page-2", "page-3", "page-4"];
+/// The window where the player signs in to a website. The same goes for it.
+const SIGN_IN: &str = "sign-in";
 /// The scheme of the addresses of the player's own pictures. It is also in the
 /// security rules in tauri.conf.json and in ui/maps.js.
 const PICTURE: &str = "picture";
@@ -45,7 +59,10 @@ struct Parts {
     settings_file: PathBuf,
     /// Locked while it is written. That has to be done before the overlay is.
     streaks_file: Mutex<PathBuf>,
+    records_file: PathBuf,
     pictures: Pictures,
+    /// Locked before the overlay is, if both are needed.
+    presets: Mutex<PresetSwitch>,
     keys: Keys,
     menu: TrayMenu,
     overlay: Mutex<Overlay<ActiveWindow>>,
@@ -84,6 +101,7 @@ fn act(app: &AppHandle, action: Action<ActiveWindow>) {
         Action::ShowSettings => on_main_thread(app, |app| place_settings(app, true)),
         Action::MoveSettings => on_main_thread(app, |app| place_settings(app, false)),
         Action::HideSettings => hide(app, SETTINGS),
+        Action::WatchMouse(watched) => app.state::<Parts>().keys.watch_mouse(watched),
         Action::ResumeKeys => app.state::<Parts>().keys.pause(false),
         Action::Activate(window) => on_main_thread(app, move |_| window.activate()),
         Action::TranslateMenu(language) => app.state::<Parts>().menu.translate(language),
@@ -121,6 +139,7 @@ fn redraw(app: &AppHandle) {
     for action in actions {
         act(app, action);
     }
+    app.state::<PageThread>().update();
 }
 
 fn place_settings(app: &AppHandle, activate: bool) {
@@ -182,38 +201,63 @@ fn on_press(app: &AppHandle, press: KeyPress) {
         KeyPress::Crosshair => overlay.press_crosshair_key(active),
         KeyPress::Timer(timer) => overlay.press_timer_key(timer, active, now),
         KeyPress::Match(outcome) => overlay.press_match_key(outcome, active, now),
+        KeyPress::Duel(key) => overlay.press_duel_key(key, active, now),
     });
 }
 
-/// Starts looking for the map on the screen.
-fn start_reader(app: &AppHandle) {
-    let (asked, found) = (app.clone(), app.clone());
-    let (missed, over) = (app.clone(), app.clone());
-    let looking = app.clone();
-    let readable = platform::start_reader(
-        move |spot, area| asked.state::<Parts>().overlay().wants_reading(spot, area),
-        move |spot, map| {
-            let active = active();
-            let mut seen = None;
-            tell(&found, |overlay| {
-                let (sighting, actions) = overlay.see_map(spot, map, active, Instant::now());
-                seen = Some(sighting);
-                actions
-            });
-            seen.expect("the overlay was told")
-        },
-        move || tell(&missed, Overlay::miss_map),
-        move || tell(&over, Overlay::end_match),
-        move || {
-            let active = active();
-            tell(&looking, |overlay| overlay.see_active(active));
-        },
-    );
-    app.state::<Parts>().overlay().set_readable(readable);
+fn on_button(app: &AppHandle, button: ThrowButton, down: bool) {
+    let (active, now) = (active(), Instant::now());
+    tell(app, |overlay| {
+        overlay.move_throw_button(button, down, active, now)
+    });
+}
+
+/// Tells the overlay what the game shows.
+struct GameObserver(AppHandle);
+
+impl Observer for GameObserver {
+    fn looking(&self) {
+        let active = active();
+        tell(&self.0, |overlay| overlay.see_active(active));
+        presets::update(&self.0);
+    }
+
+    fn wants(&self, spot: Spot, area: Rect) -> bool {
+        self.0.state::<Parts>().overlay().wants_reading(spot, area)
+    }
+
+    fn found(&self, spot: Spot, map: &'static str) -> Sighting {
+        let active = active();
+        let mut seen = None;
+        tell(&self.0, |overlay| {
+            let (sighting, actions) = overlay.see_map(spot, map, active, Instant::now());
+            seen = Some(sighting);
+            actions
+        });
+        presets::update(&self.0);
+        seen.expect("the overlay was told")
+    }
+
+    fn missed(&self) {
+        tell(&self.0, Overlay::miss_map);
+    }
+
+    fn over(&self) {
+        tell(&self.0, Overlay::end_match);
+        presets::update(&self.0);
+    }
 }
 
 fn window<'a>(app: &'a AppHandle, label: &str) -> WebviewWindowBuilder<'a, Wry, AppHandle> {
-    WebviewWindowBuilder::new(app, label, WebviewUrl::App(format!("{label}.html").into()))
+    window_for(app, label, WebviewUrl::App(format!("{label}.html").into()))
+}
+
+fn window_for<'a>(
+    app: &'a AppHandle,
+    label: &str,
+    page: WebviewUrl,
+) -> WebviewWindowBuilder<'a, Wry, AppHandle> {
+    WebviewWindowBuilder::new(app, label, page)
         .title(NAME)
         .transparent(true)
         .decorations(false)
@@ -232,23 +276,32 @@ fn setup(app: &AppHandle) -> tauri::Result<()> {
     let settings_file = folder.join("settings.json");
     let settings = Settings::load(&settings_file);
     let streaks_file = folder.join("streaks.json");
+    let records_file = folder.join("records.json");
     let pictures = Pictures::new(folder.join("pictures"));
 
-    let handle = app.clone();
-    let keys = Keys::start(move |press| on_press(&handle, press));
+    let (press, button) = (app.clone(), app.clone());
+    let keys = Keys::start(
+        move |key| on_press(&press, key),
+        move |which, down| on_button(&button, which, down),
+    );
     let settings_key_taken = !keys.bind(settings.bindings());
     let menu = TrayMenu::create(app, settings.language)?;
     let mut overlay = Overlay::new(settings, settings_key_taken);
     overlay.set_pictures(pictures.maps());
     overlay.set_streaks(Streaks::load(&streaks_file));
+    overlay.set_records(Records::load(&records_file));
     app.manage(Parts {
         settings_file,
         streaks_file: Mutex::new(streaks_file),
+        records_file,
         pictures,
+        presets: Mutex::default(),
         keys,
         menu,
         overlay: Mutex::new(overlay),
     });
+
+    app.manage(PageThread::start(app));
 
     for pane in Pane::ALL {
         let handle = app.clone();
@@ -278,7 +331,9 @@ fn setup(app: &AppHandle) -> tauri::Result<()> {
     });
     let handle = app.clone();
     platform::on_screen_change(&window, move || tell(&handle, Overlay::screen_changed))?;
-    start_reader(app);
+    let readable = platform::start_reader(GameObserver(app.clone()));
+    app.state::<Parts>().overlay().set_readable(readable);
+    records::start(app);
 
     // Shows a first-time player that the app is running and which keys it uses.
     open_settings(app);
@@ -318,13 +373,23 @@ pub fn run() {
             commands::save_settings,
             commands::choose_map,
             commands::change_streaks,
+            commands::change_duel,
             commands::save_picture,
             commands::remove_picture,
+            commands::reload_page,
+            commands::sign_in,
+            commands::sign_out,
             commands::choosing_key,
             commands::close_settings,
+            commands::open_release,
             commands::quit
         ])
         .setup(|app| Ok(setup(app.handle())?))
-        .run(tauri::generate_context!())
-        .expect("the overlay could not start");
+        .build(tauri::generate_context!())
+        .expect("the overlay could not start")
+        .run(|app, event| {
+            if let RunEvent::Exit = event {
+                presets::close(app);
+            }
+        });
 }

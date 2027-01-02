@@ -9,6 +9,7 @@ const SHORT = {
   made_for_this: "MFT",
   were_gonna_live_forever: "WGLF",
   exhausted: "EXH",
+  wiggle: "WIG",
   reassurance: "REA",
   corrupt_intervention: "CI",
   dead_mans_switch: "DMS",
@@ -36,28 +37,40 @@ const SHORT = {
 
 /** The picture of a timer or a killer. */
 export function effectIcon(effect) {
+  const icon = effectFigure(effect);
+  icon.append(...effectArrow(effect));
+  return icon;
+}
+
+/** That picture without the arrow, because the circle of a timer goes between them. */
+export function effectFigure(effect) {
   const icon = document.createElement("span");
   icon.className = "effect";
-  if (effect === "wiggle") {
-    // Our own drawing, but with colors, so it can't be a mask like the others.
-    icon.append(pictureOf("effects/wiggle.svg"));
-    return icon;
-  }
   if (!(effect in SHORT)) {
     icon.classList.add("drawn");
     icon.style.maskImage = `url("effects/${effect}.svg")`;
     return icon;
   }
-  icon.textContent = SHORT[effect];
-  const picture = pictureOf(`game-icons/${effect}.webp`);
-  picture.addEventListener("load", () => icon.replaceChildren(picture));
+  const short = document.createTextNode(SHORT[effect]);
+  const picture = pictureOf(effect);
+  picture.addEventListener("load", () => short.replaceWith(picture));
+  icon.append(short);
   return icon;
 }
 
-function pictureOf(source) {
+/** Borrowed Time makes Endurance last longer. The game shows that with an arrow beside
+    the icon of Endurance, and without the arrow it would be the unhook protection. */
+export function effectArrow(effect) {
+  if (effect !== "borrowed_time") return [];
+  const arrow = pictureOf("arrow");
+  arrow.className = "arrow";
+  return [arrow];
+}
+
+function pictureOf(name) {
   const picture = new Image();
   picture.alt = "";
   picture.draggable = false;
-  picture.src = source;
+  picture.src = `game-icons/${name}.webp`;
   return picture;
 }

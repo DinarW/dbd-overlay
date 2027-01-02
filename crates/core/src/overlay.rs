@@ -5,17 +5,23 @@
 
 use crate::{
     countdowns::{Countdowns, OVER},
-    crosshair::Crosshair,
+    crosshair::{Crosshair, Killer},
+    duel::{Duel, DuelChange, ShownDuel},
+    keys::{DuelKey, ThrowButton},
     layout::{glide, place_drawer, place_map, MapPlace, Rect, DRAWER_CLOSING, MAP_CLOSING},
     maps,
+    pages::{place_page, PageState, WantedPage, MOST_PAGES},
+    presets::Presets,
     reader::{Readable, Sighting, Sightings, Spot},
+    records::Records,
+    reshade::Known,
     settings::{Language, Settings},
     streaks::{Change, Outcome, Streaks, Tally},
     timers::{
         free_place, place_timers, FreePlace, PerkTimer, Surroundings, TimerPlace, TimersPlace,
     },
     visible::{Announcement, Closing, Show, Visible},
-    widgets::{place_widgets, Widget, WidgetKind, WidgetsPlace},
+    widgets::{place_widgets, Third, Widget, WidgetKind, WidgetsPlace},
 };
 use serde::Serialize;
 use std::{
@@ -46,9 +52,12 @@ pub enum Pane {
     Timers,
     Crosshair,
     Widgets,
+    /// A web page, by its place in the settings.
+    Page(usize),
 }
 
 impl Pane {
+    /// Those that are always there.
     pub const ALL: [Self; 4] = [Self::Map, Self::Timers, Self::Crosshair, Self::Widgets];
 }
 
@@ -64,6 +73,9 @@ pub enum Action<W> {
     /// Fit the settings to the screen again, without giving them the focus.
     MoveSettings,
     HideSettings,
+    /// Call `Overlay::move_throw_button` whenever the player presses or lets go
+    /// of one, until this comes with false.
+    WatchMouse(bool),
     /// Listen for the keys again, in case the player was choosing a new one.
     ResumeKeys,
     /// Give this window the focus.
@@ -157,6 +169,16 @@ impl Place {
     }
 }
 
+/// A window for a web page.
+#[derive(Default)]
+struct PagePane {
+    place: Place,
+    wanted: Option<WantedPage>,
+    failed: bool,
+    /// See `ShownPage`.
+    later: Option<FreePlace>,
+}
+
 /// A timer on the screen.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct ShownTimer {
@@ -183,6 +205,17 @@ pub struct ShownCrosshair {
     #[serde(flatten)]
     pub look: Crosshair,
     pub unit: f64,
+    /// Nothing is drawn while it waits for a throw.
+    pub waits: bool,
+    /// Set during a throw. Another number means another throw.
+    pub throw: Option<u32>,
+}
+
+/// A throw that the player holds.
+#[derive(Clone, Copy)]
+struct Throw {
+    number: u32,
+    start: Instant,
 }
 
 /// A widget on the screen.
@@ -198,13 +231,25 @@ pub struct ShownWidget {
     pub unit: f64,
 }
 
+/// How a web page is doing, for the settings.
+#[derive(Clone, Copy, Debug, Serialize)]
+pub struct ShownPage {
+    pub state: PageState,
+    /// Like `timer_places`.
+    pub place: Option<FreePlace>,
+}
+
 /// What the windows draw.
 #[derive(Clone, Debug, Serialize)]
 pub struct View {
+    /// The app's own, to compare it with the newest one.
+    pub version: &'static str,
     pub show: Show,
     pub unit: f64,
     pub caption: f64,
     pub settings_open: bool,
+    /// The settings are only closed while the player signs in to a website.
+    pub signing_in: bool,
     pub settings: Settings,
     pub map: Option<String>,
     pub map_is_old: bool,
@@ -227,6 +272,17 @@ pub struct View {
     pub streaks: Streaks,
     /// The last match that was counted can be taken back.
     pub can_undo: bool,
+    /// The web pages in the settings.
+    pub pages: Vec<ShownPage>,
+    /// The world record for the streak that is played. 0 if it isn't known or the
+    /// player doesn't want to load it.
+    pub world_record: u16,
+    /// The player wants to load the world records, and that didn't work.
+    pub records_failed: bool,
+    /// The 1v1, also while its timer is off.
+    pub duel: ShownDuel,
+    /// `None` without ReShade.
+    pub reshade: Option<Known>,
 }
 
 pub struct Overlay<W> {
@@ -262,10 +318,19 @@ pub struct Overlay<W> {
     aiming: bool,
     crosshair_place: Place,
     crosshair: Option<ShownCrosshair>,
+    throw: Option<Throw>,
+    /// Counts them since the start.
+    throws: u32,
+    watches_mouse: bool,
     /// Where the game's picture is, if the player used the overlay in the game
     /// since the screen changed.
     game: Option<Rect>,
     tally: Tally,
+    records: Records,
+    /// The last time that they were loaded.
+    records_failed: bool,
+    duel: Duel,
+    pages: [PagePane; MOST_PAGES],
     widgets_place: Place,
     /// Where the widgets are, unless there are none.
     widgets_layout: Option<WidgetsPlace>,
@@ -280,6 +345,10 @@ pub struct Overlay<W> {
     screen_point: Option<(i32, i32)>,
     /// What to return to when the settings close.
     previous: Option<W>,
+    /// `previous` and `game_is_active` while the player signs in to a website.
+    left: Option<(Option<W>, bool)>,
+    /// See `View`.
+    reshade: Option<Known>,
 }
 
 impl<W> Overlay<W> {
@@ -305,8 +374,15 @@ impl<W> Overlay<W> {
             aiming: false,
             crosshair_place: Place::default(),
             crosshair: None,
+            throw: None,
+            throws: 0,
+            watches_mouse: false,
             game: None,
             tally: Tally::default(),
+            records: Records::default(),
+            records_failed: false,
+            duel: Duel::default(),
+            pages: Default::default(),
             widgets_place: Place::default(),
             widgets_layout: None,
             widget_places: BTreeMap::new(),
@@ -314,6 +390,8 @@ impl<W> Overlay<W> {
             settings_key_taken,
             screen_point: None,
             previous: None,
+            left: None,
+            reshade: None,
         }
     }
 
@@ -331,6 +409,38 @@ impl<W> Overlay<W> {
         self.tally = Tally::new(streaks);
     }
 
+    /// The world records from the last time.
+    pub fn set_records(&mut self, records: Records) {
+        self.records = records;
+    }
+
+    /// The player wants to see world records from the internet.
+    fn shows_records(&self) -> bool {
+        let widget = &self.settings.widgets.streak;
+        widget.shown && widget.third == Third::Record && widget.load_records
+    }
+
+    /// The world records, if the app may open the page with them now. Not while
+    /// nobody could see them, and not in the middle of a match.
+    pub fn wants_records(&self) -> Option<&Records> {
+        let now = self.visible.settings() || (self.game_is_active && !self.in_match);
+        (now && self.shows_records()).then_some(&self.records)
+    }
+
+    /// The world records were loaded, or `None` if that didn't work.
+    pub fn take_records(&mut self, records: Option<Records>) -> Vec<Action<W>> {
+        self.records_failed = records.is_none();
+        if let Some(records) = records {
+            self.records = records;
+        }
+        vec![Action::Redraw]
+    }
+
+    fn world_record(&self) -> u16 {
+        let record = self.records.get(&self.streaks().playing);
+        record.filter(|_| self.shows_records()).unwrap_or(0)
+    }
+
     pub fn streaks(&self) -> &Streaks {
         self.tally.streaks()
     }
@@ -342,10 +452,12 @@ impl<W> Overlay<W> {
 
     pub fn view(&self) -> View {
         View {
+            version: env!("CARGO_PKG_VERSION"),
             show: self.visible.show(),
             unit: self.map_unit,
             caption: self.map_caption,
             settings_open: self.visible.settings(),
+            signing_in: self.left.is_some(),
             settings: self.settings.clone(),
             map: self.map.clone(),
             map_is_old: self.map_is_old,
@@ -365,7 +477,34 @@ impl<W> Overlay<W> {
             widget_places: self.widget_places.clone(),
             streaks: self.streaks().clone(),
             can_undo: self.tally.can_undo(),
+            pages: self.shown_pages(),
+            world_record: self.world_record(),
+            records_failed: self.records_failed && self.shows_records(),
+            duel: self.duel.shown(self.settings.duel.first_to),
+            reshade: self.reshade.clone(),
         }
+    }
+
+    /// The chosen map.
+    pub fn map(&self) -> Option<&str> {
+        self.map.as_deref()
+    }
+
+    pub fn presets(&self) -> &Presets {
+        &self.settings.reshade
+    }
+
+    pub fn has_open_settings(&self) -> bool {
+        self.visible.settings()
+    }
+
+    /// What is known about the player's ReShade by now.
+    pub fn see_reshade(&mut self, known: Option<Known>) -> Vec<Action<W>> {
+        if known == self.reshade {
+            return vec![];
+        }
+        self.reshade = known;
+        vec![Action::Redraw]
     }
 
     /// The places in the settings of the timers on the screen. That are the
@@ -425,7 +564,7 @@ impl<W> Overlay<W> {
         }
         let game = active.filter(|active| active.is_game);
         let was_active = std::mem::replace(&mut self.game_is_active, game.is_some());
-        if !self.settings.widgets.any() {
+        if !self.settings.widgets.any() && self.pages.iter().all(|page| page.wanted.is_none()) {
             return vec![];
         }
         let center = game.and_then(|game| game.center);
@@ -446,22 +585,45 @@ impl<W> Overlay<W> {
     ) -> Vec<Action<W>> {
         let widgets = &self.settings.widgets;
         // Without a widget, the player wouldn't notice that something changed.
-        if !widgets.any() || self.visible.settings() || !self.is_for_us(active.as_ref()) {
+        if !widgets.count_matches() || self.visible.settings() || !self.is_for_us(active.as_ref()) {
             return vec![];
         }
-        if !self.tally.press(outcome, widgets.run.shown, now) {
+        if !self.tally.press(outcome, now) {
             return vec![];
         }
         vec![Action::Redraw, Action::SaveStreaks]
     }
 
     pub fn change_streaks(&mut self, change: Change) -> Vec<Action<W>> {
-        self.tally.change(change, self.settings.widgets.run.shown);
+        self.tally.change(change);
         vec![Action::Redraw]
     }
 
-    /// Whether the keys of the map, timers, crosshair and streaks do
-    /// something in this window.
+    /// A key of the 1v1 timer was pressed.
+    pub fn press_duel_key(
+        &mut self,
+        key: DuelKey,
+        active: Option<Active<W>>,
+        now: Instant,
+    ) -> Vec<Action<W>> {
+        // The key may be typed in the settings, as part of a name.
+        if !self.settings.widgets.duel.shown
+            || self.visible.settings()
+            || !self.is_for_us(active.as_ref())
+        {
+            return vec![];
+        }
+        let changed = self.duel.press(key, self.settings.duel.first_to, now);
+        changed.then_some(Action::Redraw).into_iter().collect()
+    }
+
+    pub fn change_duel(&mut self, change: DuelChange, now: Instant) -> Vec<Action<W>> {
+        self.duel.change(change, now);
+        vec![Action::Redraw]
+    }
+
+    /// Whether the keys do something in this window, except the one for the
+    /// settings.
     fn is_for_us(&self, active: Option<&Active<W>>) -> bool {
         !self.settings.only_in_game || active.is_some_and(|active| active.is_game)
     }
@@ -501,6 +663,46 @@ impl<W> Overlay<W> {
         self.aiming = !self.aiming;
         self.find_game(active.as_ref());
         self.screen_point = active.and_then(|active| active.center);
+        vec![Action::Redraw]
+    }
+
+    /// The crosshair to show during a throw, if it only comes then.
+    fn follows(&self) -> Option<(Killer, Crosshair)> {
+        let killer = self.settings.killer?;
+        let look = self.settings.crosshair()?;
+        (self.aiming && !self.visible.settings() && look.follows).then_some((killer, look))
+    }
+
+    /// The player pressed a button or let it go. The game gets it too, and the
+    /// overlay can't know what the game makes of it.
+    pub fn move_throw_button(
+        &mut self,
+        button: ThrowButton,
+        down: bool,
+        active: Option<Active<W>>,
+        now: Instant,
+    ) -> Vec<Action<W>> {
+        let Some((killer, look)) = self.follows() else {
+            return vec![];
+        };
+        match (button, down, self.throw) {
+            (ThrowButton::Power, true, None) if self.is_for_us(active.as_ref()) => {
+                self.throws += 1;
+                self.throw = Some(Throw {
+                    number: self.throws,
+                    start: now,
+                });
+            }
+            (ThrowButton::Power, false, Some(_)) => self.throw = None,
+            (ThrowButton::Attack, true, Some(throw)) => {
+                let charged = now.duration_since(throw.start) >= look.charge_time();
+                if !killer.attack_ends_throw(charged) {
+                    return vec![];
+                }
+                self.throw = None;
+            }
+            _ => return vec![],
+        }
         vec![Action::Redraw]
     }
 
@@ -558,6 +760,42 @@ impl<W> Overlay<W> {
         actions
     }
 
+    /// The player signs in to a website, in a window of its own. Everything makes
+    /// room for that, and the game doesn't get the focus yet.
+    pub fn leave_for_sign_in(&mut self) -> Vec<Action<W>> {
+        self.settings.signed_in = true;
+        if !self.visible.settings() {
+            return vec![];
+        }
+        let was_active = std::mem::replace(&mut self.game_is_active, false);
+        self.left = Some((self.previous.take(), was_active));
+        self.close_settings()
+    }
+
+    /// That window is closed. The settings come back as they were before.
+    pub fn return_from_sign_in(&mut self) -> Vec<Action<W>> {
+        let Some((previous, was_active)) = self.left.take() else {
+            return vec![];
+        };
+        self.visible.set_settings(true);
+        self.previous = previous;
+        self.game_is_active = was_active;
+        vec![Action::Redraw, Action::ShowSettings]
+    }
+
+    /// Closes the settings for another program that opens now and gets the focus.
+    pub fn leave_settings(&mut self) -> Vec<Action<W>> {
+        self.previous = None;
+        self.game_is_active = false;
+        self.close_settings()
+    }
+
+    /// The websites have forgotten the player.
+    pub fn signed_out(&mut self) -> Vec<Action<W>> {
+        self.settings.signed_in = false;
+        vec![Action::Redraw]
+    }
+
     /// A screen has another size now. That also happens when a fullscreen game
     /// with a lower resolution loses the focus or gets it back.
     pub fn screen_changed(&mut self) -> Vec<Action<W>> {
@@ -578,7 +816,8 @@ impl<W> Overlay<W> {
             &mut self.crosshair_place,
             &mut self.widgets_place,
         ];
-        for place in places {
+        let pages = self.pages.iter_mut().map(|page| &mut page.place);
+        for place in places.into_iter().chain(pages) {
             // Windows may have changed the window, so it is placed again even if
             // it belongs where it was.
             if place.target.take().is_some() {
@@ -644,7 +883,8 @@ impl<W> Overlay<W> {
             &self.crosshair_place,
             &self.widgets_place,
         ];
-        let mut drawn = panes.into_iter().flat_map(|pane| &pane.drawn);
+        let panes = (panes.into_iter()).chain(self.pages.iter().map(|page| &page.place));
+        let mut drawn = panes.flat_map(|pane| &pane.drawn);
         self.settings.read_screen && !drawn.any(|drawn| drawn.overlaps(area))
     }
 
@@ -749,6 +989,7 @@ impl<W> Overlay<W> {
             Pane::Timers => &mut self.timers_place,
             Pane::Crosshair => &mut self.crosshair_place,
             Pane::Widgets => &mut self.widgets_place,
+            Pane::Page(page) => &mut self.pages[page].place,
         }
     }
 
@@ -792,14 +1033,21 @@ impl<W> Overlay<W> {
         let crosshair = self.place_crosshair(screen.map(|(screen, _)| screen));
         let crosshair = self.crosshair_place.aim(Pane::Crosshair, crosshair);
         let widgets = self.lay_out_widgets(screen);
+        let pages = self.lay_out_pages(screen);
+        let follows = self.follows().is_some();
+        let watch = (follows != self.watches_mouse).then_some(Action::WatchMouse(follows));
+        self.watches_mouse = follows;
         let panes = map.into_iter().chain(timers);
-        panes.chain(crosshair).chain(widgets).collect()
+        let panes = panes.chain(crosshair).chain(widgets).chain(pages);
+        panes.chain(watch).collect()
     }
 
     /// Beside the settings the crosshair is visible too, so the player sees what
     /// it looks like and can move it to where something hit.
     fn place_crosshair(&mut self, screen: Option<Rect>) -> Option<(Rect, Vec<Rect>)> {
         let wanted = self.aiming || self.visible.settings();
+        let follows = self.follows().is_some();
+        self.throw = self.throw.filter(|_| follows);
         let look = self.settings.crosshair().filter(|_| wanted);
         let place = look.zip(screen).map(|(look, screen)| {
             let game = self.game.filter(|game| game.overlaps(screen));
@@ -808,6 +1056,8 @@ impl<W> Overlay<W> {
         self.crosshair = place.map(|(look, place)| ShownCrosshair {
             look,
             unit: place.unit / f64::from(place.window.height),
+            waits: follows && self.throw.is_none(),
+            throw: self.throw.map(|throw| throw.number),
         });
         place.map(|(_, place)| (place.window, vec![place.drawn]))
     }
@@ -844,6 +1094,120 @@ impl<W> Overlay<W> {
         });
         self.widgets_layout = layout;
         self.widgets_place.aim(Pane::Widgets, target)
+    }
+
+    /// The pages stay loaded while they are hidden, so they are there at once.
+    fn lay_out_pages(&mut self, screen: Option<(Rect, f64)>) -> Vec<Action<W>> {
+        let settings = self.visible.settings();
+        let visible = settings || self.game_is_active;
+        let mut actions = vec![];
+        for (index, pane) in self.pages.iter_mut().enumerate() {
+            let page = self.settings.pages.get(index).filter(|page| page.shown);
+            let placed = page.zip(screen).and_then(|(page, (screen, scale))| {
+                let read = Spot::ALL.map(|spot| spot.area(screen));
+                let read = if self.settings.read_screen {
+                    &read[..]
+                } else {
+                    &[]
+                };
+                let taken = if settings {
+                    drawer(screen, scale).width
+                } else {
+                    0
+                };
+                let now = place_page(screen, read, taken, page);
+                let later = place_page(screen, read, 0, page).drawn;
+                let wanted = WantedPage::new(page, &now, scale, settings, visible)?;
+                Some((now.drawn, wanted, free_place(screen, later)))
+            });
+            let (drawn, wanted, later) = match placed {
+                Some((drawn, wanted, later)) => (Some(drawn), Some(wanted), Some(later)),
+                None => (None, None, None),
+            };
+            let address = |wanted: &Option<WantedPage>| wanted.as_ref().map(|w| w.address.clone());
+            if address(&pane.wanted) != address(&wanted) {
+                // Until the new page is there.
+                pane.place.loaded = false;
+                pane.failed = false;
+            }
+            pane.wanted = wanted;
+            pane.later = later;
+            let target = drawn.filter(|_| visible).map(|drawn| (drawn, vec![drawn]));
+            actions.extend(pane.place.aim(Pane::Page(index), target));
+        }
+        actions
+    }
+
+    /// What each window for web pages has to show since `lay_out`. There is none
+    /// where nothing is wanted.
+    pub fn wanted_pages(&self) -> [Option<WantedPage>; MOST_PAGES] {
+        std::array::from_fn(|page| self.pages[page].wanted.clone())
+    }
+
+    /// The same for one of them.
+    pub fn wanted_page(&self, page: usize) -> Option<&WantedPage> {
+        self.pages[page].wanted.as_ref()
+    }
+
+    /// The page that is wanted there was loaded, or that didn't work.
+    pub fn page_loaded(&mut self, page: usize, worked: bool) -> Vec<Action<W>> {
+        let pane = &mut self.pages[page];
+        if pane.wanted.is_none() || (pane.place.loaded, pane.failed) == (worked, !worked) {
+            return vec![];
+        }
+        pane.failed = !worked;
+        pane.place.loaded = worked;
+        vec![Action::Redraw]
+    }
+
+    /// The player scrolled in a page. Returns whether that is new, so that the app
+    /// has to save the settings.
+    pub fn scroll_page(&mut self, page: usize, scroll: (u32, u32)) -> bool {
+        let Some(saved) = self.settings.pages.get_mut(page) else {
+            return false;
+        };
+        // It goes back there when it is loaded again.
+        if let Some(wanted) = &mut self.pages[page].wanted {
+            wanted.scroll = scroll;
+        }
+        std::mem::replace(&mut saved.scroll, scroll) != scroll
+    }
+
+    /// The settings on the screen don't know how far the player scrolled, and
+    /// whether they signed in.
+    pub fn keep_browsing(&self, settings: &mut Settings) {
+        settings.signed_in = self.settings.signed_in;
+        let old = &self.settings.pages;
+        for (index, page) in settings.pages.iter_mut().enumerate() {
+            // The same link can be there twice, and the places move up when a page
+            // is removed.
+            let same = old.get(index).into_iter().chain(old);
+            let known = same.into_iter().find(|old| old.link == page.link);
+            page.scroll = known.map_or((0, 0), |old| old.scroll);
+        }
+    }
+
+    pub fn settings(&self) -> &Settings {
+        &self.settings
+    }
+
+    fn shown_pages(&self) -> Vec<ShownPage> {
+        let pages = self.settings.pages.iter().zip(&self.pages);
+        let show = pages.map(|(page, pane)| ShownPage {
+            state: if page.address().is_none() {
+                PageState::WrongLink
+            } else if !page.shown {
+                PageState::Off
+            } else if pane.failed {
+                PageState::NotFound
+            } else if pane.place.loaded {
+                PageState::Shown
+            } else {
+                PageState::Loading
+            },
+            place: pane.later.filter(|_| self.visible.settings()),
+        });
+        show.collect()
     }
 
     /// Where the map goes, whether it is visible or not, and where the timers go.
@@ -899,17 +1263,17 @@ fn redraw_until<W>(announcement: Option<Announcement>) -> Vec<Action<W>> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::{
-        crosshair::Killer,
         keys::{Chord, Mods},
         layout::Position,
+        pages::tests::page,
         timers::Effect,
         visible::AutoOpen,
     };
 
-    const SCREEN: (Rect, f64) = (
+    pub(crate) const SCREEN: (Rect, f64) = (
         Rect {
             x: 0,
             y: 0,
@@ -918,7 +1282,7 @@ mod tests {
         },
         1.0,
     );
-    const GAME: Active<&str> = Active {
+    pub(crate) const GAME: Active<&str> = Active {
         window: "game",
         is_game: true,
         center: Some((960, 540)),
@@ -933,24 +1297,26 @@ mod tests {
 
     /// Carries out the actions as the app does, but only notes what happens to
     /// the windows. Time passes when `wait` is called.
-    struct App {
-        overlay: Overlay<&'static str>,
-        now: Instant,
+    pub(crate) struct App {
+        pub(crate) overlay: Overlay<&'static str>,
+        pub(crate) now: Instant,
         timers: Vec<(Instant, Timer)>,
         /// Where these windows are, if they are on screen.
         map: Option<Rect>,
         timer_window: Option<Rect>,
         crosshair: Option<Rect>,
         widget_window: Option<Rect>,
+        pages: [Option<Rect>; MOST_PAGES],
         settings: Option<Rect>,
         focus: &'static str,
         screen: (Rect, f64),
         /// The streaks in the file.
         saved: Streaks,
+        watches_mouse: bool,
     }
 
     impl App {
-        fn new(change: impl FnOnce(&mut Settings)) -> Self {
+        pub(crate) fn new(change: impl FnOnce(&mut Settings)) -> Self {
             let mut app = Self::loading(change);
             for pane in Pane::ALL {
                 app.load(pane);
@@ -970,10 +1336,12 @@ mod tests {
                 timer_window: None,
                 crosshair: None,
                 widget_window: None,
+                pages: [None; MOST_PAGES],
                 settings: None,
                 focus: GAME.window,
                 screen: SCREEN,
                 saved: Streaks::default(),
+                watches_mouse: false,
             }
         }
 
@@ -989,7 +1357,7 @@ mod tests {
             self.act(actions);
         }
 
-        fn act(&mut self, actions: Vec<Action<&'static str>>) {
+        pub(crate) fn act(&mut self, actions: Vec<Action<&'static str>>) {
             for action in actions {
                 match action {
                     Action::Redraw => {
@@ -1013,6 +1381,7 @@ mod tests {
                     Action::Activate(window) => self.focus = window,
                     Action::Wait(time, timer) => self.timers.push((self.now + time, timer)),
                     Action::SaveStreaks => self.saved = self.overlay.streaks().clone(),
+                    Action::WatchMouse(watch) => self.watches_mouse = watch,
                     Action::ResumeKeys | Action::TranslateMenu(_) => {}
                 }
             }
@@ -1024,10 +1393,11 @@ mod tests {
                 Pane::Timers => &mut self.timer_window,
                 Pane::Crosshair => &mut self.crosshair,
                 Pane::Widgets => &mut self.widget_window,
+                Pane::Page(page) => &mut self.pages[page],
             }
         }
 
-        fn wait(&mut self, millis: u64) {
+        pub(crate) fn wait(&mut self, millis: u64) {
             let end = self.now + Duration::from_millis(millis);
             loop {
                 self.timers.sort_by_key(|(time, _)| *time);
@@ -1043,7 +1413,7 @@ mod tests {
         }
 
         /// Windows tells the size of a changed screen first, then its scale.
-        fn change_screen(&mut self, width: i32, height: i32, scale: f64) {
+        pub(crate) fn change_screen(&mut self, width: i32, height: i32, scale: f64) {
             let bounds = Rect {
                 width,
                 height,
@@ -1060,9 +1430,23 @@ mod tests {
             self.act(actions);
         }
 
-        fn press_crosshair_key(&mut self, active: Active<&'static str>) {
+        pub(crate) fn press_crosshair_key(&mut self, active: Active<&'static str>) {
             let actions = self.overlay.press_crosshair_key(Some(active));
             self.act(actions);
+        }
+
+        fn move_button(&mut self, button: ThrowButton, down: bool) {
+            assert!(self.watches_mouse);
+            let actions = self
+                .overlay
+                .move_throw_button(button, down, Some(GAME), self.now);
+            self.act(actions);
+        }
+
+        /// Whether the crosshair waits for a throw, and the number of the throw.
+        fn throw(&self) -> (bool, Option<u32>) {
+            let crosshair = self.overlay.view().crosshair.unwrap();
+            (crosshair.waits, crosshair.throw)
         }
 
         /// The middle of the crosshair on the screen.
@@ -1071,7 +1455,7 @@ mod tests {
             Some((window.x + window.width / 2, window.y + window.height / 2))
         }
 
-        fn press_timer_key(&mut self, timer: usize, active: Active<&'static str>) {
+        pub(crate) fn press_timer_key(&mut self, timer: usize, active: Active<&'static str>) {
             let actions = self.overlay.press_timer_key(timer, Some(active), self.now);
             self.act(actions);
         }
@@ -1083,8 +1467,13 @@ mod tests {
             self.act(actions);
         }
 
+        fn press_duel_key(&mut self, key: DuelKey, active: Active<&'static str>) {
+            let actions = self.overlay.press_duel_key(key, Some(active), self.now);
+            self.act(actions);
+        }
+
         /// The app tells this about once a second.
-        fn see_active(&mut self, active: Active<&'static str>) {
+        pub(crate) fn see_active(&mut self, active: Active<&'static str>) {
             let actions = self.overlay.see_active(Some(active));
             self.act(actions);
         }
@@ -1100,7 +1489,7 @@ mod tests {
             self.act(actions);
         }
 
-        fn see(&mut self, spot: Spot, map: &'static str) -> Sighting {
+        pub(crate) fn see(&mut self, spot: Spot, map: &'static str) -> Sighting {
             let (sighting, actions) = self.overlay.see_map(spot, map, Some(GAME), self.now);
             self.act(actions);
             sighting
@@ -1118,22 +1507,22 @@ mod tests {
             self.act(actions);
         }
 
-        fn miss_map(&mut self) {
+        pub(crate) fn miss_map(&mut self) {
             let actions = self.overlay.miss_map();
             self.act(actions);
         }
 
-        fn end_match(&mut self) {
+        pub(crate) fn end_match(&mut self) {
             let actions = self.overlay.end_match();
             self.act(actions);
         }
 
-        fn show(&self) -> Show {
+        pub(crate) fn show(&self) -> Show {
             self.overlay.view().show
         }
 
         /// The map and whether it is marked as maybe the wrong one.
-        fn chosen(&self) -> (Option<String>, bool) {
+        pub(crate) fn chosen(&self) -> (Option<String>, bool) {
             let view = self.overlay.view();
             (view.map, view.map_is_old)
         }
@@ -1279,6 +1668,89 @@ mod tests {
         assert_eq!(app.aim(), None);
         app.press_crosshair_key(GAME);
         assert_eq!(app.aim(), Some((960, 648)));
+    }
+
+    /// An app whose crosshair was just switched on and follows the throws.
+    fn following(killer: Killer) -> App {
+        let look = Crosshair {
+            follows: true,
+            ..Crosshair::of(killer)
+        };
+        let mut app = App::in_match(|s| {
+            s.killer = Some(killer);
+            s.crosshairs = [(killer, look)].into();
+        });
+        assert!(!app.watches_mouse);
+        app.press_crosshair_key(GAME);
+        assert!(app.watches_mouse);
+        app
+    }
+
+    #[test]
+    fn a_crosshair_that_follows_shows_only_during_a_throw() {
+        use ThrowButton::*;
+        let mut app = following(Killer::Huntress);
+        assert_eq!(app.throw(), (true, None));
+        app.move_button(Power, true);
+        assert_eq!(app.throw(), (false, Some(1)));
+        app.wait(2_500);
+        assert_eq!(app.throw(), (false, Some(1)), "a charged throw can be held");
+        app.move_button(Power, false);
+        assert_eq!(app.throw(), (true, None));
+        // The attack button puts the hatchet away, also before it is charged.
+        app.move_button(Power, true);
+        app.move_button(Attack, true);
+        assert_eq!(app.throw(), (true, None));
+        app.move_button(Attack, false);
+        app.move_button(Power, false);
+        assert_eq!(app.throw(), (true, None));
+        assert_eq!(app.aim(), Some((960, 540)), "its window stays ready");
+        assert_eq!(app.focus, GAME.window);
+    }
+
+    #[test]
+    fn springtrap_throws_with_the_attack_button_once_the_axe_is_ready() {
+        use ThrowButton::*;
+        let mut app = following(Killer::Springtrap);
+        app.move_button(Power, true);
+        app.wait(900);
+        app.move_button(Attack, true);
+        app.move_button(Attack, false);
+        assert_eq!(app.throw(), (false, Some(1)));
+        app.wait(100);
+        app.move_button(Attack, true);
+        assert_eq!(app.throw(), (true, None));
+    }
+
+    #[test]
+    fn the_mouse_is_only_watched_while_the_crosshair_follows() {
+        let mut app = following(Killer::Huntress);
+        app.move_button(ThrowButton::Power, true);
+        // The settings show it as it is during a throw.
+        app.press_settings_key(GAME);
+        assert!(!app.watches_mouse);
+        assert_eq!(app.throw(), (false, None));
+        app.press_settings_key(GAME);
+        assert!(app.watches_mouse);
+        assert_eq!(app.throw(), (true, None));
+        app.end_match();
+        assert!(!app.watches_mouse);
+
+        let mut app = App::new(|s| s.killer = Some(Killer::Huntress));
+        app.press_crosshair_key(GAME);
+        assert!(!app.watches_mouse, "only if the player wants that");
+        assert_eq!(app.throw(), (false, None));
+    }
+
+    #[test]
+    fn clicks_in_other_programs_are_no_throws() {
+        let mut app = following(Killer::Huntress);
+        let (button, now) = (ThrowButton::Power, app.now);
+        let actions = app
+            .overlay
+            .move_throw_button(button, true, Some(BROWSER), now);
+        assert_eq!(actions, []);
+        assert_eq!(app.throw(), (true, None));
     }
 
     #[test]
@@ -1505,6 +1977,135 @@ mod tests {
         assert_eq!(app.widget_window, None);
     }
 
+    fn with_page(link: &str) -> App {
+        App::new(|settings| settings.pages = vec![page(link)])
+    }
+
+    fn load_page(app: &mut App, worked: bool) {
+        let actions = app.overlay.page_loaded(0, worked);
+        app.act(actions);
+    }
+
+    #[test]
+    fn a_web_page_is_only_over_the_game() {
+        let mut app = with_page("example.com/song");
+        app.see_active(GAME);
+        assert_eq!(app.pages, [None; MOST_PAGES]);
+        assert_eq!(app.overlay.view().pages[0].state, PageState::Loading);
+        load_page(&mut app, true);
+        assert_eq!(app.pages[0].unwrap().width, 400);
+        assert!(!app.overlay.wanted_pages()[0].as_ref().unwrap().clicks);
+        app.see_active(BROWSER);
+        app.wait(200);
+        assert_eq!(app.pages, [None; MOST_PAGES]);
+        // It stays loaded, so it is back at once.
+        assert!(app.overlay.wanted_pages()[0].is_some());
+        app.see_active(GAME);
+        assert!(app.pages[0].is_some());
+    }
+
+    #[test]
+    fn signing_in_makes_room_and_brings_the_settings_back() {
+        let mut app = with_page("example.com/song");
+        load_page(&mut app, true);
+        let actions = app.overlay.open_settings(Some(GAME));
+        app.act(actions);
+        assert!(app.pages[0].is_some());
+        let actions = app.overlay.leave_for_sign_in();
+        let gives_focus = |action: &Action<_>| matches!(action, Action::Activate(_));
+        assert!(!actions.iter().any(gives_focus));
+        app.act(actions);
+        app.wait(1000);
+        assert_eq!((app.pages[0], app.settings), (None, None));
+        assert!(app.overlay.view().signing_in);
+        let mut settings = Settings::default();
+        app.overlay.keep_browsing(&mut settings);
+        assert!(settings.signed_in);
+        assert!(app.overlay.leave_for_sign_in().is_empty());
+        let actions = app.overlay.return_from_sign_in();
+        app.act(actions);
+        assert!(app.pages[0].is_some() && app.settings.is_some());
+        // The game gets the focus back in the end.
+        let actions = app.overlay.close_settings();
+        assert!(actions.iter().any(gives_focus));
+        app.act(actions);
+        assert!(app.pages[0].is_some());
+        assert!(app.overlay.return_from_sign_in().is_empty());
+        app.overlay.signed_out();
+        assert!(!app.overlay.settings().signed_in);
+    }
+
+    #[test]
+    fn a_web_page_gets_clicks_beside_the_settings() {
+        let mut app = with_page("example.com/song");
+        let actions = app.overlay.open_settings(Some(GAME));
+        app.act(actions);
+        load_page(&mut app, true);
+        let wanted = app.overlay.wanted_pages()[0].clone().unwrap();
+        assert!(wanted.clicks);
+        assert!(!app.pages[0].unwrap().overlaps(app.settings.unwrap()));
+        // Where it goes once they are closed.
+        let place = app.overlay.view().pages[0].place;
+        assert_eq!(place, Some(FreePlace { x: 0, y: 0 }));
+        let actions = app.overlay.close_settings();
+        app.act(actions);
+        // The page only tells now.
+        assert!(app.overlay.scroll_page(0, (0, 250)));
+        let wanted = app.overlay.wanted_pages()[0].clone().unwrap();
+        assert_eq!((wanted.clicks, wanted.scroll), (false, (0, 250)));
+        assert_eq!(app.pages[0].unwrap().x, 0);
+    }
+
+    #[test]
+    fn a_web_page_that_does_not_load_is_not_shown() {
+        let mut app = with_page("example.com/song");
+        app.see_active(GAME);
+        load_page(&mut app, false);
+        assert_eq!(app.overlay.view().pages[0].state, PageState::NotFound);
+        assert_eq!(app.pages[0], None);
+        load_page(&mut app, true);
+        assert!(app.pages[0].is_some());
+        // It was loaded again, and the internet was gone.
+        load_page(&mut app, false);
+        app.wait(200);
+        assert_eq!(app.pages[0], None);
+    }
+
+    #[test]
+    fn another_link_hides_the_old_page_and_forgets_the_scrolling() {
+        let mut app = with_page("example.com/song");
+        app.see_active(GAME);
+        load_page(&mut app, true);
+        assert!(app.overlay.scroll_page(0, (0, 90)));
+        assert!(!app.overlay.scroll_page(0, (0, 90)));
+        assert!(!app.overlay.scroll_page(3, (0, 90)));
+        // The screen with the settings doesn't know about it.
+        let mut settings = app.overlay.settings().clone();
+        settings.pages[0].scroll = (0, 0);
+        settings.pages[0].size = 50;
+        app.overlay.keep_browsing(&mut settings);
+        assert_eq!(settings.pages[0].scroll, (0, 90));
+        let actions = app.overlay.take_settings(settings.clone());
+        app.act(actions);
+        assert_eq!(app.pages[0].unwrap().width, 200);
+
+        settings.pages[0].link = "example.com/stats".into();
+        app.overlay.keep_browsing(&mut settings);
+        assert_eq!(settings.pages[0].scroll, (0, 0));
+        let actions = app.overlay.take_settings(settings.clone());
+        app.act(actions);
+        app.wait(200);
+        assert_eq!(app.pages[0], None);
+
+        for link in ["not a link", "file:///C:/secret.txt"] {
+            settings.pages[0].link = link.into();
+            let actions = app.overlay.take_settings(settings.clone());
+            app.act(actions);
+            assert_eq!(app.overlay.wanted_pages()[0], None);
+            assert_eq!(app.overlay.view().pages[0].state, PageState::WrongLink);
+        }
+    }
+
     #[test]
     fn a_widget_at_the_bottom_does_not_stop_the_reading() {
         let mut app = App::new(|s| {
@@ -1523,6 +2124,43 @@ mod tests {
         let now = app.overlay.widgets_place.drawn[0];
         assert!(now.y > drawn.y, "nothing is read there now");
         assert_eq!(now.y + now.height, 1080);
+    }
+
+    #[test]
+    fn a_world_record_is_only_loaded_if_the_player_wants_it() {
+        let records = crate::records::tests::records(&[("huntress", 212), ("pig", 170)]);
+        let record = |app: &App| app.overlay.view().world_record;
+        let mut app = App::new(|s| s.widgets.streak.shown = true);
+        app.overlay.change_streaks(Change::Play("huntress".into()));
+        app.see_active(GAME);
+        let mut settings = app.overlay.view().settings;
+        settings.widgets.streak.load_records = true;
+        app.overlay.take_settings(settings.clone());
+        assert_eq!(app.overlay.wants_records(), None, "a goal is shown there");
+        settings.widgets.streak.third = Third::Record;
+        app.overlay.take_settings(settings.clone());
+        assert_eq!(app.overlay.wants_records(), Some(&Records::default()));
+        assert_eq!(record(&app), 0);
+        app.overlay.take_records(Some(records));
+        assert_eq!(record(&app), 212);
+
+        // Without an answer, the last number stays.
+        app.overlay.take_records(None);
+        assert_eq!(record(&app), 212);
+        assert!(app.overlay.view().records_failed);
+        app.see_active(BROWSER);
+        assert_eq!(app.overlay.wants_records(), None, "nobody can see it");
+        app.see_active(GAME);
+
+        app.overlay.change_streaks(Change::Play("solo".into()));
+        assert_eq!(record(&app), 0, "the list has no survivors");
+        app.overlay.change_streaks(Change::Play("pig".into()));
+        assert_eq!(record(&app), 170);
+        settings.widgets.streak.load_records = false;
+        app.overlay.take_settings(settings);
+        assert_eq!(app.overlay.wants_records(), None);
+        assert_eq!(record(&app), 0);
+        assert!(!app.overlay.view().records_failed);
     }
 
     #[test]
@@ -1551,17 +2189,33 @@ mod tests {
     }
 
     #[test]
-    fn only_a_shown_run_counts() {
-        for shown in [false, true] {
-            let mut app = App::new(|s| {
-                s.widgets.streak.shown = true;
-                s.widgets.run.shown = shown;
-            });
-            app.overlay.change_streaks(Change::Play("nurse".into()));
-            app.press_match_key(Outcome::Won, GAME);
-            assert_eq!(app.saved.run.done.len(), usize::from(shown));
-            assert_eq!(app.saved.streaks["nurse"].now, 1);
-        }
+    fn the_1v1_timer_runs_in_the_game() {
+        let mut app = App::new(|settings| settings.widgets.duel.shown = true);
+        app.see_active(GAME);
+        assert!(app.widget_window.is_some());
+        app.press_duel_key(DuelKey::Clock, BROWSER);
+        assert_eq!(app.overlay.view().duel.clock, None);
+        app.press_duel_key(DuelKey::Clock, GAME);
+        assert!(app.overlay.view().duel.clock.is_some());
+        // Keys are typed there, and the end of a match ends no chase.
+        app.press_settings_key(GAME);
+        app.press_duel_key(DuelKey::Clock, GAME);
+        app.press_settings_key(GAME);
+        app.end_match();
+        app.wait(41_000);
+        app.press_duel_key(DuelKey::Clock, GAME);
+        assert_eq!(app.overlay.view().duel.chases, [Some(410), None]);
+        // The keys for the streaks do nothing, because no streak is shown.
+        app.press_match_key(Outcome::Won, GAME);
+        assert_eq!(app.saved, Streaks::default());
+        assert_eq!(app.overlay.streaks(), &Streaks::default());
+    }
+
+    #[test]
+    fn a_hidden_1v1_timer_has_no_keys() {
+        let mut app = App::new(|_| {});
+        app.press_duel_key(DuelKey::Clock, GAME);
+        assert_eq!(app.overlay.view().duel.clock, None);
     }
 
     #[test]
@@ -1718,6 +2372,19 @@ mod tests {
                 Action::Wait(DRAWER_CLOSING, Timer::SettingsClosed),
             ]
         );
+    }
+
+    #[test]
+    fn leaving_the_settings_keeps_the_focus_away_from_the_game() {
+        let mut app = App::new(|s| s.widgets.streak.shown = true);
+        app.press_settings_key(GAME);
+        assert!(app.widget_window.is_some());
+        app.focus = "browser";
+        let actions = app.overlay.leave_settings();
+        app.act(actions);
+        app.wait(300);
+        assert_eq!((app.settings, app.focus), (None, "browser"));
+        assert!(app.widget_window.is_none(), "it would cover the browser");
     }
 
     #[test]

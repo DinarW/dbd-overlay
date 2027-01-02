@@ -135,43 +135,113 @@ button {
   line-height: 1.35;
 }
 
+/* One row of icons. Only the open tab shows its word. */
 #tabs {
   position: relative;
+  /* The words under the icons lie over the tab below. */
+  z-index: 1;
   display: flex;
   flex: none;
+  justify-content: space-between;
+  gap: 2px;
   padding: 4px;
   background: var(--sunken);
   border-radius: 12px;
 }
 
-/* Slides under the open tab. settings.js sets --left and --width. */
-#tabs::before {
-  position: absolute;
-  top: 4px;
-  left: 0;
-  width: var(--width);
-  height: 36px;
-  background: var(--accent);
-  border-radius: 9px;
-  transform: translateX(var(--left));
-  transition:
-    transform 280ms var(--ease),
-    width 280ms var(--ease);
-  content: "";
-}
-
 [role="tab"] {
   position: relative;
-  /* As wide as its word needs, and an equal part of what is left. */
-  flex: auto;
-  height: 36px;
+  display: flex;
+  /* Closer together where the drawer is narrow. */
+  flex: 0 1 46px;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 40px;
   border-radius: 9px;
+  color: var(--muted);
   font-weight: 600;
-  transition: color 160ms;
+  transition:
+    color 160ms,
+    background-color 200ms;
+}
+
+[role="tab"]:hover {
+  background: rgb(154 162 247 / 10%);
+  color: var(--text);
 }
 
 [role="tab"][aria-selected="true"] {
+  flex: none;
+  padding: 0 11px;
+  background: var(--accent);
   color: var(--on-accent);
+}
+
+[role="tab"] > svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The word grows out of its icon. */
+[role="tab"] > span {
+  overflow: hidden;
+  width: 0;
+  opacity: 0;
+  interpolate-size: allow-keywords;
+  transition:
+    width 280ms var(--ease),
+    margin 280ms var(--ease),
+    opacity 160ms;
+}
+
+[role="tab"][aria-selected="true"] > span {
+  width: auto;
+  margin-left: 8px;
+  opacity: 1;
+}
+
+/* The word of a closed tab, while the mouse or the keyboard is on it. */
+[role="tab"][aria-selected="false"]::after {
+  position: absolute;
+  top: 48px;
+  left: 50%;
+  padding: 7px 11px;
+  background: var(--control);
+  border-radius: 8px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 45%);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.2;
+  pointer-events: none;
+  opacity: 0;
+  translate: -50% -4px;
+  transition:
+    opacity 120ms,
+    translate 160ms var(--ease);
+  content: attr(aria-label);
+}
+
+[role="tab"]:is(:hover, :focus-visible)::after {
+  opacity: 1;
+  translate: -50% 0;
+}
+
+/* Stays inside the drawer. */
+#more-tab::after {
+  right: 0;
+  left: auto;
+  translate: 0 -4px;
+}
+
+#more-tab:is(:hover, :focus-visible)::after {
+  translate: 0 0;
 }
 
 /* All tabs lie on the same place. The closed ones wait a little to their side. */
@@ -573,6 +643,31 @@ kbd {
   rotate: 42deg;
   translate: 0 -2px;
   content: "";
+}
+
+#updates > span > span {
+  display: block;
+}
+
+#update-note {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 14px;
+  user-select: text;
+}
+
+#update-note:empty {
+  display: none;
+}
+
+#updates #download-update {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+#updates #download-update:hover {
+  background: #b4baff;
 }
 
 #quit {

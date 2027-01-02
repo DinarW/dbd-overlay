@@ -2,15 +2,23 @@
 
 pub mod countdowns;
 pub mod crosshair;
+pub mod duel;
 pub mod ending;
 mod files;
 pub mod keys;
 pub mod killers;
 pub mod layout;
+pub mod look;
 pub mod maps;
+#[cfg(test)]
+mod matches;
 pub mod overlay;
+pub mod pages;
 pub mod pictures;
+pub mod presets;
 pub mod reader;
+pub mod records;
+pub mod reshade;
 pub mod settings;
 mod shape;
 pub mod streaks;

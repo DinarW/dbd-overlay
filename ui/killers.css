@@ -42,6 +42,22 @@
   opacity: 0.45;
 }
 
+#follow > p {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+/* One slider that fills the row. */
+#charge {
+  grid-template-columns: 1fr;
+  margin-top: 8px;
+}
+
+#charge[hidden] {
+  display: none;
+}
+
 #crosshair-shapes {
   justify-content: space-between;
   margin-bottom: 8px;

@@ -1,15 +1,16 @@
-/* The tab with the streaks and their widgets. */
-#streaks-pane > p {
+/* The tab with the streaks and their widgets. The tabs of the 1v1 timer and the web
+   pages look alike. */
+:is(#streaks-pane, #duel-pane, #pages-pane) > p {
   flex: none;
   color: var(--muted);
   line-height: 1.4;
 }
 
-#streaks-pane [hidden] {
+:is(#streaks-pane, #duel-pane, #pages-pane) [hidden] {
   display: none;
 }
 
-#widget-cards {
+:is(#widget-cards, #duel-card, #page-cards) {
   display: flex;
   flex: none;
   flex-direction: column;
@@ -115,7 +116,7 @@
   font-size: 14px;
 }
 
-#streaks-pane :is([type="search"], [type="text"], [type="number"]) {
+:is(#streaks-pane, #duel-pane, #pages-pane) :is([type="search"], [type="text"], [type="number"]) {
   height: 34px;
   background: var(--sunken);
   border: 0;
@@ -123,13 +124,13 @@
   box-shadow: inset 0 0 0 1px var(--edge);
 }
 
-#streaks-pane :is([type="search"], [type="text"]) {
+:is(#streaks-pane, #duel-pane, #pages-pane) :is([type="search"], [type="text"]) {
   flex: 1;
   min-width: 0;
   padding: 0 12px;
 }
 
-#streaks-pane ::placeholder {
+:is(#streaks-pane, #duel-pane, #pages-pane) ::placeholder {
   color: var(--muted);
 }
 
@@ -195,12 +196,12 @@
 }
 
 /* The small screen. The widgets on it are the real ones. */
-#widget-screen button {
+:is(#widget-screen, #duel-screen, #page-screen) button {
   position: absolute;
-  top: calc(var(--y) * (100% - 9 * var(--p)));
-  left: calc(var(--x) * (100% - 28 * var(--p)));
-  width: calc(28 * var(--p));
-  height: calc(9 * var(--p));
+  top: calc(var(--y) * (100% - var(--h) * var(--p)));
+  left: calc(var(--x) * (100% - var(--w) * var(--p)));
+  width: calc(var(--w) * var(--p));
+  height: calc(var(--h) * var(--p));
   padding: 0;
   cursor: grab;
   touch-action: none;
@@ -209,7 +210,7 @@
     left 180ms var(--ease);
 }
 
-#widget-screen .dragged {
+:is(#widget-screen, #duel-screen, #page-screen) .dragged {
   cursor: grabbing;
   transition: none;
 }
@@ -219,16 +220,16 @@
   font-size: 14px;
 }
 
-:is(#playing, #widgets-look) > p {
+:is(#playing, #widgets-look, #duel-look, #duel-keys, #pages-look) > p {
   color: var(--muted);
   line-height: 1.35;
 }
 
-#widget-cards > .card {
+:is(#widget-cards, #duel-card, #page-cards) > .card {
   padding: 8px 16px;
 }
 
-#widget-cards label.row > h4 {
+:is(#widget-cards, #duel-card, #page-cards) label.row > h4 {
   flex: 1;
 }
 
@@ -236,8 +237,61 @@
   margin-top: 6px;
 }
 
-.options .colors + .choice {
-  margin-right: -4px;
+/* The looks to choose from, with the real widgets. */
+.looks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 8px -8px 6px;
+}
+
+.looks > label {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  grid-template-rows: 1fr auto;
+  align-items: center;
+  gap: 4px;
+  height: 100px;
+  padding: 8px 6px 5px;
+  background: var(--sunken);
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px var(--edge);
+  container-type: inline-size;
+  font-size: 13px;
+}
+
+.looks .widget {
+  --p: min(calc(100cqw / var(--w)), calc(66px / var(--h)));
+}
+
+.looks input {
+  position: absolute;
+  opacity: 0;
+}
+
+.looks > label:has(:checked) {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.looks > label:has(:focus-visible) {
+  outline: 2px solid #fff;
+}
+
+.options .row > [type="text"] {
+  flex: none;
+  width: 250px;
+}
+
+.records > .note {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.records > .warning {
+  color: inherit;
 }
 
 .numbers-row {
@@ -270,10 +324,183 @@
 }
 
 .options .chips {
-  margin: 4px 0 8px;
+  justify-content: flex-end;
 }
 
 .options .chip {
   height: 30px;
   padding: 0 10px;
+}
+
+/* The two players of a 1v1 with their points, and what belongs to the set below. */
+#duel-numbers {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+#duel-numbers .row {
+  min-height: 0;
+  gap: 8px;
+}
+
+#duel-numbers [type="text"] {
+  flex: 1;
+}
+
+#duel-numbers [type="number"] {
+  flex: none;
+  width: 62px;
+  padding: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: center;
+  appearance: textfield;
+}
+
+#duel-numbers .small-button {
+  min-width: 62px;
+}
+
+/* The panel is too wide to show two of them side by side. */
+#duel-card .looks {
+  grid-template-columns: 1fr;
+}
+
+#duel-keys > p {
+  margin-top: 6px;
+  font-size: 14px;
+}
+
+#add-page > input,
+#page-cards .options > input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+}
+
+#page-cards .options > input {
+  margin-bottom: 8px;
+}
+
+#pages-pane .tip > span {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+#pages-look > p + p {
+  margin-top: 6px;
+}
+
+/* Stands for a web page on the small screen. */
+.small-page {
+  overflow: hidden;
+  background: #3d4270;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: #fff;
+  font-size: 9px;
+  line-height: 1.1;
+}
+
+/* The page, and a frame around the part of it that is shown. */
+.cut-box {
+  position: relative;
+  width: min(100%, 220px * var(--shape));
+  aspect-ratio: var(--shape);
+  margin: 2px auto 12px;
+  background: repeating-linear-gradient(-45deg, var(--sunken) 0 5px, var(--control) 5px 7px);
+  border-radius: 4px;
+}
+
+.cut-frame {
+  position: absolute;
+  background: #3f4373;
+  outline: 2px solid var(--accent);
+  border-radius: 1px;
+  cursor: move;
+  touch-action: none;
+}
+
+.cut-frame i {
+  position: absolute;
+  inset: -8px;
+}
+
+/* A line that is easy to take hold of, with a mark in its middle. */
+.cut-frame i::after {
+  position: absolute;
+  inset: 0;
+  width: 6px;
+  height: 6px;
+  margin: auto;
+  background: var(--accent);
+  border-radius: 3px;
+  content: "";
+}
+
+.cut-frame [data-sides="left"],
+.cut-frame [data-sides="right"] {
+  width: 16px;
+  cursor: ew-resize;
+}
+
+.cut-frame [data-sides="top"],
+.cut-frame [data-sides="bottom"] {
+  height: 16px;
+  cursor: ns-resize;
+}
+
+.cut-frame :is([data-sides="left"], [data-sides="right"])::after {
+  height: min(24px, 60%);
+}
+
+.cut-frame :is([data-sides="top"], [data-sides="bottom"])::after {
+  width: min(24px, 60%);
+}
+
+.cut-frame [data-sides*=" "] {
+  width: 16px;
+  height: 16px;
+}
+
+.cut-frame [data-sides*="left"] {
+  right: auto;
+}
+
+.cut-frame [data-sides*="right"] {
+  left: auto;
+}
+
+.cut-frame [data-sides*="top"] {
+  bottom: auto;
+}
+
+.cut-frame [data-sides*="bottom"] {
+  top: auto;
+}
+
+.cut-frame :is([data-sides="left top"], [data-sides="right bottom"]) {
+  cursor: nwse-resize;
+}
+
+.cut-frame :is([data-sides="right top"], [data-sides="left bottom"]) {
+  cursor: nesw-resize;
+}
+
+.cuts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.cuts label {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  font-size: 13px;
+}
+
+.cuts [type="number"] {
+  width: 100%;
 }

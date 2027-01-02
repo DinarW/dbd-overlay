@@ -8,7 +8,8 @@ const $ = (selector) => document.querySelector(selector);
 /** The tab with the streaks and their widgets. `change` gets the new widgets of
     the settings, `correct` a change for the streaks as in streaks.rs. */
 export function createStreaksTab({ change, correct }) {
-  const cards = createWidgetCards($("#widget-cards"), $("#widget-screen"), { change, correct });
+  const kinds = ["streak", "score"];
+  const cards = createWidgetCards(kinds, $("#widget-cards"), $("#widget-screen"), { change, correct });
   let streaks = null;
   let language = null;
   /** What the list was made for. */
@@ -17,12 +18,15 @@ export function createStreaksTab({ change, correct }) {
 
   const picker = $("#streak-picker");
   const find = $("#find-streak");
+  /** Whether a click on a killer leaves it out of the random choice. */
+  const leaving = $("#leave-out");
 
   function openPicker(open) {
     picker.hidden = !open;
     $("#choose-streak").setAttribute("aria-expanded", open);
     if (!open) return;
     find.value = "";
+    leaving.checked = false;
     search();
   }
 
@@ -31,19 +35,27 @@ export function createStreaksTab({ change, correct }) {
     correct({ play: id });
   }
 
+  /** Or takes it in again. */
+  function leaveOut(id) {
+    const { without } = streaks;
+    const isOut = without.includes(id);
+    correct({ without: isOut ? without.filter((one) => one !== id) : [...without, id] });
+  }
+
   function tile(id, t) {
     const name = streakName(id, language, t);
     const button = document.createElement("button");
     Object.assign(button, { type: "button", className: "chip" });
     button.dataset.streak = id;
     button.setAttribute("aria-pressed", id === streaks.playing);
+    button.classList.toggle("left-out", streaks.without.includes(id));
     if (isKiller(id)) button.append(portrait(id, true));
     const label = document.createElement("span");
     label.textContent = name;
     button.append(label);
     const { now } = streaks.streaks[id] ?? { now: 0 };
     if (now > 0) button.append(Object.assign(document.createElement("b"), { textContent: now }));
-    button.addEventListener("click", () => play(id));
+    button.addEventListener("click", () => (leaving.checked && isKiller(id) ? leaveOut(id) : play(id)));
     if (!id.startsWith(OWN)) return button;
     const remove = document.createElement("button");
     Object.assign(remove, { type: "button", className: "remove", textContent: "×", title: t.remove });
@@ -66,7 +78,7 @@ export function createStreaksTab({ change, correct }) {
 
   function fillPicker(t) {
     const own = Object.keys(streaks.streaks).filter((id) => id.startsWith(OWN));
-    const wanted = JSON.stringify([language, streaks.playing, streaks.streaks]);
+    const wanted = JSON.stringify([language, streaks.playing, streaks.streaks, streaks.without]);
     if (made === wanted) return;
     made = wanted;
     const ids = killers.map(({ id }) => id);
@@ -93,10 +105,8 @@ export function createStreaksTab({ change, correct }) {
   }
 
   function randomKiller() {
-    const { done, without } = streaks.run;
-    const here = killers.map(({ id }) => id).filter((id) => !without.includes(id));
-    const left = here.filter((id) => !done.includes(id) && id !== streaks.playing);
-    const from = left.length > 0 ? left : here;
+    const ids = killers.map(({ id }) => id);
+    const from = ids.filter((id) => !streaks.without.includes(id) && id !== streaks.playing);
     if (from.length > 0) play(from[Math.floor(Math.random() * from.length)]);
   }
 

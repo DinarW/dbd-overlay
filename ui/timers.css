@@ -13,8 +13,8 @@ body {
 
 /* --x, --y and --unit come from the app: the place of the timer in the window,
    and one percent of its size, as shares of the window. The space of a timer is
-   10.8 units wide and high, as in timers.rs, and higher with the seconds or a
-   name. */
+   10.8 units wide and high, as in timers.rs, higher with the seconds or a name,
+   and wider with an arrow. */
 #timers > li {
   --p: calc(var(--unit) * 100vh);
   position: absolute;
@@ -74,6 +74,13 @@ body {
 
 .dial .sweep {
   mask: conic-gradient(transparent calc(var(--used) * 1turn), #000 0);
+}
+
+/* Lies on the circle. */
+.dial > .arrow {
+  inset: 50% auto auto 94%;
+  width: 28%;
+  translate: -50% -50%;
 }
 
 circle {

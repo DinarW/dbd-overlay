@@ -1,4 +1,4 @@
-import { effectIcon } from "./effects.js";
+import { effectArrow, effectFigure } from "./effects.js";
 
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
@@ -27,8 +27,10 @@ function createTimer(effect) {
   const item = template.content.firstElementChild.cloneNode(true);
   const sweep = document.createElement("div");
   sweep.className = "sweep";
-  sweep.append(effectIcon(effect));
-  item.querySelector(".dial").prepend(effectIcon(effect), sweep);
+  sweep.append(effectFigure(effect));
+  const dial = item.querySelector(".dial");
+  dial.prepend(effectFigure(effect), sweep);
+  dial.append(...effectArrow(effect));
   const [left, name] = ["b", ".name"].map((part) => item.querySelector(part));
   return { item, left, name, round: undefined, tick: 0 };
 }

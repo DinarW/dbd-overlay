@@ -4,7 +4,7 @@
 
 use crate::{layout::Rect, timers::Color};
 use serde::{Deserialize, Serialize};
-use std::{collections::BTreeMap, ops::RangeInclusive};
+use std::{collections::BTreeMap, ops::RangeInclusive, time::Duration};
 
 /// The killers to choose from. The names are translated in ui/i18n.js.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -81,6 +81,29 @@ impl Killer {
             Artist | PyramidHead | Nemesis | Xenomorph | Dracula => Shape::Line,
         }
     }
+
+    /// How long the player holds the power button until a throw is at full
+    /// charge, in milliseconds and without add-ons, as of game version 10.3.2.
+    /// Only for killers whose crosshair can follow that. The settings start with
+    /// the same, in ui/killers.js.
+    pub fn charge(self) -> Option<u16> {
+        match self {
+            // 0.9 s until she can throw, and another second to full speed.
+            Killer::Huntress => Some(1900),
+            Killer::Springtrap => Some(1000),
+            _ => None,
+        }
+    }
+
+    /// Whether the attack button ends the throw that the player holds.
+    pub(crate) fn attack_ends_throw(self, charged: bool) -> bool {
+        match self {
+            // He throws with it, but not before the axe is ready.
+            Killer::Springtrap => charged,
+            // The Huntress puts the hatchet away.
+            _ => true,
+        }
+    }
 }
 
 /// What a crosshair looks like and where it is.
@@ -96,12 +119,21 @@ pub struct Crosshair {
     /// height of the game's picture. So it fits every resolution.
     pub x: i16,
     pub y: i16,
+    /// Only show it while the player holds the power button, with marks that
+    /// close in until the throw is at full charge.
+    #[serde(default)]
+    pub follows: bool,
+    /// How long that takes, in milliseconds. Add-ons and new versions of the game
+    /// change it. Zero for killers whose crosshair can't follow.
+    #[serde(default)]
+    pub charge: u16,
 }
 
 /// The ends of the sliders in ui/killers.js, and how far the crosshair can be
 /// moved there.
 pub const CROSSHAIR_SIZE: RangeInclusive<u8> = 50..=250;
 pub const CROSSHAIR_OPACITY: RangeInclusive<u8> = 20..=100;
+pub const CHARGE: RangeInclusive<u16> = 500..=3000;
 pub const FARTHEST: i16 = 200;
 
 impl Crosshair {
@@ -114,16 +146,29 @@ impl Crosshair {
             color: Color::White,
             x: 0,
             y: 0,
+            follows: false,
+            charge: killer.charge().unwrap_or(0),
         }
     }
 
     /// Brings numbers into range.
-    pub(crate) fn repair(&mut self) {
+    pub(crate) fn repair(&mut self, killer: Killer) {
         let (size, opacity) = (CROSSHAIR_SIZE, CROSSHAIR_OPACITY);
         self.size = self.size.clamp(*size.start(), *size.end());
         self.opacity = self.opacity.clamp(*opacity.start(), *opacity.end());
         self.x = self.x.clamp(-FARTHEST, FARTHEST);
         self.y = self.y.clamp(-FARTHEST, FARTHEST);
+        self.follows &= killer.charge().is_some();
+        self.charge = match killer.charge() {
+            // Was saved before crosshairs could follow a throw.
+            Some(usual) if self.charge == 0 => usual,
+            Some(_) => self.charge.clamp(*CHARGE.start(), *CHARGE.end()),
+            None => 0,
+        };
+    }
+
+    pub(crate) fn charge_time(&self) -> Duration {
+        Duration::from_millis(self.charge.into())
     }
 
     /// Where it goes in the game's picture.
@@ -144,7 +189,8 @@ impl Crosshair {
                 height: 2 * half,
             }
         };
-        let reach = self.shape.reach() * unit;
+        let marks = if self.follows { MARKS_REACH } else { 0.0 };
+        let reach = self.shape.reach().max(marks) * unit;
         CrosshairPlace {
             drawn: around(reach),
             window: around(reach.max(SMALLEST * height)),
@@ -167,6 +213,9 @@ impl Shape {
         }
     }
 }
+
+/// The same for the marks beside it that close in, before they do.
+const MARKS_REACH: f64 = 4.8;
 
 /// Half of the smallest window, as a share of the screen height. Windows makes
 /// smaller ones wider, to 136 pixels at the usual scale and more at others, and
@@ -263,5 +312,40 @@ mod tests {
                 assert!(!drawn.overlaps(spot.area(HD)), "{killer:?} {spot:?}");
             }
         }
+    }
+
+    #[test]
+    fn only_follows_throws_that_are_charged() {
+        let saved_before =
+            r#"{"shape": "dot", "size": 100, "opacity": 100, "color": "white", "x": 0, "y": 0}"#;
+        for killer in Killer::ALL {
+            let mut crosshair: Crosshair = serde_json::from_str(saved_before).unwrap();
+            crosshair.repair(killer);
+            assert!(!crosshair.follows);
+            assert_eq!(crosshair.charge, killer.charge().unwrap_or(0));
+            for charge in [1, u16::MAX] {
+                crosshair.follows = true;
+                crosshair.charge = charge;
+                crosshair.repair(killer);
+                let can = killer.charge().is_some();
+                assert_eq!(crosshair.follows, can, "{killer:?}");
+                assert_eq!(CHARGE.contains(&crosshair.charge), can, "{killer:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn has_space_for_the_marks_that_close_in() {
+        let mut crosshair = Crosshair {
+            shape: Shape::Dot,
+            size: *CROSSHAIR_SIZE.end(),
+            ..Crosshair::of(Killer::Huntress)
+        };
+        let still = crosshair.place(HD);
+        crosshair.follows = true;
+        let follows = crosshair.place(HD);
+        assert_eq!(middle(follows.window), middle(still.window));
+        assert!(f64::from(follows.drawn.width) >= 2.0 * 4.8 * follows.unit);
+        assert!(follows.window.holds(follows.drawn));
     }
 }

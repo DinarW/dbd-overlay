@@ -2,75 +2,182 @@
 //! font and place. This still works on snow or grass, where text recognition
 //! gives up.
 
-use ab_glyph::{point, Font, FontRef, PxScale, ScaleFont};
+use ab_glyph::{point, Font, FontRef, OutlinedGlyph, PxScale, ScaleFont};
+use std::collections::BTreeMap;
+
+/// A letter is drawn at this many places between two pixels.
+const PARTS: usize = 4;
 
 /// How the game writes something, at the reading size.
 pub struct Lettering {
-    pub font: FontRef<'static>,
-    pub size: f32,
     /// Rows of a text above and below the baseline.
-    pub above: usize,
-    pub below: usize,
+    above: usize,
+    below: usize,
+    letters: BTreeMap<char, Letter>,
+}
+
+struct Letter {
+    /// The space it takes in a text, as a share of the font's size.
+    advance: f32,
+    /// One for each of the `PARTS`.
+    drawings: [Drawing; PARTS],
+}
+
+/// A letter on all rows of a text.
+struct Drawing {
+    /// Where its first column is, seen from the letter's place.
+    left: i32,
+    width: usize,
+    /// How much each pixel is covered.
+    pixels: Vec<u8>,
+}
+
+/// The game's size of the letters on the screen.
+#[derive(Clone, Copy)]
+pub struct Size {
+    /// Pixels of the screen for each one of the reading size.
+    unit: f32,
+    /// The font's size in pixels of the screen.
+    font: f32,
+}
+
+impl Size {
+    /// The game only uses whole numbers for the size of a font. `size` is the one
+    /// at the reading size.
+    pub fn new(size: f32, unit: f32) -> Self {
+        Self {
+            unit,
+            font: (size * unit).round(),
+        }
+    }
+
+    /// The space that a letter takes in a text at the reading size. The game
+    /// starts each letter at a whole pixel of the screen, and it doesn't move any
+    /// pairs of letters closer together.
+    fn advance(self, letter: &Letter) -> f32 {
+        (letter.advance * self.font).round() / self.unit
+    }
 }
 
 impl Lettering {
+    /// `size` is the font's, and `above` and `below` are the rows of a text on both
+    /// sides of the baseline.
+    pub fn new(font: &FontRef, size: f32, (above, below): (usize, usize)) -> Self {
+        let units = font.units_per_em().unwrap_or(2048.0);
+        let scale = PxScale::from(size * font.height_unscaled() / units);
+        let letters = font.codepoint_ids().map(|(id, letter)| {
+            let drawings = std::array::from_fn(|part| {
+                let place = point(part as f32 / PARTS as f32, above as f32);
+                let outline = font.outline_glyph(id.with_scale_and_position(scale, place));
+                outline.map_or_else(Drawing::empty, |outline| {
+                    Drawing::new(&outline, above + below)
+                })
+            });
+            let advance = font.as_scaled(scale).h_advance(id) / size;
+            (letter, Letter { advance, drawings })
+        });
+        Self {
+            above,
+            below,
+            letters: letters.collect(),
+        }
+    }
+
     pub fn rows(&self) -> usize {
         self.above + self.below
     }
 
-    /// Draws a text in capitals, as the game does. Returns the width and how much
-    /// each pixel is covered.
-    pub fn draw(&self, text: &str) -> (usize, Vec<u8>) {
-        let units = self.font.units_per_em().unwrap_or(2048.0);
-        let scale = PxScale::from(self.size * self.font.height_unscaled() / units);
-        let font = self.font.as_scaled(scale);
-        let mut glyphs = Vec::new();
-        let mut x = 0.0;
-        let mut previous = None;
-        for letter in text.to_uppercase().chars() {
-            let id = font.glyph_id(letter);
-            x += previous.map_or(0.0, |previous| font.kern(previous, id));
-            glyphs.push(id.with_scale_and_position(font.scale(), point(x, self.above as f32)));
-            x += font.h_advance(id);
-            previous = Some(id);
+    /// Whether the font has all letters of a text.
+    #[cfg(test)]
+    pub fn has(&self, text: &str) -> bool {
+        text.to_uppercase()
+            .chars()
+            .all(|letter| self.letters.contains_key(&letter))
+    }
+}
+
+impl Drawing {
+    fn empty() -> Self {
+        Self {
+            left: 0,
+            width: 0,
+            pixels: vec![],
         }
-        let (width, rows) = (x.ceil() as usize, self.rows());
-        let mut picture = vec![0; width * rows];
-        for outline in glyphs.into_iter().filter_map(|g| font.outline_glyph(g)) {
-            let corner = outline.px_bounds().min;
-            outline.draw(|x, y, covered| {
-                let (x, y) = (x as i32 + corner.x as i32, y as i32 + corner.y as i32);
-                if (0..width as i32).contains(&x) && (0..rows as i32).contains(&y) {
-                    let pixel = &mut picture[y as usize * width + x as usize];
-                    *pixel = (covered * 255.0).round().max(f32::from(*pixel)) as u8;
-                }
-            });
+    }
+
+    fn new(outline: &OutlinedGlyph, rows: usize) -> Self {
+        let bounds = outline.px_bounds();
+        let (width, top) = (bounds.width() as usize, bounds.min.y as i32);
+        let mut pixels = vec![0; width * rows];
+        outline.draw(|x, y, covered| {
+            let y = y as i32 + top;
+            if (x as usize) < width && (0..rows as i32).contains(&y) {
+                pixels[y as usize * width + x as usize] = (covered * 255.0).round() as u8;
+            }
+        });
+        Self {
+            left: bounds.min.x as i32,
+            width,
+            pixels,
         }
-        (width, picture)
     }
 }
 
 /// What a text looks like.
-pub struct Shape {
+pub struct Shape<'a> {
     pub width: usize,
-    /// How much brighter each pixel is than the average one.
-    pixels: Vec<i16>,
-    /// The square root of the sum of their squares.
+    /// The letters and the columns that they start at.
+    letters: Vec<(usize, &'a Drawing)>,
+    /// How much a pixel is covered on average.
+    average: f64,
+    /// The square root of the sum of the squares of what each pixel is above that.
     strength: f64,
 }
 
-impl Shape {
-    pub fn new(text: &str, lettering: &Lettering) -> Self {
-        let (width, drawn) = lettering.draw(text);
-        let sum: i32 = drawn.iter().map(|pixel| i32::from(*pixel)).sum();
-        let average = (sum / drawn.len() as i32) as i16;
-        let pixels: Vec<i16> = drawn.iter().map(|p| i16::from(*p) - average).collect();
-        let squares: f64 = pixels.iter().map(|p| f64::from(*p).powi(2)).sum();
+impl<'a> Shape<'a> {
+    /// A text in capitals, as the game writes it.
+    pub fn new(text: &str, lettering: &'a Lettering, size: Size) -> Self {
+        let mut x = 0.0;
+        let mut letters = vec![];
+        for letter in text.to_uppercase().chars() {
+            let Some(letter) = lettering.letters.get(&letter) else {
+                continue;
+            };
+            let place = (x * PARTS as f32).round() as usize;
+            let drawing = &letter.drawings[place % PARTS];
+            let column = (place / PARTS) as i32 + drawing.left;
+            letters.push((column.max(0) as usize, drawing));
+            x += size.advance(letter);
+        }
+        let ends = letters.iter().map(|(column, d)| column + d.width);
+        let width = ends.fold(x.ceil() as usize, usize::max);
+        let pixels = letters.iter().flat_map(|(_, drawing)| &drawing.pixels);
+        let pixels = pixels.map(|pixel| f64::from(*pixel));
+        let (sum, squares) = pixels.fold((0.0, 0.0), |(sum, squares), pixel| {
+            (sum + pixel, squares + pixel.powi(2))
+        });
+        let count = (width * lettering.rows()) as f64;
         Self {
             width,
-            pixels,
-            strength: squares.sqrt(),
+            letters,
+            average: sum / count,
+            strength: (squares - sum.powi(2) / count).sqrt(),
         }
+    }
+
+    /// How much each pixel is covered.
+    #[cfg(test)]
+    pub fn draw(&self, rows: usize) -> Vec<u8> {
+        let mut picture = vec![0; self.width * rows];
+        for (column, drawing) in &self.letters {
+            let rows = drawing.pixels.chunks_exact(drawing.width.max(1));
+            for (row, letter) in picture.chunks_exact_mut(self.width).zip(rows) {
+                for (pixel, covered) in row[*column..].iter_mut().zip(letter) {
+                    *pixel = (*pixel).max(*covered);
+                }
+            }
+        }
+        picture
     }
 
     /// How much a text that starts `left` pixels into these rows looks like this
@@ -82,21 +189,25 @@ impl Shape {
         };
         let start = rows.before[left];
         let (sum, squares) = ((end.0 - start.0) as f64, (end.1 - start.1) as f64);
-        let (mut count, mut common) = (0, 0i64);
-        let shape = self.pixels.chunks_exact(self.width).step_by(rows.step);
-        for (row, shape) in rows.light().zip(shape) {
-            let row = &row[left..left + self.width];
-            let products = row.iter().zip(shape);
-            let products = products.map(|(light, s)| i32::from(*light) * i32::from(*s));
-            common += i64::from(products.sum::<i32>());
-            count += self.width;
-        }
-        let spread = squares - sum.powi(2) / count as f64;
+        let count = (self.width * rows.height.div_ceil(rows.step)) as f64;
+        let spread = squares - sum.powi(2) / count;
         if spread < 1.0 {
             return 0.0;
         }
+        // Only the letters cover anything.
+        let mut covered = 0;
+        for (column, drawing) in &self.letters {
+            let letter = drawing.pixels.chunks_exact(drawing.width.max(1));
+            for (row, letter) in rows.light().zip(letter.step_by(rows.step)) {
+                let row = &row[left + column..][..drawing.width];
+                let products = row.iter().zip(letter);
+                let products = products.map(|(light, l)| u32::from(*light) * u32::from(*l));
+                covered += u64::from(products.sum::<u32>());
+            }
+        }
+        let common = covered as f64 - self.average * sum;
         let strength = self.strength / (rows.step as f64).sqrt();
-        common as f64 / (spread.sqrt() * strength) * (self.width as f64).sqrt()
+        common / (spread.sqrt() * strength) * (self.width as f64).sqrt()
     }
 }
 

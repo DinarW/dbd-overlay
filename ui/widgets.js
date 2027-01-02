@@ -1,4 +1,4 @@
-import { createWidget } from "./widget.js";
+import { createPanel } from "./panels.js";
 
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
@@ -9,7 +9,8 @@ const onScreen = new Map();
 /** Whether the settings were open when the widgets were last drawn. */
 let wasOpen = false;
 
-function render({ settings, settings_open, widgets, streaks }) {
+function render(state) {
+  const { settings, settings_open, widgets } = state;
   document.documentElement.lang = settings.language;
   // The window is another one beside the settings, so all places in it change.
   const sameWindow = settings_open === wasOpen;
@@ -25,12 +26,12 @@ function render({ settings, settings_open, widgets, streaks }) {
     let widget = onScreen.get(shown.kind);
     widget?.node.classList.toggle("glides", sameWindow);
     if (!widget) {
-      widget = createWidget(shown.kind);
+      widget = createPanel(shown.kind);
       onScreen.set(shown.kind, widget);
       document.body.append(widget.node);
     }
     for (const name of ["x", "y", "unit"]) widget.node.style.setProperty(`--${name}`, shown[name]);
-    widget.show(shown, streaks, settings.language);
+    widget.show(shown, state);
   }
 }
 

@@ -7,7 +7,7 @@
     "withGlobalTauri": true,
     "windows": [],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' data: picture: http://picture.localhost; connect-src 'self' ipc: http://ipc.localhost"
+      "csp": "default-src 'self'; img-src 'self' data: picture: http://picture.localhost; connect-src 'self' ipc: http://ipc.localhost https://api.github.com"
     }
   },
   "bundle": {
@@ -16,7 +16,7 @@
     "publisher": "DinarW",
     "homepage": "https://github.com/DinarW/dbd-overlay",
     "category": "Utility",
-    "shortDescription": "Shows the current Dead by Daylight map over the game.",
+    "shortDescription": "Maps, perk timers, crosshairs and streaks over Dead by Daylight.",
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/icon.ico"],
     "windows": {
       "nsis": {

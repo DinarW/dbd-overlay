@@ -11,7 +11,9 @@
     <link rel="stylesheet" href="timer-list.css" />
     <link rel="stylesheet" href="killers.css" />
     <link rel="stylesheet" href="widget.css" />
+    <link rel="stylesheet" href="duel.css" />
     <link rel="stylesheet" href="streaks-tab.css" />
+    <link rel="stylesheet" href="presets.css" />
     <script type="module" src="settings.js"></script>
   </head>
   <body>
@@ -26,11 +28,34 @@
       </header>
 
       <div id="tabs" role="tablist">
-        <button id="map-tab" type="button" role="tab" aria-controls="map-pane" data-text="mapTab"></button>
-        <button id="timers-tab" type="button" role="tab" aria-controls="timers-pane" data-text="timersTab"></button>
-        <button id="crosshair-tab" type="button" role="tab" aria-controls="crosshair-pane" data-text="crosshairTab"></button>
-        <button id="streaks-tab" type="button" role="tab" aria-controls="streaks-pane" data-text="streaksTab"></button>
-        <button id="more-tab" type="button" role="tab" aria-controls="more-pane" data-text="settingsTab"></button>
+        <button id="map-tab" type="button" role="tab" aria-controls="map-pane" data-label="mapTab">
+          <svg aria-hidden="true"><use href="tab-icons.svg#map" /></svg>
+          <span data-text="mapTab"></span>
+        </button>
+        <button id="timers-tab" type="button" role="tab" aria-controls="timers-pane" data-label="timersTab">
+          <svg aria-hidden="true"><use href="tab-icons.svg#timers" /></svg>
+          <span data-text="timersTab"></span>
+        </button>
+        <button id="crosshair-tab" type="button" role="tab" aria-controls="crosshair-pane" data-label="crosshairTab">
+          <svg aria-hidden="true"><use href="tab-icons.svg#crosshair" /></svg>
+          <span data-text="crosshairTab"></span>
+        </button>
+        <button id="streaks-tab" type="button" role="tab" aria-controls="streaks-pane" data-label="streaksTab">
+          <svg aria-hidden="true"><use href="tab-icons.svg#streaks" /></svg>
+          <span data-text="streaksTab"></span>
+        </button>
+        <button id="duel-tab" type="button" role="tab" aria-controls="duel-pane" data-label="duelTab">
+          <svg aria-hidden="true"><use href="tab-icons.svg#duel" /></svg>
+          <span data-text="duelTab"></span>
+        </button>
+        <button id="pages-tab" type="button" role="tab" aria-controls="pages-pane" data-label="pagesTab">
+          <svg aria-hidden="true"><use href="tab-icons.svg#pages" /></svg>
+          <span data-text="pagesTab"></span>
+        </button>
+        <button id="more-tab" type="button" role="tab" aria-controls="more-pane" data-label="settingsTab">
+          <svg aria-hidden="true"><use href="tab-icons.svg#more" /></svg>
+          <span data-text="settingsTab"></span>
+        </button>
       </div>
 
       <p id="error" role="alert" hidden></p>
@@ -143,6 +168,20 @@
               <div id="crosshair-colors" class="colors" role="radiogroup" data-label="color"></div>
               <button id="to-middle" type="button" class="back" data-text="toMiddle"></button>
             </div>
+            <div id="follow">
+              <label class="row">
+                <span data-text="followThrow"></span>
+                <input id="crosshair-follows" type="checkbox" role="switch" />
+              </label>
+              <p data-text="followHint"></p>
+              <div id="charge" class="sliders">
+                <label>
+                  <span data-text="chargeTime"></span>
+                  <output for="crosshair-charge"></output>
+                  <input id="crosshair-charge" type="range" min="500" max="3000" step="50" />
+                </label>
+              </div>
+            </div>
           </div>
           <div class="card">
             <h3 data-text="killer"></h3>
@@ -166,6 +205,10 @@
                 <input id="find-streak" type="search" autocomplete="off" spellcheck="false" />
                 <button id="random-killer" type="button" data-text="randomKiller"></button>
               </div>
+              <label class="row">
+                <span data-text="leaveOut"></span>
+                <input id="leave-out" type="checkbox" role="switch" />
+              </label>
               <div id="streak-choices"></div>
               <form id="add-streak" class="row">
                 <input type="text" maxlength="24" autocomplete="off" spellcheck="false" />
@@ -189,6 +232,70 @@
           <div id="widget-cards"></div>
         </section>
 
+        <section id="duel-pane" role="tabpanel" aria-labelledby="duel-tab">
+          <p data-text="duelHint"></p>
+          <div id="duel-card"></div>
+          <div id="duel-numbers">
+            <div class="row">
+              <input type="text" autocomplete="off" spellcheck="false" />
+              <input type="number" data-points="0" />
+            </div>
+            <div class="row">
+              <input type="text" autocomplete="off" spellcheck="false" />
+              <input type="number" data-points="1" />
+            </div>
+            <label class="row">
+              <span data-text="firstTo"></span>
+              <input id="first-to" type="number" placeholder="–" />
+            </label>
+            <div class="row">
+              <span data-text="newSetNote"></span>
+              <button id="new-set" type="button" class="small-button" data-text="newSet"></button>
+            </div>
+          </div>
+          <div id="duel-keys" class="card">
+            <h3 data-text="keys"></h3>
+            <div class="row">
+              <span data-text="duelClock"></span>
+              <button type="button" class="key" data-key="duel_clock_key"></button>
+            </div>
+            <div class="row">
+              <span data-text="duelBack"></span>
+              <button type="button" class="key" data-key="duel_back_key"></button>
+            </div>
+            <div class="row">
+              <span data-text="duelSwap"></span>
+              <button type="button" class="key" data-key="duel_swap_key"></button>
+            </div>
+            <p data-text="duelBackHint"></p>
+          </div>
+          <div id="duel-look" class="card">
+            <h3 data-text="widgetsLook"></h3>
+            <div id="duel-screen" class="screen"><div class="small-map picture"></div></div>
+            <p data-text="widgetsMove"></p>
+          </div>
+        </section>
+
+        <section id="pages-pane" role="tabpanel" aria-labelledby="pages-tab">
+          <p data-text="pagesHint"></p>
+          <form id="add-page" class="card row">
+            <input type="text" autocomplete="off" spellcheck="false" placeholder="https://" data-label="pageLink" />
+            <button type="submit" class="small-button" data-text="addPage"></button>
+          </form>
+          <p id="most-pages" data-text="mostPages" hidden></p>
+          <div id="pages-look" class="card">
+            <h3 data-text="widgetsLook"></h3>
+            <div id="page-screen" class="screen"><div class="small-map picture"></div></div>
+            <p data-text="widgetsMove"></p>
+            <p data-text="pageMouse"></p>
+          </div>
+          <div id="page-cards"></div>
+          <div id="signed-in" class="card row tip">
+            <span data-text="signedIn"></span>
+            <button id="sign-out" type="button" class="small-button" data-text="signOut"></button>
+          </div>
+        </section>
+
         <section id="more-pane" role="tabpanel" aria-labelledby="more-tab">
           <div class="card">
             <h3 data-text="keys"></h3>
@@ -205,6 +312,31 @@
           <div class="card row">
             <span id="language-label" data-text="language"></span>
             <div id="language" class="dropdown"></div>
+          </div>
+
+          <div id="presets" class="card" hidden>
+            <h3 data-text="presets"></h3>
+            <label class="row">
+              <span data-text="presetsOn"></span>
+              <input id="presets-on" type="checkbox" role="switch" />
+            </label>
+            <p id="preset-note"></p>
+            <div id="preset-choices">
+              <div id="preset-rows"></div>
+              <details>
+                <summary data-text="presetMaps"></summary>
+                <div id="preset-maps"></div>
+              </details>
+            </div>
+          </div>
+
+          <div id="updates" class="card row">
+            <span>
+              <span id="version"></span>
+              <span id="update-note" role="status"></span>
+            </span>
+            <button id="check-updates" type="button" class="small-button"></button>
+            <button id="download-update" type="button" class="small-button" data-text="downloadUpdate"></button>
           </div>
 
           <button id="quit" type="button" data-text="quit"></button>

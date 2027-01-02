@@ -1,4 +1,4 @@
-import { CROSSHAIR_SHAPES, drawCrosshair } from "./crosshair-shape.js";
+import { CROSSHAIR_SHAPES, createThrow, drawCrosshair } from "./crosshair-shape.js";
 import { effectIcon } from "./effects.js";
 import { showSlider } from "./slider.js";
 
@@ -25,6 +25,12 @@ const KILLERS = {
   dracula: "line",
   other: "cross",
 };
+/** How long they charge a throw, in milliseconds. Only these crosshairs can
+    follow it. `crosshair.rs` has the same. */
+const CHARGES = {
+  huntress: 1900,
+  springtrap: 1000,
+};
 const COLORS = ["white", "violet", "blue", "green", "orange", "red"];
 /** How far the crosshair can be moved, in thousandths of the screen height. */
 const FARTHEST = 200;
@@ -45,6 +51,9 @@ export function createKillers(change) {
   let made = null;
   const aim = $("#aim");
   const drawing = $("#aim > svg");
+  const held = createThrow(drawing);
+  /** When the player started to try a throw on the preview. */
+  let trying = null;
 
   const set = (values) =>
     change({ crosshairs: { ...settings.crosshairs, [settings.killer]: { ...look, ...values } } });
@@ -52,6 +61,8 @@ export function createKillers(change) {
 
   /** Follows the pointer from the point where it took hold of the preview. */
   aim.addEventListener("pointerdown", (event) => {
+    if (event.button === 2) tryThrow(event);
+    if (event.button !== 0) return;
     aim.setPointerCapture(event.pointerId);
     const from = look;
     const thousandths = PREVIEW / aim.clientHeight;
@@ -65,6 +76,17 @@ export function createKillers(change) {
       once: true,
     });
   });
+  function tryThrow(event) {
+    if (!look.follows) return;
+    aim.setPointerCapture(event.pointerId);
+    trying = performance.now();
+    drawLook();
+    const end = () => {
+      trying = null;
+      drawLook();
+    };
+    aim.addEventListener("lostpointercapture", end, { once: true });
+  }
   aim.addEventListener("keydown", (event) => {
     const by = event.shiftKey ? 10 : 1;
     const ways = { ArrowLeft: [-by, 0], ArrowRight: [by, 0], ArrowUp: [0, -by], ArrowDown: [0, by] };
@@ -77,6 +99,9 @@ export function createKillers(change) {
   for (const name of ["size", "opacity"]) {
     $(`#crosshair-${name}`).addEventListener("input", ({ target }) => set({ [name]: Number(target.value) }));
   }
+
+  $("#crosshair-follows").addEventListener("change", ({ target }) => set({ follows: target.checked }));
+  $("#crosshair-charge").addEventListener("input", ({ target }) => set({ charge: Number(target.value) }));
 
   for (const shape of CROSSHAIR_SHAPES) {
     const label = document.createElement("label");
@@ -127,11 +152,23 @@ export function createKillers(change) {
     for (const svg of document.querySelectorAll("#crosshair-shapes svg")) {
       drawCrosshair(svg, svg.dataset.shape, svg.dataset.shape === "steps" ? 2.4 : 4);
     }
+    $("#follow").hidden = !(settings.killer in CHARGES);
+    $("#crosshair-follows").checked = look.follows;
+    $("#charge").hidden = !look.follows;
+    const seconds = { style: "unit", unit: "second", minimumFractionDigits: 2 };
+    const time = (look.charge / 1000).toLocaleString(settings.language, seconds);
+    showSlider($("#crosshair-charge"), look.charge, time);
+    drawLook();
+  }
+
+  function drawLook() {
     const height = aim.clientHeight;
     drawing.dataset.color = look.color;
     drawing.style.opacity = look.opacity / 100;
     drawing.style.translate = `${(look.x / PREVIEW) * height}px ${(look.y / PREVIEW) * height}px`;
-    drawCrosshair(drawing, look.shape, (height / PREVIEW) * 10 * (look.size / 100));
+    drawCrosshair(drawing, look.shape, (height / PREVIEW) * 10 * (look.size / 100), look.follows);
+    held.stop();
+    if (trying !== null) held.play(look, trying);
   }
 
   return {
@@ -144,7 +181,16 @@ export function createKillers(change) {
       }
       $("#crosshair-look").hidden = !killer;
       if (!killer) return;
-      const start = { shape: KILLERS[killer], size: 100, opacity: 100, color: "white", x: 0, y: 0 };
+      const start = {
+        shape: KILLERS[killer],
+        size: 100,
+        opacity: 100,
+        color: "white",
+        x: 0,
+        y: 0,
+        follows: false,
+        charge: CHARGES[killer] ?? 0,
+      };
       look = settings.crosshairs[killer] ?? start;
       renderLook(t);
     },

@@ -1,0 +1,42 @@
+#preset-note {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+#preset-note.urgent {
+  padding: 10px 12px;
+  background: var(--control);
+  border-radius: 10px;
+  color: var(--text);
+}
+
+#preset-choices {
+  margin-top: 8px;
+}
+
+#presets .row {
+  min-height: 46px;
+}
+
+#presets .dropdown > button {
+  width: 210px;
+}
+
+/* Names of presets can be longer than the button. */
+#presets .dropdown span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#presets .dropdown ul {
+  width: 260px;
+  /* It is still a little smaller when it is scrolled into view. */
+  scroll-margin-bottom: 30px;
+}
+
+/* A flex box can't shorten its own text. */
+#presets .dropdown li {
+  flex: none;
+  white-space: nowrap;
+}

@@ -2,6 +2,20 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.0.4]
+
+- Web pages: a new tab in the settings shows any web page over the game, exactly as it looks. Paste a link, such as your stats on NeatQueue or a page with the song that is playing, and choose its place, size and opacity. The code that websites offer for embedding, such as a music player, works too. Drag a frame to show only a part of the page. Clicks and keys still go to the game. You can sign in to a website for pages that need it, and sign out again. The overlay only goes online for pages that you add, for world records, and to check for updates.
+- 1v1 timer: a new tab in the settings has a panel for two players who take turns at being chased. F4 starts and stops the clock, the longer chase gets the point, and the panel shows how far the second chase is from the first one. F5 takes a wrong press back, and F8 changes who is chased. Choose names, one of three looks, and how many points win. It is off until you switch it on.
+- ReShade presets can change with the map. If you use ReShade in the game, switch on "Change ReShade's preset with the map" in the Settings tab and close the game once. The overlay finds the presets by their names, and you can choose another one for each map, for maps without a preset, and for the menus. The preset changes with your next click or step, because the overlay never presses keys for you.
+- Crosshairs for the Huntress and Springtrap can follow your throws. They then show only while you hold the right mouse button: two marks close in, and the color changes when the throw is at full charge. Switch on "Show only during a throw" in the Crosshair tab. You can change the time to full charge there too, for add-ons that shorten it.
+- The streak panels have seven looks that move: Edge, Plates, Strip, Ring, Scratches, Embers and Line. Give a panel your own heading, leave out the portrait, the best or the background, and show a goal or the world record. You choose whether a panel always moves, only after a match, or never.
+- The world record of your killer can fill in by itself. Choose "World record" as the third number of the win streak and switch on "Load it from the internet". Once a day, the overlay then reads the records from [DBD streaks](https://dbdstreaks.com/). This is off at first. You can still type a record yourself.
+- The panel "Every killer in a row" is gone, together with its numbers. All other streaks stay. The button for a random killer stays too, and you choose which killers it leaves out.
+- More maps open by themselves. Some names were not recognised at the start of a match because the overlay expected their letters closer together than the game draws them, for example "Family Residence". Names on snow and grass are also recognised much more often now.
+- The timers for Borrowed Time and wiggling show the icons that you see in the match: the one for Endurance with its arrow, and the survivor over the killer's shoulder.
+- Check for updates: the Settings tab shows your version and has a button that looks for a newer one. If there is one, another button opens its page in your browser. The overlay never checks by itself.
+- The tabs in the settings are icons now, with more space between them. The open tab shows its name, and so does any other one while the mouse is on it.
+
 ## [0.0.3]
 
 - Perk timers: press a key when an effect starts, and its icon appears in a circle that runs down. F2 starts Off the Record and Decisive Strike for a survivor who was just unhooked.

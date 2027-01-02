@@ -122,13 +122,13 @@ export function drawScene(canvas) {
     fog(pen, ground, 210, "92 116 134", 0.4);
   }
 
-  tower(pen, 860, 712, "#121a24");
-  glow(pen, 860, 352, 90, "255 190 110", 0.5);
-  glow(pen, 1040, 655, 150, "255 176 92", 0.55);
+  tower(pen, 980, 712, "#121a24");
+  glow(pen, 980, 352, 90, "255 190 110", 0.5);
+  glow(pen, 1160, 655, 150, "255 176 92", 0.55);
   pen.fillStyle = "#ffd59a";
-  pen.fillRect(846, 340, 28, 34);
-  pen.fillRect(1012, 636, 26, 32);
-  pen.fillRect(1052, 636, 26, 32);
+  pen.fillRect(966, 340, 28, 34);
+  pen.fillRect(1132, 636, 26, 32);
+  pen.fillRect(1172, 636, 26, 32);
   fog(pen, 720, 130, "78 100 118", 0.42);
 
   pen.fillStyle = "#090d14";

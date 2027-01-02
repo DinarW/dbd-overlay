@@ -39,8 +39,10 @@ pub enum Outcome {
 pub struct Streak {
     pub now: u16,
     pub best: u16,
-    /// What the player wants to reach, such as a record. 0 is nothing.
+    /// What the player wants to reach. 0 is nothing.
     pub goal: u16,
+    /// The world record, if the player typed it. 0 is nothing.
+    pub record: u16,
 }
 
 /// Matches since the player last started again.
@@ -51,18 +53,11 @@ pub struct Score {
     pub lost: u16,
 }
 
-/// A try to win with every killer, without losing in between.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// What 0.0.3 saved for a panel that is gone.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
-pub struct Run {
-    /// The killers that won since it started.
-    pub done: BTreeSet<String>,
-    /// The killers that the player can't play or leaves out.
-    pub without: BTreeSet<String>,
-    /// The most killers that won in one run.
-    pub best: u16,
-    /// The runs that ended with a lost match.
-    pub lost: u16,
+pub struct OldRun {
+    without: BTreeSet<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -74,7 +69,11 @@ pub struct Streaks {
     /// Has an entry for each own streak. The others can be missing.
     pub streaks: BTreeMap<String, Streak>,
     pub score: Score,
-    pub run: Run,
+    /// The killers that are never chosen at random, because the player doesn't
+    /// have them or leaves them out.
+    pub without: BTreeSet<String>,
+    #[serde(skip_serializing)]
+    pub run: OldRun,
 }
 
 impl Default for Streaks {
@@ -83,7 +82,8 @@ impl Default for Streaks {
             playing: SURVIVOR[0].into(),
             streaks: BTreeMap::new(),
             score: Score::default(),
-            run: Run::default(),
+            without: BTreeSet::new(),
+            run: OldRun::default(),
         }
     }
 }
@@ -104,7 +104,7 @@ pub enum Change {
     /// New numbers for the streak that is played.
     Streak(Streak),
     Score(Score),
-    Run(Run),
+    Without(BTreeSet<String>),
 }
 
 impl Streaks {
@@ -126,46 +126,28 @@ impl Streaks {
             streak.now = streak.now.min(MOST);
             streak.best = streak.best.clamp(streak.now, MOST);
             streak.goal = streak.goal.min(MOST);
+            streak.record = streak.record.min(MOST);
         }
-        for count in [
-            &mut self.score.won,
-            &mut self.score.lost,
-            &mut self.run.lost,
-        ] {
+        for count in [&mut self.score.won, &mut self.score.lost] {
             *count = (*count).min(MOST);
         }
-        let run = &mut self.run;
-        run.done.retain(|id| killers::exists(id));
-        run.without
-            .retain(|id| killers::exists(id) && !run.done.contains(id));
-        let most = killers::killers().len() as u16;
-        run.best = run.best.clamp(run.done.len() as u16, most);
+        self.without.append(&mut self.run.without);
+        self.without.retain(|id| killers::exists(id));
         if !self.knows(&self.playing) {
             self.playing = Self::default().playing;
         }
     }
 
-    /// Counts a match. `in_run` tells whether the player tries to win with every
-    /// killer.
-    fn count(&mut self, outcome: Outcome, in_run: bool) {
-        let in_run = in_run && killers::exists(&self.playing);
+    fn count(&mut self, outcome: Outcome) {
         let streak = self.streaks.entry(self.playing.clone()).or_default();
         match outcome {
             Outcome::Won => {
                 streak.now += 1;
                 self.score.won += 1;
-                if in_run {
-                    self.run.without.remove(&self.playing);
-                    self.run.done.insert(self.playing.clone());
-                }
             }
             Outcome::Lost => {
                 streak.now = 0;
                 self.score.lost += 1;
-                if in_run {
-                    self.run.done.clear();
-                    self.run.lost += 1;
-                }
             }
         }
         self.repair();
@@ -219,9 +201,9 @@ impl Tally {
         self.before.is_some()
     }
 
-    fn count(&mut self, outcome: Outcome, in_run: bool) {
+    fn count(&mut self, outcome: Outcome) {
         self.before = Some(self.streaks.clone());
-        self.streaks.count(outcome, in_run);
+        self.streaks.count(outcome);
     }
 
     fn undo(&mut self) {
@@ -232,7 +214,7 @@ impl Tally {
 
     /// The key for a match that was won or lost was pressed. Returns whether
     /// that changed anything.
-    pub fn press(&mut self, outcome: Outcome, in_run: bool, now: Instant) -> bool {
+    pub fn press(&mut self, outcome: Outcome, now: Instant) -> bool {
         if let Some((last, time)) = self.pressed {
             let passed = now.duration_since(time);
             if last == outcome && passed < TWICE {
@@ -242,18 +224,18 @@ impl Tally {
                 self.undo();
             }
         }
-        self.count(outcome, in_run);
+        self.count(outcome);
         self.pressed = Some((outcome, now));
         true
     }
 
     /// The player changed something in the settings.
-    pub fn change(&mut self, change: Change, in_run: bool) {
+    pub fn change(&mut self, change: Change) {
         self.pressed = None;
         let streaks = &mut self.streaks;
         match change {
-            Change::Won => return self.count(Outcome::Won, in_run),
-            Change::Lost => return self.count(Outcome::Lost, in_run),
+            Change::Won => return self.count(Outcome::Won),
+            Change::Lost => return self.count(Outcome::Lost),
             Change::Undo => return self.undo(),
             Change::Play(id) => {
                 if streaks.knows(&id) {
@@ -285,7 +267,7 @@ impl Tally {
                 streaks.streaks.insert(streaks.playing.clone(), streak);
             }
             Change::Score(score) => streaks.score = score,
-            Change::Run(run) => streaks.run = run,
+            Change::Without(killers) => streaks.without = killers,
         }
         self.streaks.repair();
         // Taking a match back would undo this too.
@@ -300,7 +282,7 @@ mod tests {
 
     fn playing(id: &str) -> Tally {
         let mut tally = Tally::default();
-        tally.change(Change::Play(id.into()), false);
+        tally.change(Change::Play(id.into()));
         assert_eq!(tally.streaks.playing, id);
         tally
     }
@@ -321,15 +303,14 @@ mod tests {
         let mut tally = playing("huntress");
         let start = Instant::now();
         for (index, outcome) in [Won, Won, Won, Lost, Won].into_iter().enumerate() {
-            assert!(tally.press(outcome, false, start + minutes(index as u64)));
+            assert!(tally.press(outcome, start + minutes(index as u64)));
         }
         assert_eq!(numbers(&tally), (1, 3));
         assert_eq!(tally.streaks().score, Score { won: 4, lost: 1 });
-        assert_eq!(tally.streaks().run, Run::default(), "not tried");
         // Every streak has its own numbers.
-        tally.change(Change::Play("solo".into()), false);
+        tally.change(Change::Play("solo".into()));
         assert_eq!(numbers(&tally), (0, 0));
-        tally.change(Change::Play("huntress".into()), false);
+        tally.change(Change::Play("huntress".into()));
         assert_eq!(numbers(&tally), (1, 3));
     }
 
@@ -339,19 +320,19 @@ mod tests {
         let mut now = Instant::now();
         for _ in 0..5 {
             now += minutes(10);
-            tally.press(Won, false, now);
+            tally.press(Won, now);
         }
         now += minutes(10);
-        assert!(tally.press(Lost, false, now));
+        assert!(tally.press(Lost, now));
         assert_eq!(numbers(&tally), (0, 5));
-        assert!(tally.press(Won, false, now + Duration::from_secs(4)));
+        assert!(tally.press(Won, now + Duration::from_secs(4)));
         assert_eq!(numbers(&tally), (6, 6));
         assert_eq!(tally.streaks().score, Score { won: 6, lost: 0 });
         // And back again.
-        assert!(tally.press(Lost, false, now + Duration::from_secs(8)));
+        assert!(tally.press(Lost, now + Duration::from_secs(8)));
         assert_eq!(numbers(&tally), (0, 5));
         // Later it is another match.
-        assert!(tally.press(Won, false, now + minutes(10)));
+        assert!(tally.press(Won, now + minutes(10)));
         assert_eq!(numbers(&tally), (1, 5));
         assert_eq!(tally.streaks().score, Score { won: 6, lost: 1 });
     }
@@ -360,62 +341,28 @@ mod tests {
     fn the_same_key_twice_counts_once() {
         let mut tally = playing("solo");
         let now = Instant::now();
-        assert!(tally.press(Won, false, now));
-        assert!(!tally.press(Won, false, now + TWICE / 2));
+        assert!(tally.press(Won, now));
+        assert!(!tally.press(Won, now + TWICE / 2));
         assert_eq!(numbers(&tally), (1, 1));
-        assert!(tally.press(Won, false, now + TWICE));
+        assert!(tally.press(Won, now + TWICE));
         assert_eq!(numbers(&tally), (2, 2));
-    }
-
-    #[test]
-    fn a_run_goes_through_the_killers() {
-        let mut tally = playing("trapper");
-        for id in ["trapper", "nurse", "nurse", "solo"] {
-            tally.change(Change::Play(id.into()), true);
-            tally.change(Change::Won, true);
-        }
-        let run = tally.streaks().run.clone();
-        assert_eq!((run.done.len(), run.best, run.lost), (2, 2, 0));
-        tally.change(Change::Lost, true);
-        assert_eq!(tally.streaks().run, run, "a survivor doesn't end it");
-        tally.change(Change::Play("pig".into()), true);
-        tally.change(Change::Lost, true);
-        let after = &tally.streaks().run;
-        assert_eq!((after.done.len(), after.best, after.lost), (0, 2, 1));
-        tally.change(Change::Undo, true);
-        assert_eq!(tally.streaks().run, run);
-    }
-
-    #[test]
-    fn a_killer_that_wins_is_not_left_out() {
-        let mut tally = playing("pig");
-        let without = ["pig", "hag"].map(String::from).into();
-        let run = Run {
-            without,
-            ..Run::default()
-        };
-        tally.change(Change::Run(run), true);
-        tally.change(Change::Won, true);
-        let run = &tally.streaks().run;
-        assert!(run.done.contains("pig"));
-        assert_eq!(run.without, ["hag".to_owned()].into());
     }
 
     #[test]
     fn only_the_last_match_can_be_taken_back() {
         let mut tally = playing("solo");
         assert!(!tally.can_undo());
-        tally.change(Change::Won, false);
-        tally.change(Change::Won, false);
+        tally.change(Change::Won);
+        tally.change(Change::Won);
         // Choosing the next killer first doesn't change that.
-        tally.change(Change::Play("hag".into()), false);
-        tally.change(Change::Undo, false);
+        tally.change(Change::Play("hag".into()));
+        tally.change(Change::Undo);
         assert_eq!(tally.streaks().streaks["solo"].now, 1);
         assert_eq!(tally.streaks().playing, "hag");
         assert!(!tally.can_undo());
-        tally.change(Change::Won, false);
+        tally.change(Change::Won);
         let score = Score { won: 7, lost: 7 };
-        tally.change(Change::Score(score), false);
+        tally.change(Change::Score(score));
         assert!(!tally.can_undo(), "it would undo that as well");
         assert_eq!(tally.streaks().score, score);
     }
@@ -423,16 +370,16 @@ mod tests {
     #[test]
     fn players_can_have_their_own_streaks() {
         let mut tally = Tally::default();
-        tally.change(Change::Add("  4K, no perks ".into()), false);
+        tally.change(Change::Add("  4K, no perks ".into()));
         assert_eq!(tally.streaks().playing, "own:4K, no perks");
-        tally.change(Change::Won, false);
-        tally.change(Change::Add("4K, no perks".into()), false);
+        tally.change(Change::Won);
+        tally.change(Change::Add("4K, no perks".into()));
         assert_eq!(numbers(&tally), (1, 1), "it keeps its numbers");
         for name in ["", "   "] {
-            tally.change(Change::Add(name.into()), false);
+            tally.change(Change::Add(name.into()));
         }
         assert_eq!(tally.streaks().streaks.len(), 1);
-        tally.change(Change::Remove("own:4K, no perks".into()), false);
+        tally.change(Change::Remove("own:4K, no perks".into()));
         assert_eq!(
             tally.streaks(),
             &Streaks {
@@ -441,30 +388,32 @@ mod tests {
             }
         );
         for index in 0..=MOST_OWN {
-            tally.change(Change::Add(format!("{index} {}", "я".repeat(50))), false);
+            tally.change(Change::Add(format!("{index} {}", "я".repeat(50))));
         }
         assert_eq!(tally.streaks().streaks.len(), MOST_OWN);
-        tally.change(Change::Play("own:nope".into()), false);
+        tally.change(Change::Play("own:nope".into()));
         assert_ne!(tally.streaks().playing, "own:nope");
     }
 
     #[test]
     fn numbers_stay_in_range() {
         let mut tally = playing("solo");
-        let streak = |now, best, goal| Streak { now, best, goal };
-        tally.change(Change::Streak(streak(12, 5, 50)), false);
+        let streak = |now, best, goal| Streak {
+            now,
+            best,
+            goal,
+            record: 0,
+        };
+        tally.change(Change::Streak(streak(12, 5, 50)));
         assert_eq!(tally.streaks().streaks["solo"], streak(12, 12, 50));
         let most = u16::MAX;
-        tally.change(Change::Streak(streak(most, most, most)), false);
-        tally.change(
-            Change::Score(Score {
-                won: most,
-                lost: most,
-            }),
-            false,
-        );
-        tally.change(Change::Won, false);
-        tally.change(Change::Lost, false);
+        tally.change(Change::Streak(streak(most, most, most)));
+        tally.change(Change::Score(Score {
+            won: most,
+            lost: most,
+        }));
+        tally.change(Change::Won);
+        tally.change(Change::Lost);
         let score = Score {
             won: MOST,
             lost: MOST,
@@ -479,20 +428,23 @@ mod tests {
         let path = dir.path().join("streaks.json");
         assert_eq!(Streaks::load(&path), Streaks::default());
         let mut tally = playing("skull-merchant");
-        tally.change(Change::Won, true);
-        tally.change(Change::Add("Свой".into()), true);
+        tally.change(Change::Won);
+        tally.change(Change::Add("Свой".into()));
         tally.streaks().save(&path).unwrap();
         assert_eq!(&Streaks::load(&path), tally.streaks());
 
         let odd = r#"{"playing": "nope", "streaks": {"nope": {}, "own:": {}, "pig": {"now": 3}},
-            "run": {"done": ["pig", "nope"], "without": ["pig"], "best": 900}}"#;
+            "run": {"done": ["hag"], "without": ["pig", "nope"], "best": 9}}"#;
         fs::write(&path, odd).unwrap();
         let streaks = Streaks::load(&path);
         assert_eq!(streaks.playing, "solo");
         assert_eq!(streaks.streaks.len(), 1);
         assert_eq!(streaks.streaks["pig"].best, 3);
-        assert_eq!((streaks.run.done.len(), streaks.run.without.len()), (1, 0));
-        assert_eq!(usize::from(streaks.run.best), killers::killers().len());
+        // From the panel of 0.0.3 that is gone, only this is still needed.
+        assert_eq!(streaks.without, ["pig".to_owned()].into());
+        streaks.save(&path).unwrap();
+        assert!(!fs::read_to_string(&path).unwrap().contains("run"));
+        assert_eq!(Streaks::load(&path), streaks);
 
         fs::write(&path, "{oops").unwrap();
         assert_eq!(Streaks::load(&path), Streaks::default());

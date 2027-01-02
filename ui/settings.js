@@ -1,14 +1,18 @@
 import { createDropdown } from "./dropdown.js";
+import { createDuelTab } from "./duel-tab.js";
 import { texts, timerName } from "./i18n.js";
 import { createKeyButtons } from "./keys.js";
 import { createKillers } from "./killers.js";
 import { realms, showDrawing, takeOwnPictures } from "./maps.js";
 import { createOwnPicture } from "./own-picture.js";
+import { createPagesTab } from "./pages-tab.js";
 import { createPicker } from "./picker.js";
+import { createPresets } from "./presets.js";
 import { showSlider } from "./slider.js";
 import { createStreaksTab } from "./streaks-tab.js";
 import { createTimerList, timerKey } from "./timer-list.js";
 import { createTimerScreen } from "./timer-screen.js";
+import { createUpdates } from "./updates.js";
 
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
@@ -20,6 +24,8 @@ const $$ = (selector) => document.querySelectorAll(selector);
 let state = await invoke("get_state");
 let { settings, settings_open, map, pictures, timer_places, cannot_read, settings_key_taken } = state;
 let error = settings_key_taken ? "key_taken" : null;
+/** Whether the drawer is only out of the way. Then it comes back with the same tab. */
+let comesBack = false;
 
 // Choosing the current map again clears it.
 const picker = createPicker(realms, (id) => invoke("choose_map", { map: id === map ? null : id }));
@@ -34,6 +40,7 @@ const timerScreen = createTimerScreen(
   timers.open,
 );
 const killers = createKillers((values) => change(values));
+const presets = createPresets(realms, (reshade) => change({ reshade }));
 const streaksTab = createStreaksTab({
   change: (widgets) => change({ widgets }),
   async correct(wanted) {
@@ -46,6 +53,17 @@ const streaksTab = createStreaksTab({
     render();
   },
 });
+const duelTab = createDuelTab({
+  change,
+  correct: (wanted) => invoke("change_duel", { change: wanted }),
+});
+const pagesTab = createPagesTab({
+  change: (pages) => change({ pages }),
+  reload: (page) => invoke("reload_page", { page }),
+  signIn: (page) => invoke("sign_in", { page }),
+  signOut: () => invoke("sign_out"),
+});
+const updates = createUpdates(state.version, () => invoke("open_release"));
 const keys = createKeyButtons({
   save: (name, key) => {
     const index = settings.timers.findIndex((_, place) => timerKey(place) === name);
@@ -80,17 +98,6 @@ for (const screen of screens) {
 
 const tabs = [...$$("[role=tab]")];
 
-/** Puts the violet ground under the open tab. The tabs can also change their
-    width when the words change, or with the window over a fullscreen game. */
-function markTab() {
-  const { offsetLeft, offsetWidth } = tabs.find((tab) => tab.tabIndex === 0);
-  $("#tabs").style.setProperty("--left", `${offsetLeft}px`);
-  $("#tabs").style.setProperty("--width", `${offsetWidth}px`);
-}
-
-const tabSizes = new ResizeObserver(markTab);
-for (const tab of tabs) tabSizes.observe(tab);
-
 /** Shows one tab. The others can't be reached with the keyboard then. */
 function openTab(opened) {
   language.close();
@@ -100,7 +107,6 @@ function openTab(opened) {
     tab.tabIndex = open ? 0 : -1;
     $(`#${tab.getAttribute("aria-controls")}`).inert = !open;
   }
-  markTab();
 }
 
 let shownLanguage = null;
@@ -142,6 +148,9 @@ function keyActions(t) {
     crosshair_key: { label: t.crosshairKey, chord: settings.crosshair_key },
     won_key: { label: t.won, chord: settings.won_key },
     lost_key: { label: t.lost, chord: settings.lost_key },
+    duel_clock_key: { label: t.duelClock, chord: settings.duel_clock_key },
+    duel_back_key: { label: t.duelBack, chord: settings.duel_back_key },
+    duel_swap_key: { label: t.duelSwap, chord: settings.duel_swap_key },
   };
   settings.timers.forEach((timer, index) => {
     actions[timerKey(index)] = { label: timerName(timer, t), chord: timer.key };
@@ -158,8 +167,12 @@ function render() {
   $("#timers-look").hidden = settings.timers.length === 0;
   killers.render(settings, t);
   streaksTab.render(settings, state);
+  duelTab.render(settings, state);
+  pagesTab.render(settings, state);
   keys.render(keyActions(t), t);
   language.show(settings.language);
+  presets.render(settings, state.reshade, t);
+  updates.render(t);
   $("#read-screen").checked = settings.read_screen;
   $("#only-in-game").checked = settings.only_in_game;
   $("#show-name").checked = settings.show_name;
@@ -206,7 +219,7 @@ function change(values) {
 window.addEventListener(
   "keydown",
   (event) => {
-    if (keys.press(event) || event.key !== "Escape" || language.isOpen()) return;
+    if (keys.press(event) || event.key !== "Escape" || $(".dropdown.open")) return;
     event.preventDefault();
     const searching = !$("#map-pane").inert && picker.clearSearch();
     const choosing = !$("#streaks-pane").inert && streaksTab.closePicker();
@@ -243,13 +256,13 @@ $("#quit").addEventListener("click", () => invoke("quit"));
 /** Slides the drawer in or out. The app hides the window once it is out. */
 function slide() {
   if (document.body.classList.contains("open") === settings_open) return;
-  if (settings_open) {
+  if (settings_open && !comesBack) {
     openTab(tabs[0]);
     picker.clearSearch();
     picker.reveal(map);
-    // Makes sure there is a closed drawer to start the animation from.
-    $("main").getBoundingClientRect();
   }
+  // Makes sure there is a closed drawer to start the animation from.
+  if (settings_open) $("main").getBoundingClientRect();
   document.body.classList.toggle("open", settings_open);
 }
 
@@ -259,6 +272,7 @@ await listen("state", ({ payload }) => {
   ({ settings_open, map, pictures, timer_places, cannot_read } = payload);
   render();
   slide();
+  comesBack = payload.signing_in;
   if (map !== before) picker.reveal(map);
 });
 openTab(tabs[0]);
