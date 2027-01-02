@@ -1,0 +1,33 @@
+/* The page for streams: nothing but the overlay, in the size of OBS's picture. */
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+}
+
+#screen {
+  position: absolute;
+  transform-origin: 0 0;
+  transition: opacity 0.2s;
+}
+
+/* The app was closed. */
+#screen.lost {
+  opacity: 0;
+}
+
+iframe {
+  position: absolute;
+  border: 0;
+  /* Else the browser puts white behind a page with another color scheme. */
+  color-scheme: dark;
+}
+
+/* Like GLIDE in panes.rs. */
+iframe.glides {
+  transition:
+    left 0.28s ease-out,
+    top 0.28s ease-out;
+}

@@ -6,9 +6,11 @@ mod disk;
 #[cfg(windows)]
 mod reader;
 #[cfg(windows)]
+mod sound;
+#[cfg(windows)]
 mod windows;
 #[cfg(windows)]
-pub use self::{disk::*, reader::start_reader, windows::*};
+pub use self::{disk::*, reader::start_reader, sound::listen_to_pages, windows::*};
 
 #[cfg(not(windows))]
 mod other;

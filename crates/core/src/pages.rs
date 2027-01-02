@@ -4,7 +4,7 @@
 
 use crate::{
     layout::Rect,
-    timers::FreePlace,
+    timers::{FreePlace, WHOLE},
     widgets::{beside, WIDGET_OPACITY},
 };
 use serde::{Deserialize, Serialize};
@@ -21,6 +21,8 @@ pub const PAGE_WIDTH: RangeInclusive<u16> = 100..=1920;
 pub const PAGE_HEIGHT: RangeInclusive<u16> = 30..=1080;
 /// What has to be left of the width and of the height when the player cuts a page.
 pub const LEAST_LEFT: (u16, u16) = (40, 20);
+/// YouTube's smallest player, for both sides.
+const LEAST_PLAYER: u16 = 200;
 /// Percent.
 pub const PAGE_SIZE: RangeInclusive<u8> = 20..=200;
 /// Minutes until the page is loaded again. 0 is never.
@@ -87,7 +89,13 @@ pub struct Page {
 impl Page {
     /// Where the page is, if the link leads to one.
     pub fn address(&self) -> Option<Url> {
-        address(&self.link)
+        let address = address(&self.link)?;
+        Some(youtube_player(&address).unwrap_or(address))
+    }
+
+    /// Whether it is only YouTube's player. YouTube forbids to fade or to cover it.
+    pub fn is_player(&self) -> bool {
+        address(&self.link).is_some_and(|address| youtube_player(&address).is_some())
     }
 
     fn repair(&mut self) {
@@ -101,6 +109,14 @@ impl Page {
             self.refresh = 0;
         }
         self.place = self.place.repaired();
+        if self.is_player() {
+            self.width = self.width.max(LEAST_PLAYER);
+            self.height = self.height.max(LEAST_PLAYER);
+            self.cut = Cut::default();
+            self.opacity = 100;
+            self.ground = true;
+            self.refresh = 0;
+        }
     }
 }
 
@@ -167,10 +183,103 @@ fn site(name: &str) -> &str {
     &name[(name.len() + 1).saturating_sub(length)..]
 }
 
+/// Whether this is the panel that NeatQueue made for streams. It is as wide as its
+/// numbers, at the top left of a page that is otherwise empty.
+fn is_small_panel(address: &Url) -> bool {
+    address
+        .host_str()
+        .is_some_and(|host| site(host) == "neatqueue.com")
+        && address.path().starts_with("/overlay/")
+}
+
+/// Where YouTube has the player alone for a link to a video or to a playlist.
+fn youtube_player(address: &Url) -> Option<Url> {
+    let host = address.host_str()?.trim_end_matches('.');
+    let (front, name) = host.split_once('.')?;
+    let name = match front {
+        "www" | "m" | "music" => name,
+        _ => host,
+    };
+    let value = |wanted: &str| {
+        let mut values = address.query_pairs();
+        let (_, value) = values.find(|(name, _)| name == wanted)?;
+        is_id(&value).then(|| value.into_owned())
+    };
+    let path: Vec<_> = address.path_segments()?.collect();
+    let video = match (name, &path[..]) {
+        // Code for embedding has it already, and its own choices for the player.
+        ("youtube.com" | "youtube-nocookie.com", ["embed", id, ..]) if is_id(id) => {
+            let mut address = address.clone();
+            address.set_scheme("https").ok()?;
+            address.set_host(Some(&format!("www.{name}"))).ok()?;
+            return Some(address);
+        }
+        ("youtube.com", ["watch", ..]) => value("v"),
+        ("youtube.com", ["playlist", ..]) => None,
+        ("youtube.com", ["shorts" | "live" | "v", id, ..]) | ("youtu.be", [id, ..]) => {
+            is_id(id).then(|| id.to_string())
+        }
+        _ => return None,
+    };
+    // Nobody else can open the videos that a player saved for later or liked.
+    let list = value("list").filter(|list| !["WL", "LL"].contains(&list.as_str()));
+    let id = match (&video, &list) {
+        (Some(video), _) => video,
+        (None, Some(_)) => "videoseries",
+        (None, None) => return None,
+    };
+    let mut player = Url::parse(&format!("https://www.youtube.com/embed/{id}")).ok()?;
+    if let Some(list) = list {
+        player.query_pairs_mut().append_pair("list", &list);
+    }
+    let start = value("t").or_else(|| value("start"));
+    if let Some(start) = start.and_then(|start| seconds(&start)) {
+        player
+            .query_pairs_mut()
+            .append_pair("start", &start.to_string());
+    }
+    Some(player)
+}
+
+fn is_id(text: &str) -> bool {
+    let is_part = |letter: char| letter.is_ascii_alphanumeric() || "-_".contains(letter);
+    !text.is_empty() && text.chars().all(is_part)
+}
+
+/// Reads `90`, `90s` and `1h2m3s`.
+fn seconds(text: &str) -> Option<u32> {
+    let mut sum: u32 = 0;
+    let mut number = String::new();
+    for letter in text.chars() {
+        let unit = match letter {
+            '0'..='9' => {
+                number.push(letter);
+                continue;
+            }
+            'h' => 3600,
+            'm' => 60,
+            's' => 1,
+            _ => return None,
+        };
+        let part = number.parse::<u32>().ok()?.checked_mul(unit)?;
+        sum = sum.checked_add(part)?;
+        number.clear();
+    }
+    let rest = if number.is_empty() {
+        0
+    } else {
+        number.parse().ok()?
+    };
+    sum.checked_add(rest).filter(|sum| *sum > 0)
+}
+
 /// What one window for pages has to show.
 #[derive(Clone, Debug, PartialEq)]
 pub struct WantedPage {
     pub address: Url,
+    /// Whether it is YouTube's player, which wants to know what program it is in, and
+    /// may only play while it can be seen.
+    pub is_player: bool,
     /// Where the whole page is in its window, which only shows what wasn't cut.
     pub whole: Rect,
     /// Of the page, on top of the scale of the screen.
@@ -178,6 +287,9 @@ pub struct WantedPage {
     /// Percent.
     pub opacity: u8,
     pub ground: bool,
+    /// Whether what the page shows goes to its right and to its bottom edge, for one
+    /// that is known to leave space there. All others keep their look.
+    pub ends: Option<(bool, bool)>,
     pub scroll: (u32, u32),
     /// The player can click and scroll in it. Otherwise the game gets that.
     pub clicks: bool,
@@ -197,8 +309,13 @@ impl WantedPage {
         seen: bool,
     ) -> Option<Self> {
         let refresh = Duration::from_secs(60 * u64::from(page.refresh));
+        let address = page.address()?;
+        let is_far = |share: u16| share > WHOLE / 2;
+        let ends = is_small_panel(&address).then(|| (is_far(page.place.x), is_far(page.place.y)));
         Some(Self {
-            address: page.address()?,
+            address,
+            is_player: page.is_player(),
+            ends,
             whole: placed.whole,
             zoom: placed.unit / scale,
             opacity: page.opacity,
@@ -235,8 +352,43 @@ pub(crate) struct PlacedPage {
     pub unit: f64,
 }
 
-/// `read` and `taken` are as for `place_widgets`.
-pub(crate) fn place_page(screen: Rect, read: &[Rect], taken: i32, page: &Page) -> PlacedPage {
+/// Where the settings have room to show a page. Its height follows from the width.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+pub struct Preview {
+    /// In pixels from the left upper corner of the screen.
+    pub x: i32,
+    pub y: i32,
+    pub width: i32,
+}
+
+/// Where a page goes in the settings.
+pub(crate) fn place_preview(screen: Rect, page: &Page, preview: Preview) -> PlacedPage {
+    let Cut {
+        left,
+        top,
+        right,
+        bottom,
+    } = page.cut;
+    let shown = page.width.saturating_sub(left + right).max(1);
+    let unit = f64::from(preview.width.max(1)) / f64::from(shown);
+    let pixels = |own: u16| (f64::from(own) * unit).round() as i32;
+    let whole = Rect {
+        x: -pixels(left),
+        y: -pixels(top),
+        width: pixels(page.width),
+        height: pixels(page.height),
+    };
+    let drawn = Rect {
+        x: screen.x + preview.x,
+        y: screen.y + preview.y,
+        width: preview.width.max(1),
+        height: (whole.height - pixels(top) - pixels(bottom)).max(1),
+    };
+    PlacedPage { drawn, whole, unit }
+}
+
+/// `read` is as for `place_widgets`.
+pub(crate) fn place_page(screen: Rect, read: &[Rect], page: &Page) -> PlacedPage {
     let unit = f64::from(screen.height) / 1080.0 * f64::from(page.size) / 100.0;
     let pixels = |own: u16| (f64::from(own) * unit).round() as i32;
     let [left, top, right, bottom] =
@@ -244,14 +396,12 @@ pub(crate) fn place_page(screen: Rect, read: &[Rect], taken: i32, page: &Page) -
     let whole = Rect {
         x: -left,
         y: -top,
-        width: pixels(page.width).min(screen.width - taken + left + right),
+        width: pixels(page.width).min(screen.width + left + right),
         height: pixels(page.height).min(screen.height + top + bottom),
     };
     let width = whole.width - left - right;
     let height = whole.height - top - bottom;
-    let mut drawn = beside(page.place.on(screen, width, height), screen, read);
-    // Beside the settings, so the player sees it.
-    drawn.x = drawn.x.max(screen.x + taken);
+    let drawn = beside(page.place.on(screen, width, height), screen, read);
     PlacedPage { drawn, whole, unit }
 }
 
@@ -317,6 +467,80 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_youtube_link_opens_only_the_player() {
+        let player = |link: &str| page(link).is_player().then(|| page(link).address());
+        for (link, wanted) in [
+            ("https://www.youtube.com/watch?v=aB3-_x", "aB3-_x"),
+            (
+                "youtube.com/watch?app=desktop&v=aB3&t=1h2m3s",
+                "aB3?start=3723",
+            ),
+            ("https://m.youtube.com/watch?v=aB3&t=90", "aB3?start=90"),
+            (
+                "https://music.youtube.com/watch?v=aB3&list=RD1",
+                "aB3?list=RD1",
+            ),
+            ("https://youtu.be/aB3?si=x%20y&t=90s", "aB3?start=90"),
+            ("https://youtu.be/aB3?t=99999999999", "aB3"),
+            ("https://www.youtube.com/shorts/aB3", "aB3"),
+            ("https://www.youtube.com/live/aB3?si=x", "aB3"),
+            (
+                "https://www.youtube.com/playlist?list=PL1",
+                "videoseries?list=PL1",
+            ),
+            // The list of one person.
+            ("https://www.youtube.com/watch?v=aB3&list=WL", "aB3"),
+            (
+                "http://youtube.com/embed/aB3?rel=0&mute=1",
+                "aB3?rel=0&mute=1",
+            ),
+        ] {
+            let wanted = Url::parse(&format!("https://www.youtube.com/embed/{wanted}"));
+            assert_eq!(player(link), Some(wanted.ok()), "{link}");
+        }
+        let careful = "https://www.youtube-nocookie.com/embed/aB3";
+        assert_eq!(player(careful), Some(Url::parse(careful).ok()));
+        for link in [
+            "https://www.youtube.com/",
+            "https://www.youtube.com/watch",
+            "https://www.youtube.com/watch?v=a%2F..%2Fb",
+            "https://www.youtube.com/playlist?list=WL",
+            "https://www.youtube.com/live_chat?v=aB3",
+            "https://www.youtube.com/@somebody/live",
+            "https://youtu.be/",
+            "https://youtube.com.example.com/watch?v=aB3",
+            "https://example.com/watch?v=aB3",
+        ] {
+            assert_eq!(player(link), None, "{link}");
+            assert_eq!(page(link).address(), address(link), "{link}");
+        }
+    }
+
+    #[test]
+    fn youtubes_player_is_shown_as_it_is() {
+        let changed = Page {
+            width: 100,
+            height: 30,
+            opacity: 50,
+            ground: false,
+            refresh: 5,
+            cut: Cut {
+                left: 20,
+                ..Cut::default()
+            },
+            ..page("https://youtu.be/aB3")
+        };
+        let mut pages = vec![changed];
+        repair(&mut pages);
+        let good = Page {
+            width: 200,
+            height: 200,
+            ..page("https://youtu.be/aB3")
+        };
+        assert_eq!(pages, [good]);
+    }
+
+    #[test]
     fn a_website_can_only_open_its_own_sign_in() {
         let url = |host: &str| Url::parse(&format!("https://{host}/a?b=c#d")).unwrap();
         for (one, other, same) in [
@@ -350,7 +574,7 @@ pub(crate) mod tests {
                 width: height * 16 / 9,
                 height,
             };
-            let PlacedPage { drawn, unit, .. } = place_page(screen, &[], 0, &page("example.com"));
+            let PlacedPage { drawn, unit, .. } = place_page(screen, &[], &page("example.com"));
             let share = f64::from(height) / 1080.0;
             assert!((unit - share).abs() < 1e-9);
             assert_eq!(drawn.width, (400.0 * share).round() as i32);
@@ -366,19 +590,63 @@ pub(crate) mod tests {
             width: 1920,
             height: 1080,
         };
-        let read = Spot::ALL.map(|spot| spot.area(screen));
-        for x in (0..=1000).step_by(50) {
+        let read = Spot::NEEDED.map(|spot| spot.area(screen));
+        let corner = |x: u16, width: u16| {
             let page = Page {
                 place: FreePlace { x, y: 1000 },
+                width,
                 ..page("example.com")
             };
-            let drawn = place_page(screen, &read, 0, &page).drawn;
+            place_page(screen, &read, &page).drawn
+        };
+        for x in (0..=1000).step_by(50) {
+            let drawn = corner(x, 400);
             assert!(read.iter().all(|read| !read.overlaps(drawn)), "{x}");
+        }
+        // The bottom right corner is free.
+        for width in [100, 400, 510] {
+            let drawn = corner(1000, width);
+            assert_eq!(
+                (drawn.x + drawn.width, drawn.y + drawn.height),
+                (1920, 1080)
+            );
         }
     }
 
     #[test]
-    fn a_large_page_stays_beside_the_settings() {
+    fn only_neatqueues_panel_goes_to_the_edges() {
+        let ends = |link: &str, x, y| {
+            let page = Page {
+                place: FreePlace { x, y },
+                ..page(link)
+            };
+            let screen = Rect {
+                x: 0,
+                y: 0,
+                width: 1920,
+                height: 1080,
+            };
+            let placed = place_page(screen, &[], &page);
+            WantedPage::new(&page, &placed, 1.0, false, true)
+                .unwrap()
+                .ends
+        };
+        let panel = "https://www.neatqueue.com/overlay/1/2";
+        assert_eq!(ends(panel, 1000, 1000), Some((true, true)));
+        assert_eq!(ends(panel, 1000, 0), Some((true, false)));
+        assert_eq!(
+            ends("neatqueue.com/overlay/1/2", 0, 0),
+            Some((false, false))
+        );
+        assert_eq!(ends("neatqueue.com/stats/1/2", 1000, 1000), None);
+        assert_eq!(
+            ends("neatqueue.com.example.com/overlay/1/2", 1000, 1000),
+            None
+        );
+    }
+
+    #[test]
+    fn a_large_page_stays_on_the_screen() {
         let screen = Rect {
             x: 0,
             y: 0,
@@ -391,8 +659,8 @@ pub(crate) mod tests {
             size: 200,
             ..page("example.com")
         };
-        let drawn = place_page(screen, &[], 500, &large).drawn;
-        assert_eq!((drawn.x, drawn.width, drawn.height), (500, 780, 720));
+        let drawn = place_page(screen, &[], &large).drawn;
+        assert_eq!((drawn.x, drawn.width, drawn.height), (0, 1280, 720));
     }
 
     #[test]
@@ -414,7 +682,7 @@ pub(crate) mod tests {
             width,
             height,
         };
-        let placed = place_page(screen(3840, 2160), &[], 0, &page);
+        let placed = place_page(screen(3840, 2160), &[], &page);
         assert_eq!((placed.drawn.width, placed.drawn.height), (250, 60));
         let whole = Rect {
             x: -100,
@@ -430,8 +698,48 @@ pub(crate) mod tests {
             cut: Cut { left: 1000, ..cut },
             ..page
         };
-        let placed = place_page(screen(1920, 1080), &[], 500, &wide);
+        let placed = place_page(screen(1920, 1080), &[], &wide);
         assert_eq!((placed.drawn.width, placed.whole.width), (870, 1920));
+    }
+
+    #[test]
+    fn the_settings_show_what_is_left_of_a_page() {
+        let screen = Rect {
+            x: 1920,
+            y: 0,
+            width: 1920,
+            height: 1080,
+        };
+        let page = Page {
+            cut: Cut {
+                left: 100,
+                top: 20,
+                right: 100,
+                bottom: 0,
+            },
+            size: 50,
+            ..page("example.com")
+        };
+        let room = Preview {
+            x: 1000,
+            y: 400,
+            width: 300,
+        };
+        let placed = place_preview(screen, &page, room);
+        let drawn = Rect {
+            x: 2920,
+            y: 400,
+            width: 300,
+            height: 150,
+        };
+        let whole = Rect {
+            x: -150,
+            y: -30,
+            width: 600,
+            height: 180,
+        };
+        assert_eq!((placed.drawn, placed.whole), (drawn, whole));
+        assert!((placed.unit - 1.5).abs() < 1e-9);
     }
 
     #[test]

@@ -4,6 +4,7 @@
 
 use crate::{
     layout::Rect,
+    lobby,
     maps::{self, Map, Names},
 };
 use std::{
@@ -30,10 +31,16 @@ pub enum Spot {
     Details,
     /// The bottom right corner, which has a button when a match is over.
     Button,
+    /// The name of the player's killer, below the button to cancel in the lobby.
+    Killer,
 }
 
 impl Spot {
+    /// Those that matter for a match.
     pub const ALL: [Spot; 4] = [Spot::Sign, Spot::Title, Spot::Details, Spot::Button];
+    /// Those that nothing else can stand in for. The end of a match also shows at
+    /// the bottom left.
+    pub const NEEDED: [Spot; 3] = [Spot::Sign, Spot::Title, Spot::Details];
 
     pub fn area(self, game: Rect) -> Rect {
         match self {
@@ -41,6 +48,7 @@ impl Spot {
             Spot::Title => title_area(game),
             Spot::Details => details_area(game),
             Spot::Button => button_area(game),
+            Spot::Killer => killer_area(game),
         }
     }
 
@@ -53,6 +61,7 @@ impl Spot {
             Spot::Details => 302,
             // The button's letters are small, and no larger on most screens.
             Spot::Button => 100,
+            Spot::Killer => 66,
         }
     }
 
@@ -65,9 +74,9 @@ impl Spot {
 
 /// Height the title area is brought to before reading.
 const READ_HEIGHT: i32 = 378;
-/// The longest titles, those of the police station in Russian, end at about
-/// 1380. A 16:9 screen is 1920 wide at this size.
-const WIDEST: i32 = 1536;
+/// The longest title, that of the police station in Russian, ends at 1389. A 16:9
+/// screen is 1920 wide at this size.
+pub(crate) const WIDEST: i32 = 1410;
 
 /// The part of the game window that holds the title. It is generous, because
 /// the exact spot depends on the screen shape and the game's interface scale.
@@ -100,9 +109,10 @@ fn sign_area(game: Rect) -> Rect {
 }
 
 /// The part of the game window with the last lines of the match details. They
-/// are in the middle, about a fifth of the height above the bottom.
+/// are in the middle, about a fifth of the height above the bottom. The longest
+/// one, again that of the police station, is 680 wide where the game has 1080 rows.
 fn details_area(game: Rect) -> Rect {
-    let width = (game.height * 11 / 10).min(game.width);
+    let width = (game.height * 72 / 100).min(game.width);
     Rect {
         x: game.x + (game.width - width) / 2,
         y: game.y + game.height * 78 / 100,
@@ -119,6 +129,22 @@ fn button_area(game: Rect) -> Rect {
     let width = (height * 3 + beside).min(game.width);
     Rect {
         x: game.x + game.width - width,
+        y: game.y + game.height - height,
+        width,
+        height,
+    }
+}
+
+/// The part of the game window with the name of the killer. It has room for the
+/// longest name at every menu scale, and for the two places on wide screens.
+fn killer_area(game: Rect) -> Rect {
+    let pixels = |units: i32| game.height * units / 1080;
+    let beside = (game.width - game.height * 16 / 9).max(0) / 2;
+    let right = pixels(lobby::RIGHT);
+    let width = (pixels(lobby::USUAL_WIDTH) + beside).min(game.width - right);
+    let height = pixels(66);
+    Rect {
+        x: game.x + game.width - right - width,
         y: game.y + game.height - height,
         width,
         height,
@@ -613,13 +639,13 @@ mod tests {
         };
         let area = Spot::Details.area(screen);
         let expected = Rect {
-            x: 832,
+            x: 1242,
             y: 1684,
-            width: 2376,
+            width: 1555,
             height: 302,
         };
         assert_eq!(area, expected);
-        assert_eq!(Spot::Details.read_width(area), 2376);
+        assert_eq!(Spot::Details.read_width(area), 1555);
     }
 
     #[test]
@@ -781,7 +807,7 @@ mod tests {
             Rect {
                 x: 0,
                 y: 1404,
-                width: 3072,
+                width: 2820,
                 height: 756
             }
         );
@@ -796,20 +822,20 @@ mod tests {
             Rect {
                 x: 100,
                 y: 986,
-                width: 2488,
+                width: 2320,
                 height: 504
             }
         );
         // Text keeps its shape, also where the game is narrower than the area.
-        assert_eq!(Spot::Title.read_width(title_area(wide)), 1866);
+        assert_eq!(Spot::Title.read_width(title_area(wide)), 1740);
         let narrow = Rect {
-            width: 1024,
+            width: 960,
             height: 768,
             ..screen
         };
         let area = title_area(narrow);
-        assert_eq!((area.width, area.height), (1024, 268));
-        assert_eq!(Spot::Title.read_width(area), 1444);
+        assert_eq!((area.width, area.height), (960, 268));
+        assert_eq!(Spot::Title.read_width(area), 1354);
     }
 
     #[test]

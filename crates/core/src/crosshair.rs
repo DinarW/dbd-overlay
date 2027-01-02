@@ -1,6 +1,7 @@
 //! A crosshair for killers who throw, shoot or strike from afar, and where it
-//! goes on the screen. The overlay doesn't know where the game is aiming, so it
-//! starts in the middle and the player moves it to where the hits land.
+//! goes on the screen. Where the hatchets of the Huntress land was measured. For
+//! all others, the overlay doesn't know it, so their crosshair starts in the middle
+//! and the player moves it to where the hits land.
 
 use crate::{layout::Rect, timers::Color};
 use serde::{Deserialize, Serialize};
@@ -41,6 +42,9 @@ pub enum Shape {
     Line,
     /// A dot with three marks below it, to aim higher at what is far away.
     Steps,
+    /// Where a hatchet lands, near to far, and how far to aim ahead of a survivor
+    /// who runs. It changes with the charge, see ui/landing.js. Only for the Huntress.
+    Landing,
 }
 
 impl Killer {
@@ -67,13 +71,39 @@ impl Killer {
         ]
     };
 
+    /// The one for a killer of `killers`. Those who don't aim at anything have that of
+    /// any other one.
+    pub fn of(id: &str) -> Self {
+        use Killer::*;
+        match id {
+            "huntress" => Huntress,
+            "animatronic" => Springtrap,
+            "clown" => Clown,
+            "plague" => Plague,
+            "unknown" => Unknown,
+            "krasue" => Krasue,
+            "terrifier" => Art,
+            "trickster" => Trickster,
+            "deathslinger" => Deathslinger,
+            "slasher" => Jason,
+            "singularity" => Singularity,
+            "artist" => Artist,
+            "executioner" => PyramidHead,
+            "nemesis" => Nemesis,
+            "xenomorph" => Xenomorph,
+            "dark-lord" => Dracula,
+            _ => Other,
+        }
+    }
+
     /// What suits the killer's power, as of game version 10.3.2. The settings
     /// offer the same, in ui/killers.js.
     pub fn shape(self) -> Shape {
         use Killer::*;
         match self {
+            Huntress => Shape::Landing,
             // What they throw or spit falls on its way.
-            Huntress | Springtrap | Clown | Plague | Unknown | Krasue => Shape::Steps,
+            Springtrap | Clown | Plague | Unknown | Krasue => Shape::Steps,
             // These fly straight ahead. Art has other toys too, but only his
             // handgun needs good aim.
             Art | Trickster | Deathslinger | Jason | Singularity | Other => Shape::Cross,
@@ -127,6 +157,21 @@ pub struct Crosshair {
     /// change it. Zero for killers whose crosshair can't follow.
     #[serde(default)]
     pub charge: u16,
+    /// Whether `Shape::Landing` has the marks for survivors who run.
+    #[serde(default = "yes")]
+    pub sides: bool,
+    /// The killer's field of view in the game's settings, in degrees.
+    /// `Shape::Landing` needs it.
+    #[serde(default = "widest")]
+    pub fov: u8,
+}
+
+fn yes() -> bool {
+    true
+}
+
+fn widest() -> u8 {
+    *FOV.end()
 }
 
 /// The ends of the sliders in ui/killers.js, and how far the crosshair can be
@@ -134,6 +179,8 @@ pub struct Crosshair {
 pub const CROSSHAIR_SIZE: RangeInclusive<u8> = 50..=250;
 pub const CROSSHAIR_OPACITY: RangeInclusive<u8> = 20..=100;
 pub const CHARGE: RangeInclusive<u16> = 500..=3000;
+/// The ends of the slider in the game.
+pub const FOV: RangeInclusive<u8> = 87..=103;
 pub const FARTHEST: i16 = 200;
 
 impl Crosshair {
@@ -148,6 +195,8 @@ impl Crosshair {
             y: 0,
             follows: false,
             charge: killer.charge().unwrap_or(0),
+            sides: true,
+            fov: widest(),
         }
     }
 
@@ -158,6 +207,10 @@ impl Crosshair {
         self.opacity = self.opacity.clamp(*opacity.start(), *opacity.end());
         self.x = self.x.clamp(-FARTHEST, FARTHEST);
         self.y = self.y.clamp(-FARTHEST, FARTHEST);
+        self.fov = self.fov.clamp(*FOV.start(), *FOV.end());
+        if self.shape == Shape::Landing && killer != Killer::Huntress {
+            self.shape = killer.shape();
+        }
         self.follows &= killer.charge().is_some();
         self.charge = match killer.charge() {
             // Was saved before crosshairs could follow a throw.
@@ -165,6 +218,11 @@ impl Crosshair {
             Some(_) => self.charge.clamp(*CHARGE.start(), *CHARGE.end()),
             None => 0,
         };
+    }
+
+    /// Whether it changes while the player holds a throw.
+    pub(crate) fn moves(&self) -> bool {
+        self.follows || self.shape == Shape::Landing
     }
 
     pub(crate) fn charge_time(&self) -> Duration {
@@ -190,7 +248,12 @@ impl Crosshair {
             }
         };
         let marks = if self.follows { MARKS_REACH } else { 0.0 };
-        let reach = self.shape.reach().max(marks) * unit;
+        let mut reach = self.shape.reach().max(marks) * unit;
+        if self.shape == Shape::Landing {
+            // These places don't change with the size of the marks.
+            let half = f64::from(self.fov).to_radians() / 2.0;
+            reach += FARTHEST_AHEAD * height * 8.0 / 9.0 / half.tan();
+        }
         CrosshairPlace {
             drawn: around(reach),
             window: around(reach.max(SMALLEST * height)),
@@ -210,12 +273,18 @@ impl Shape {
             Shape::Cross | Shape::Circle => 1.8,
             Shape::Line => 3.8,
             Shape::Steps => 6.4,
+            // Only the marks themselves, see `place`.
+            Shape::Landing => 2.0,
         }
     }
 }
 
 /// The same for the marks beside it that close in, before they do.
 const MARKS_REACH: f64 = 4.8;
+
+/// How far to aim ahead of a survivor who runs straight across, at most: 4 metres
+/// for every 25 that the hatchet flies.
+const FARTHEST_AHEAD: f64 = 4.0 / 25.0;
 
 /// Half of the smallest window, as a share of the screen height. Windows makes
 /// smaller ones wider, to 136 pixels at the usual scale and more at others, and
@@ -332,6 +401,40 @@ mod tests {
                 assert_eq!(CHARGE.contains(&crosshair.charge), can, "{killer:?}");
             }
         }
+    }
+
+    #[test]
+    fn only_the_huntress_has_measured_landing_places() {
+        for killer in Killer::ALL {
+            let mut crosshair = Crosshair {
+                shape: Shape::Landing,
+                fov: 0,
+                ..Crosshair::of(killer)
+            };
+            crosshair.repair(killer);
+            let may = killer == Killer::Huntress;
+            assert_eq!(crosshair.shape == Shape::Landing, may, "{killer:?}");
+            assert_eq!(crosshair.fov, 87);
+        }
+    }
+
+    #[test]
+    fn the_size_of_the_marks_does_not_move_the_landing_places() {
+        let reach = |size, fov| {
+            let crosshair = Crosshair {
+                size,
+                fov,
+                ..Crosshair::of(Killer::Huntress)
+            };
+            let place = crosshair.place(HD);
+            f64::from(place.drawn.width) / 2.0 - 2.0 * place.unit
+        };
+        // 4 metres to the side after 25 metres, seen at 103 degrees.
+        let widest = 0.16 * 960.0 / 51.5_f64.to_radians().tan();
+        for size in [50, 100, 250] {
+            assert!((reach(size, 103) - widest).abs() <= 1.0, "{size}");
+        }
+        assert!(reach(100, 87) > 1.3 * widest);
     }
 
     #[test]

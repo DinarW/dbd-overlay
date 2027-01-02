@@ -5,6 +5,10 @@ const TEXT = {
     crosshairTab: "Crosshair",
     settingsTab: "Settings",
     close: "Close",
+    help: "Show explanations",
+    on: "on",
+    off: "off",
+    yourStreaks: "Your streaks",
     map: "Current map",
     realms: "Realms",
     noMap: "No map chosen",
@@ -57,6 +61,13 @@ const TEXT = {
         "The overlay couldn't change ReShade's files. Check that the game's folder isn't protected from changes.",
     },
     version: "Version",
+    stream: "Streaming",
+    streamOn: "Show the overlay in OBS",
+    streamHint:
+      "Add a browser source in OBS with this link and the size of your picture there, for example 1920 × 1080, above your game capture, and tick “Control audio via OBS” in it. Viewers then see the map, timers, crosshair and streaks, but never these settings or other windows. Web pages need a window capture of their own.",
+    copyLink: "Copy link",
+    copied: "Copied",
+    streamFailed: "Another program uses this address. Close it, then switch this off and on again.",
     checkUpdates: "Check for updates",
     checking: "Checking…",
     upToDate: "You have the newest version.",
@@ -89,6 +100,13 @@ const TEXT = {
     noKey: "Choose a key",
     streaksTab: "Streaks",
     wrongKey: "Pressed the wrong key? Press the other one within 10 seconds, and only that counts.",
+    matchReminder: "Show these keys for 10 seconds after a match",
+    otherKillers: "Show your other killers between matches",
+    byKiller: "Switch to the killer I play",
+    streakByKiller:
+      "The overlay reads the name below the Cancel button while you search for a match. Your own streaks stay, and nothing changes in custom matches or as a survivor.",
+    crosshairByKiller:
+      "The overlay reads the name below the Cancel button while you search for a match. Killers who aren't in this list get the crosshair of “Another killer”.",
     streaksHint:
       "Choose what you want to see over the game. The overlay doesn't notice how a match went: you press a key when it is over.",
     nextMatch: "Your next match counts for",
@@ -103,6 +121,8 @@ const TEXT = {
     widgetsLook: "On the screen",
     widgetsMove:
       "Drag a panel to put it somewhere else. The lowest part of the screen stays free, because the overlay reads the map's name there.",
+    pagesMove:
+      "Drag a page to put it somewhere else, also right into the bottom right corner. The bottom left stays free, because the overlay reads the map's name there.",
     streak: "Win streak",
     streakNote: "Matches won in a row, your best and a goal",
     score: "Wins and losses",
@@ -139,7 +159,7 @@ const TEXT = {
     motion_off: "Off",
     pagesTab: "Web",
     pagesHint:
-      'Show any web page over the game, such as your stats or the song that is playing. Pages made for streams (a "browser source" in OBS) fit best.',
+      'Show any web page over the game, such as your stats, a YouTube video or the song that is playing. Pages made for streams (a "browser source" in OBS) fit best.',
     addPage: "Add a page",
     mostPages: "There is room for 4 pages.",
     pageLink: "Link to the page",
@@ -164,9 +184,10 @@ const TEXT = {
     signOut: "Sign out",
     signedIn: "You stay signed in to websites here until you sign out of all of them.",
     pageMouse:
-      "While the settings are open, you can click and scroll in the page on the screen. During the match, the game gets every click.",
+      "You can click and scroll in the page here in the settings. During the match, the game gets every click.",
     smallNeatQueue: "NeatQueue also has a small panel with your MMR, rank and today's matches.",
     showSmallNeatQueue: "Show that",
+    startVideo: "Start the video while the settings are open. In a match, your clicks go to the game.",
     duelTab: "1v1",
     duelHint:
       "Each round, both players are chased once, and the longer chase gets the point. The overlay doesn't see the chase: you start and stop the clock with a key.",
@@ -228,12 +249,24 @@ const TEXT = {
     aimHint:
       "The game doesn't tell where a throw lands. Throw at a wall, open these settings and drag the crosshair to that spot. The arrow keys move it in tiny steps.",
     toMiddle: "Back to the middle",
+    landingHint:
+      "The line shows where the hatchet lands: the wide mark is 8 metres away, the narrow one 24. At full charge, they are almost in one place. The marks beside it are for a survivor who runs straight across: put the outer mark on them. Hold the right mouse button on the small screen above to try it.",
+    runningMarks: "Marks for survivors who run",
+    fov: "Killer's field of view",
+    fovHint: "Choose the same number as in the game's settings. Otherwise the line is too high or too low.",
     followThrow: "Show only during a throw",
     followHint:
       "Hold the right mouse button: the marks beside it close in, and it changes color when the throw is at full charge. You can try it on the small screen above.",
     chargeTime: "Time to full charge",
     shape: "Shape",
-    shapes: { dot: "Dot", cross: "Cross", circle: "Circle", line: "Line", steps: "Dot with marks below" },
+    shapes: {
+      dot: "Dot",
+      cross: "Cross",
+      circle: "Circle",
+      line: "Line",
+      steps: "Dot with marks below",
+      landing: "Landing line",
+    },
     killer: "Killer",
     // \u00ad is where a long name may break.
     killers: {
@@ -283,6 +316,10 @@ const TEXT = {
     crosshairTab: "Fadenkreuz",
     settingsTab: "Einstellungen",
     close: "Schließen",
+    help: "Erklärungen zeigen",
+    on: "an",
+    off: "aus",
+    yourStreaks: "Deine Serien",
     map: "Aktuelle Karte",
     realms: "Gebiete",
     noMap: "Keine Karte ausgewählt",
@@ -335,6 +372,14 @@ const TEXT = {
         "Das Overlay konnte die Dateien von ReShade nicht ändern. Prüfe, ob der Ordner des Spiels vor Änderungen geschützt ist.",
     },
     version: "Version",
+    stream: "Streamen",
+    streamOn: "Overlay in OBS zeigen",
+    streamHint:
+      "Füge in OBS über deiner Spielaufnahme eine Browserquelle mit diesem Link und der Größe deines Bildes dort hinzu, zum Beispiel 1920 × 1080, und setze dort den Haken bei „Audio über OBS steuern“. Zuschauer sehen dann Karte, Timer, Fadenkreuz und Serien, aber nie diese Einstellungen oder andere Fenster. Webseiten brauchen eine eigene Fensteraufnahme.",
+    copyLink: "Link kopieren",
+    copied: "Kopiert",
+    streamFailed:
+      "Ein anderes Programm benutzt diese Adresse. Schließe es und schalte das hier aus und wieder ein.",
     checkUpdates: "Nach Updates suchen",
     checking: "Suche läuft…",
     upToDate: "Du hast die neueste Version.",
@@ -367,6 +412,13 @@ const TEXT = {
     noKey: "Taste wählen",
     streaksTab: "Serien",
     wrongKey: "Falsche Taste gedrückt? Drücke innerhalb von 10 Sekunden die andere, dann zählt nur die.",
+    matchReminder: "Diese Tasten nach einem Match 10 Sekunden lang zeigen",
+    otherKillers: "Zwischen den Matches deine anderen Killer zeigen",
+    byKiller: "Zu meinem Killer wechseln",
+    streakByKiller:
+      "Das Overlay liest den Namen unter dem Knopf zum Abbrechen, während du ein Match suchst. Deine eigenen Serien bleiben, und in eigenen Matches oder als Überlebender ändert sich nichts.",
+    crosshairByKiller:
+      "Das Overlay liest den Namen unter dem Knopf zum Abbrechen, während du ein Match suchst. Killer, die hier fehlen, bekommen das Fadenkreuz von „Anderer Killer“.",
     streaksHint:
       "Wähle, was du über dem Spiel sehen willst. Das Overlay merkt nicht, wie ein Match ausging: Du drückst danach eine Taste.",
     nextMatch: "Dein nächstes Match zählt für",
@@ -381,6 +433,8 @@ const TEXT = {
     widgetsLook: "Auf dem Bildschirm",
     widgetsMove:
       "Ziehe ein Feld an eine andere Stelle. Der unterste Teil des Bildschirms bleibt frei, weil das Overlay dort den Kartennamen liest.",
+    pagesMove:
+      "Ziehe eine Seite an eine andere Stelle, auch ganz in die Ecke unten rechts. Unten links bleibt frei, weil das Overlay dort den Kartennamen liest.",
     streak: "Siegesserie",
     streakNote: "Siege in Folge, dein Rekord und ein Ziel",
     score: "Siege und Niederlagen",
@@ -417,7 +471,7 @@ const TEXT = {
     motion_off: "Aus",
     pagesTab: "Web",
     pagesHint:
-      "Zeige eine beliebige Webseite über dem Spiel, zum Beispiel deine Statistik oder das laufende Lied. Am besten passen Seiten für Streams („Browserquelle“ in OBS).",
+      "Zeige eine beliebige Webseite über dem Spiel, zum Beispiel deine Statistik, ein Video von YouTube oder das laufende Lied. Am besten passen Seiten für Streams („Browserquelle“ in OBS).",
     addPage: "Seite hinzufügen",
     mostPages: "Es ist Platz für 4 Seiten.",
     pageLink: "Link zur Seite",
@@ -442,9 +496,11 @@ const TEXT = {
     signOut: "Abmelden",
     signedIn: "Du bleibst hier auf Webseiten angemeldet, bis du dich von allen abmeldest.",
     pageMouse:
-      "Solange die Einstellungen offen sind, kannst du auf dem Bildschirm in der Seite klicken und scrollen. Im Match bekommt das Spiel jeden Klick.",
+      "Hier in den Einstellungen kannst du in der Seite klicken und scrollen. Im Match bekommt das Spiel jeden Klick.",
     smallNeatQueue: "NeatQueue hat auch eine kleine Anzeige mit MMR, Rang und den Matches von heute.",
     showSmallNeatQueue: "Diese zeigen",
+    startVideo:
+      "Starte das Video, während die Einstellungen offen sind. Im Match gehen deine Klicks an das Spiel.",
     duelTab: "1v1",
     duelHint:
       "In jeder Runde wird jeder einmal gejagt, und die längere Jagd bekommt den Punkt. Das Overlay sieht die Jagd nicht: Du startest und stoppst die Uhr mit einer Taste.",
@@ -509,6 +565,12 @@ const TEXT = {
     aimHint:
       "Das Spiel verrät nicht, wo ein Wurf landet. Wirf auf eine Wand, öffne diese Einstellungen und ziehe das Fadenkreuz an die Stelle. Die Pfeiltasten bewegen es in winzigen Schritten.",
     toMiddle: "Zurück in die Mitte",
+    landingHint:
+      "Die Linie zeigt, wo das Beil landet: Der breite Strich ist 8 Meter entfernt, der schmale 24. Bei voller Aufladung liegen sie fast an einer Stelle. Die Striche daneben sind für Überlebende, die quer vorbeilaufen: Lege den äußeren Strich auf sie. Halte oben auf dem kleinen Bildschirm die rechte Maustaste, um es auszuprobieren.",
+    runningMarks: "Striche für laufende Überlebende",
+    fov: "Sichtfeld des Killers",
+    fovHint:
+      "Wähle dieselbe Zahl wie in den Einstellungen des Spiels. Sonst liegt die Linie zu hoch oder zu tief.",
     followThrow: "Nur beim Werfen zeigen",
     followHint:
       "Halte die rechte Maustaste: Die Striche daneben rücken zusammen, und bei voller Aufladung wechselt die Farbe. Du kannst es oben auf dem kleinen Bildschirm ausprobieren.",
@@ -520,6 +582,7 @@ const TEXT = {
       circle: "Kreis",
       line: "Linie",
       steps: "Punkt mit Strichen darunter",
+      landing: "Landelinie",
     },
     killer: "Killer",
     killers: {
@@ -570,6 +633,10 @@ const TEXT = {
     crosshairTab: "Прицел",
     settingsTab: "Настройки",
     close: "Закрыть",
+    help: "Показать пояснения",
+    on: "да",
+    off: "нет",
+    yourStreaks: "Твои серии",
     map: "Текущая карта",
     realms: "Локации",
     noMap: "Карта не выбрана",
@@ -621,6 +688,14 @@ const TEXT = {
       failed: "Оверлей не смог изменить файлы ReShade. Проверьте, не защищена ли папка игры от изменений.",
     },
     version: "Версия",
+    stream: "Стрим",
+    streamOn: "Показывать оверлей в OBS",
+    streamHint:
+      "Добавьте в OBS над захватом игры источник «Браузер» с этой ссылкой и размером вашего кадра, например 1920 × 1080, и включите в нём «Управление аудио через OBS». Зрители увидят карту, таймеры, прицел и серии, но не эти настройки и не другие окна. Для веб-страниц нужен отдельный захват окна.",
+    copyLink: "Скопировать ссылку",
+    copied: "Скопировано",
+    streamFailed:
+      "Этот адрес занят другой программой. Закройте её, затем выключите и снова включите этот переключатель.",
     checkUpdates: "Проверить обновления",
     checking: "Проверяем…",
     upToDate: "У вас самая новая версия.",
@@ -660,6 +735,13 @@ const TEXT = {
     noKey: "Выбрать клавишу",
     streaksTab: "Серии",
     wrongKey: "Нажали не ту клавишу? Нажмите другую в течение 10 секунд, и засчитается только она.",
+    matchReminder: "Показывать эти клавиши 10 секунд после матча",
+    otherKillers: "Показывать других убийц между матчами",
+    byKiller: "Переключаться на моего убийцу",
+    streakByKiller:
+      "Пока идёт поиск матча, оверлей читает имя под кнопкой отмены. Ваши собственные серии остаются, а в своей игре и за выжившего ничего не меняется.",
+    crosshairByKiller:
+      "Пока идёт поиск матча, оверлей читает имя под кнопкой отмены. Убийцы, которых нет в списке, получают прицел «Другой убийца».",
     streaksHint:
       "Выберите, что показывать поверх игры. Оверлей не знает, чем закончился матч: после него вы нажимаете клавишу.",
     nextMatch: "Следующий матч идёт в счёт",
@@ -674,6 +756,8 @@ const TEXT = {
     widgetsLook: "На экране",
     widgetsMove:
       "Перетащите панель в другое место. Нижняя часть экрана остаётся свободной: там оверлей считывает название карты.",
+    pagesMove:
+      "Перетащите страницу в другое место, хоть в самый правый нижний угол. Слева внизу остаётся свободное место: там оверлей считывает название карты.",
     streak: "Серия побед",
     streakNote: "Победы подряд, ваш рекорд и цель",
     score: "Победы и поражения",
@@ -710,7 +794,7 @@ const TEXT = {
     motion_off: "Выкл.",
     pagesTab: "Веб",
     pagesHint:
-      "Показывайте поверх игры любую веб-страницу, например свою статистику или песню, которая сейчас играет. Лучше всего подходят страницы для стримов («Браузер» в OBS).",
+      "Показывайте поверх игры любую веб-страницу, например свою статистику, видео с YouTube или песню, которая сейчас играет. Лучше всего подходят страницы для стримов («Браузер» в OBS).",
     addPage: "Добавить страницу",
     mostPages: "Есть место для 4 страниц.",
     pageLink: "Ссылка на страницу",
@@ -735,9 +819,10 @@ const TEXT = {
     signOut: "Выйти",
     signedIn: "Вход на сайты здесь сохраняется, пока вы не выйдете сразу со всех.",
     pageMouse:
-      "Пока настройки открыты, страницу на экране можно прокручивать и нажимать в ней. Во время матча все нажатия получает игра.",
+      "Здесь, в настройках, страницу можно прокручивать и нажимать в ней. Во время матча все нажатия получает игра.",
     smallNeatQueue: "У NeatQueue есть и маленькая панель с MMR, местом и матчами за сегодня.",
     showSmallNeatQueue: "Показать её",
+    startVideo: "Запускайте видео, пока открыты настройки. В матче клики идут в игру.",
     duelTab: "1v1",
     duelHint:
       "В каждом раунде за каждым игроком гонятся по разу, и очко получает тот, чья погоня длилась дольше. Оверлей не видит погоню: вы запускаете и останавливаете часы клавишей.",
@@ -799,12 +884,24 @@ const TEXT = {
     aimHint:
       "Игра не сообщает, куда попадёт бросок. Бросьте в стену, откройте эти настройки и перетащите прицел в это место. Стрелки на клавиатуре двигают его крошечными шагами.",
     toMiddle: "Вернуть в центр",
+    landingHint:
+      "Линия показывает, куда попадёт топорик: широкая отметка — 8 метров, узкая — 24. При полном заряде они почти в одном месте. Метки по бокам — для выживших, бегущих поперёк: наведите на них внешнюю метку. Чтобы попробовать, удерживайте правую кнопку мыши на маленьком экране выше.",
+    runningMarks: "Метки для бегущих выживших",
+    fov: "Поле зрения убийцы",
+    fovHint: "Выберите то же число, что и в настройках игры. Иначе линия будет слишком высоко или низко.",
     followThrow: "Показывать только при броске",
     followHint:
       "Удерживайте правую кнопку мыши: метки по бокам сходятся, а при полном заряде меняется цвет. Попробовать можно на маленьком экране выше.",
     chargeTime: "Время до полного заряда",
     shape: "Форма",
-    shapes: { dot: "Точка", cross: "Крест", circle: "Круг", line: "Линия", steps: "Точка с отметками ниже" },
+    shapes: {
+      dot: "Точка",
+      cross: "Крест",
+      circle: "Круг",
+      line: "Линия",
+      steps: "Точка с отметками ниже",
+      landing: "Линия попадания",
+    },
     killer: "Убийца",
     killers: {
       huntress: "Охотница",
@@ -853,6 +950,10 @@ const TEXT = {
     crosshairTab: "Mira",
     settingsTab: "Ajustes",
     close: "Fechar",
+    help: "Mostrar explicações",
+    on: "sim",
+    off: "não",
+    yourStreaks: "Suas sequências",
     map: "Mapa atual",
     realms: "Reinos",
     noMap: "Nenhum mapa escolhido",
@@ -905,6 +1006,13 @@ const TEXT = {
         "O overlay não conseguiu alterar os arquivos do ReShade. Veja se a pasta do jogo está protegida contra alterações.",
     },
     version: "Versão",
+    stream: "Transmissão",
+    streamOn: "Mostrar o overlay no OBS",
+    streamHint:
+      "No OBS, adicione acima da captura do jogo uma fonte de navegador com este link e o tamanho da sua imagem, por exemplo 1920 × 1080, e marque nela “Controlar áudio via OBS”. Quem assiste vê o mapa, os temporizadores, a mira e as sequências, mas nunca estas configurações nem outras janelas. Páginas da web precisam de uma captura de janela própria.",
+    copyLink: "Copiar link",
+    copied: "Copiado",
+    streamFailed: "Outro programa usa este endereço. Feche-o e depois desligue e ligue esta opção.",
     checkUpdates: "Procurar atualizações",
     checking: "Procurando…",
     upToDate: "Você tem a versão mais nova.",
@@ -944,6 +1052,13 @@ const TEXT = {
     noKey: "Escolher tecla",
     streaksTab: "Sequências",
     wrongKey: "Apertou a tecla errada? Aperte a outra em até 10 segundos, e só ela conta.",
+    matchReminder: "Mostrar estas teclas por 10 segundos depois da partida",
+    otherKillers: "Mostrar seus outros assassinos entre as partidas",
+    byKiller: "Mudar para o Assassino que eu jogo",
+    streakByKiller:
+      "O overlay lê o nome abaixo do botão de cancelar enquanto você procura uma partida. Suas próprias sequências ficam, e nada muda em partidas personalizadas ou como Sobrevivente.",
+    crosshairByKiller:
+      "O overlay lê o nome abaixo do botão de cancelar enquanto você procura uma partida. Assassinos que não estão na lista recebem a mira de “Outro Assassino”.",
     streaksHint:
       "Escolha o que quer ver sobre o jogo. O overlay não percebe como a partida terminou: você aperta uma tecla no fim dela.",
     nextMatch: "Sua próxima partida conta para",
@@ -958,6 +1073,8 @@ const TEXT = {
     widgetsLook: "Na tela",
     widgetsMove:
       "Arraste um painel para outro lugar. A parte de baixo da tela fica livre, porque o overlay lê ali o nome do mapa.",
+    pagesMove:
+      "Arraste uma página para outro lugar, até para o canto inferior direito. A parte inferior esquerda fica livre, porque o overlay lê ali o nome do mapa.",
     streak: "Sequência de vitórias",
     streakNote: "Vitórias seguidas, seu recorde e uma meta",
     score: "Vitórias e derrotas",
@@ -994,7 +1111,7 @@ const TEXT = {
     motion_off: "Não",
     pagesTab: "Web",
     pagesHint:
-      "Mostre qualquer página da web sobre o jogo, como suas estatísticas ou a música que está tocando. Páginas feitas para lives (“Navegador” no OBS) ficam melhores.",
+      "Mostre qualquer página da web sobre o jogo, como suas estatísticas, um vídeo do YouTube ou a música que está tocando. Páginas feitas para lives (“Navegador” no OBS) ficam melhores.",
     addPage: "Adicionar página",
     mostPages: "Há espaço para 4 páginas.",
     pageLink: "Link da página",
@@ -1019,9 +1136,10 @@ const TEXT = {
     signOut: "Sair",
     signedIn: "Você continua conectado aos sites aqui até sair de todos.",
     pageMouse:
-      "Com as configurações abertas, você pode clicar e rolar na página que está na tela. Durante a partida, todos os cliques vão para o jogo.",
+      "Aqui nas configurações, você pode clicar e rolar na página. Durante a partida, todos os cliques vão para o jogo.",
     smallNeatQueue: "O NeatQueue também tem um painel pequeno com MMR, posição e as partidas de hoje.",
     showSmallNeatQueue: "Mostrar esse",
+    startVideo: "Inicie o vídeo com as configurações abertas. Na partida, seus cliques vão para o jogo.",
     duelTab: "1v1",
     duelHint:
       "Em cada rodada, cada jogador é perseguido uma vez, e a perseguição mais longa ganha o ponto. O overlay não vê a perseguição: você inicia e para o relógio com uma tecla.",
@@ -1083,6 +1201,11 @@ const TEXT = {
     aimHint:
       "O jogo não diz onde um arremesso cai. Arremesse em uma parede, abra estes ajustes e arraste a mira até esse ponto. As setas do teclado a movem em passos minúsculos.",
     toMiddle: "Voltar ao centro",
+    landingHint:
+      "A linha mostra onde a machadinha cai: a marca larga está a 8 metros, a estreita a 24. Com carga total, elas ficam quase no mesmo ponto. As marcas ao lado são para sobreviventes que correm de lado: ponha a marca de fora sobre eles. Segure o botão direito do mouse na telinha acima para testar.",
+    runningMarks: "Marcas para sobreviventes correndo",
+    fov: "Campo de visão do Assassino",
+    fovHint: "Escolha o mesmo número das configurações do jogo. Senão, a linha fica alta ou baixa demais.",
     followThrow: "Mostrar só durante o arremesso",
     followHint:
       "Segure o botão direito do mouse: as marcas ao lado se fecham, e a cor muda quando o arremesso está com carga total. Você pode testar na telinha acima.",
@@ -1094,6 +1217,7 @@ const TEXT = {
       circle: "Círculo",
       line: "Linha",
       steps: "Ponto com traços abaixo",
+      landing: "Linha de impacto",
     },
     killer: "Assassino",
     killers: {
@@ -1143,6 +1267,10 @@ const TEXT = {
     crosshairTab: "Mira",
     settingsTab: "Ajustes",
     close: "Cerrar",
+    help: "Mostrar explicaciones",
+    on: "sí",
+    off: "no",
+    yourStreaks: "Tus rachas",
     map: "Mapa actual",
     realms: "Reinos",
     noMap: "Ningún mapa elegido",
@@ -1195,6 +1323,14 @@ const TEXT = {
         "El overlay no pudo cambiar los archivos de ReShade. Comprueba si la carpeta del juego está protegida contra cambios.",
     },
     version: "Versión",
+    stream: "Directo",
+    streamOn: "Mostrar el overlay en OBS",
+    streamHint:
+      "En OBS, añade encima de la captura del juego una fuente de navegador con este enlace y el tamaño de tu imagen, por ejemplo 1920 × 1080, y marca en ella «Controlar audio vía OBS». Los espectadores ven el mapa, los temporizadores, la mira y las rachas, pero nunca estos ajustes ni otras ventanas. Las páginas web necesitan su propia captura de ventana.",
+    copyLink: "Copiar enlace",
+    copied: "Copiado",
+    streamFailed:
+      "Otro programa usa esta dirección. Ciérralo y luego desactiva y vuelve a activar esta opción.",
     checkUpdates: "Buscar actualizaciones",
     checking: "Buscando…",
     upToDate: "Tienes la versión más nueva.",
@@ -1234,6 +1370,13 @@ const TEXT = {
     noKey: "Elegir tecla",
     streaksTab: "Rachas",
     wrongKey: "¿Te has equivocado de tecla? Pulsa la otra antes de 10 segundos y solo contará esa.",
+    matchReminder: "Mostrar estas teclas 10 segundos después de la partida",
+    otherKillers: "Mostrar tus otros asesinos entre partidas",
+    byKiller: "Cambiar al asesino que juego",
+    streakByKiller:
+      "El overlay lee el nombre debajo del botón de cancelar mientras buscas partida. Tus propias rachas se quedan, y nada cambia en partidas personalizadas ni como superviviente.",
+    crosshairByKiller:
+      "El overlay lee el nombre debajo del botón de cancelar mientras buscas partida. Los asesinos que no están en la lista reciben la mira de «Otro asesino».",
     streaksHint:
       "Elige lo que quieres ver sobre el juego. El overlay no sabe cómo acabó la partida: pulsa una tecla cuando termine.",
     nextMatch: "Tu próxima partida cuenta para",
@@ -1248,6 +1391,8 @@ const TEXT = {
     widgetsLook: "En la pantalla",
     widgetsMove:
       "Arrastra un panel a otro lugar. La parte de abajo de la pantalla queda libre, porque el overlay lee ahí el nombre del mapa.",
+    pagesMove:
+      "Arrastra una página a otro lugar, incluso a la esquina inferior derecha. La parte inferior izquierda queda libre, porque el overlay lee ahí el nombre del mapa.",
     streak: "Racha de victorias",
     streakNote: "Victorias seguidas, tu récord y una meta",
     score: "Victorias y derrotas",
@@ -1284,7 +1429,7 @@ const TEXT = {
     motion_off: "No",
     pagesTab: "Web",
     pagesHint:
-      "Muestra cualquier página web sobre el juego, como tus estadísticas o la canción que suena. Las páginas hechas para directos («Navegador» en OBS) quedan mejor.",
+      "Muestra cualquier página web sobre el juego, como tus estadísticas, un vídeo de YouTube o la canción que suena. Las páginas hechas para directos («Navegador» en OBS) quedan mejor.",
     addPage: "Añadir página",
     mostPages: "Hay sitio para 4 páginas.",
     pageLink: "Enlace de la página",
@@ -1309,9 +1454,10 @@ const TEXT = {
     signOut: "Cerrar sesión",
     signedIn: "Tu sesión en las webs sigue abierta aquí hasta que la cierres en todas.",
     pageMouse:
-      "Con los ajustes abiertos, puedes hacer clic y desplazarte en la página que está en la pantalla. Durante la partida, todos los clics van al juego.",
+      "Aquí, en los ajustes, puedes hacer clic y desplazarte en la página. Durante la partida, todos los clics van al juego.",
     smallNeatQueue: "NeatQueue también tiene un panel pequeño con MMR, puesto y las partidas de hoy.",
     showSmallNeatQueue: "Mostrar ese",
+    startVideo: "Inicia el vídeo con los ajustes abiertos. En la partida, tus clics van al juego.",
     duelTab: "1v1",
     duelHint:
       "En cada ronda persiguen una vez a cada jugador, y la persecución más larga gana el punto. El overlay no ve la persecución: inicias y paras el reloj con una tecla.",
@@ -1373,6 +1519,12 @@ const TEXT = {
     aimHint:
       "El juego no dice dónde cae un lanzamiento. Lanza a una pared, abre estos ajustes y arrastra la mira hasta ese punto. Las flechas del teclado la mueven en pasos diminutos.",
     toMiddle: "Volver al centro",
+    landingHint:
+      "La línea muestra dónde cae el hacha: la marca ancha está a 8 metros, la estrecha a 24. Con la carga completa, quedan casi en el mismo punto. Las marcas de los lados son para supervivientes que corren de lado: pon la marca exterior sobre ellos. Mantén pulsado el botón derecho del ratón arriba, en la pantalla pequeña, para probarlo.",
+    runningMarks: "Marcas para supervivientes que corren",
+    fov: "Campo de visión del asesino",
+    fovHint:
+      "Elige el mismo número que en los ajustes del juego. Si no, la línea queda demasiado alta o baja.",
     followThrow: "Mostrar solo al lanzar",
     followHint:
       "Mantén pulsado el botón derecho del ratón: las marcas de los lados se cierran, y el color cambia cuando el lanzamiento tiene la carga completa. Puedes probarlo arriba, en la pantalla pequeña.",
@@ -1384,6 +1536,7 @@ const TEXT = {
       circle: "Círculo",
       line: "Línea",
       steps: "Punto con marcas debajo",
+      landing: "Línea de impacto",
     },
     killer: "Asesino",
     killers: {
@@ -1433,6 +1586,10 @@ const TEXT = {
     crosshairTab: "Celownik",
     settingsTab: "Ustawienia",
     close: "Zamknij",
+    help: "Pokaż objaśnienia",
+    on: "tak",
+    off: "nie",
+    yourStreaks: "Twoje serie",
     map: "Obecna mapa",
     realms: "Lokacje",
     noMap: "Nie wybrano mapy",
@@ -1485,6 +1642,13 @@ const TEXT = {
         "Nakładka nie mogła zmienić plików ReShade. Sprawdź, czy folder gry nie jest chroniony przed zmianami.",
     },
     version: "Wersja",
+    stream: "Transmisja",
+    streamOn: "Pokazuj nakładkę w OBS",
+    streamHint:
+      "W OBS dodaj nad przechwytywaniem gry źródło „Przeglądarka” z tym linkiem i rozmiarem obrazu, na przykład 1920 × 1080, i zaznacz w nim „Kontroluj dźwięk przez OBS”. Widzowie zobaczą mapę, liczniki, celownik i serie, ale nigdy tych ustawień ani innych okien. Strony internetowe wymagają osobnego przechwytywania okna.",
+    copyLink: "Kopiuj link",
+    copied: "Skopiowano",
+    streamFailed: "Inny program używa tego adresu. Zamknij go, a potem wyłącz i włącz tę opcję.",
     checkUpdates: "Sprawdź aktualizacje",
     checking: "Sprawdzanie…",
     upToDate: "Masz najnowszą wersję.",
@@ -1524,6 +1688,13 @@ const TEXT = {
     noKey: "Wybierz klawisz",
     streaksTab: "Serie",
     wrongKey: "Nie ten klawisz? Naciśnij drugi w ciągu 10 sekund, a liczyć się będzie tylko on.",
+    matchReminder: "Pokazuj te klawisze przez 10 sekund po meczu",
+    otherKillers: "Pokazuj innych zabójców między meczami",
+    byKiller: "Przełączaj na mojego zabójcę",
+    streakByKiller:
+      "Gdy szukasz meczu, nakładka odczytuje nazwę pod przyciskiem anulowania. Twoje własne serie zostają, a w grze własnej i jako ocalały nic się nie zmienia.",
+    crosshairByKiller:
+      "Gdy szukasz meczu, nakładka odczytuje nazwę pod przyciskiem anulowania. Zabójcy spoza listy dostają celownik „Inny zabójca”.",
     streaksHint:
       "Wybierz, co chcesz widzieć nad grą. Nakładka nie wie, jak skończył się mecz: po meczu naciskasz klawisz.",
     nextMatch: "Następny mecz liczy się do",
@@ -1538,6 +1709,8 @@ const TEXT = {
     widgetsLook: "Na ekranie",
     widgetsMove:
       "Przeciągnij panel w inne miejsce. Dolna część ekranu pozostaje wolna, bo nakładka odczytuje tam nazwę mapy.",
+    pagesMove:
+      "Przeciągnij stronę w inne miejsce, nawet w sam prawy dolny róg. Lewy dolny róg pozostaje wolny, bo nakładka odczytuje tam nazwę mapy.",
     streak: "Seria zwycięstw",
     streakNote: "Wygrane z rzędu, rekord i cel",
     score: "Wygrane i przegrane",
@@ -1574,7 +1747,7 @@ const TEXT = {
     motion_off: "Wył.",
     pagesTab: "Web",
     pagesHint:
-      "Pokaż nad grą dowolną stronę internetową, na przykład swoje statystyki albo odtwarzany utwór. Najlepiej pasują strony do streamów („Przeglądarka” w OBS).",
+      "Pokaż nad grą dowolną stronę internetową, na przykład swoje statystyki, film z YouTube albo odtwarzany utwór. Najlepiej pasują strony do streamów („Przeglądarka” w OBS).",
     addPage: "Dodaj stronę",
     mostPages: "Jest miejsce na 4 strony.",
     pageLink: "Link do strony",
@@ -1599,9 +1772,10 @@ const TEXT = {
     signOut: "Wyloguj się",
     signedIn: "Pozostajesz tu zalogowany na stronach, dopóki nie wylogujesz się ze wszystkich.",
     pageMouse:
-      "Gdy ustawienia są otwarte, możesz klikać i przewijać stronę na ekranie. Podczas meczu każde kliknięcie trafia do gry.",
+      "Tutaj, w ustawieniach, możesz klikać i przewijać stronę. Podczas meczu każde kliknięcie trafia do gry.",
     smallNeatQueue: "NeatQueue ma też mały panel z MMR, miejscem i dzisiejszymi meczami.",
     showSmallNeatQueue: "Pokaż go",
+    startVideo: "Włącz film, gdy ustawienia są otwarte. W meczu kliknięcia trafiają do gry.",
     duelTab: "1v1",
     duelHint:
       "W każdej rundzie każdy gracz ucieka raz, a dłuższy pościg zdobywa punkt. Nakładka nie widzi pościgu: uruchamiasz i zatrzymujesz zegar klawiszem.",
@@ -1663,6 +1837,11 @@ const TEXT = {
     aimHint:
       "Gra nie mówi, gdzie trafia rzut. Rzuć w ścianę, otwórz te ustawienia i przeciągnij celownik w to miejsce. Strzałki na klawiaturze przesuwają go o maleńkie kroki.",
     toMiddle: "Wróć na środek",
+    landingHint:
+      "Linia pokazuje, gdzie trafi toporek: szeroka kreska to 8 metrów, wąska 24. Przy pełnym naładowaniu są prawie w jednym miejscu. Kreski po bokach są dla ocalałych biegnących w poprzek: nałóż na nich zewnętrzną kreskę. Aby wypróbować, przytrzymaj prawy przycisk myszy na małym ekranie powyżej.",
+    runningMarks: "Kreski dla biegnących ocalałych",
+    fov: "Pole widzenia zabójcy",
+    fovHint: "Wybierz tę samą liczbę co w ustawieniach gry. Inaczej linia będzie za wysoko albo za nisko.",
     followThrow: "Pokazuj tylko podczas rzutu",
     followHint:
       "Przytrzymaj prawy przycisk myszy: kreski po bokach zbliżają się, a przy pełnym naładowaniu zmienia się kolor. Możesz to wypróbować na małym ekranie powyżej.",
@@ -1674,6 +1853,7 @@ const TEXT = {
       circle: "Okrąg",
       line: "Linia",
       steps: "Kropka z kreskami poniżej",
+      landing: "Linia trafienia",
     },
     killer: "Zabójca",
     killers: {

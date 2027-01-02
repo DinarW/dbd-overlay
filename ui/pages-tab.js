@@ -1,5 +1,6 @@
 import { texts } from "./i18n.js";
 import { makeMovable, WHOLE } from "./movable.js";
+import { createPagePreviews } from "./page-previews.js";
 import { showSlider } from "./slider.js";
 
 const $ = (selector) => document.querySelector(selector);
@@ -8,6 +9,8 @@ const $ = (selector) => document.querySelector(selector);
 const MOST_PAGES = 4;
 const LONGEST_LINK = 2000;
 const SIDES = { width: { min: 100, max: 1920 }, height: { min: 30, max: 1080 } };
+/** YouTube's smallest player. */
+const LEAST_PLAYER = 200;
 /** What has to be left of a page that is cut. */
 const LEAST_LEFT = { width: 40, height: 20 };
 const WHOLE_PAGE = { left: 0, top: 0, right: 0, bottom: 0 };
@@ -31,6 +34,10 @@ const NEW = {
 const STATS = /^(?:https?:\/\/)?(?:www\.)?neatqueue\.com\/stats\/(\d+)\/(\d+)/;
 /** The panel that NeatQueue made for streams, for the same player. */
 const PANEL = /^(?:https?:\/\/)?(?:www\.)?neatqueue\.com\/overlay\//;
+
+/** A short video on YouTube, which is as tall as a phone. The app opens the player
+    alone for this and for all other links to videos. */
+const SHORT = /^(?:https?:\/\/)?(?:(?:www|m)\.)?youtube\.com\/shorts\//;
 
 /** Websites also offer code that shows a part of them in another page, such as a
     music player. Its address and size are all that is needed here. */
@@ -81,6 +88,7 @@ function startFor(link) {
   // The whole page is wide, and its numbers only change when it is loaded again.
   if (STATS.test(link)) return { width: 1000, height: 880, size: 60, refresh: 5 };
   if (PANEL.test(link)) return { width: 400, height: 120, size: 100, refresh: 0 };
+  if (SHORT.test(link)) return { width: 270, height: 480 };
   return {};
 }
 
@@ -108,8 +116,9 @@ function text(tag, name, values = {}) {
 }
 
 /** The tab with the web pages. `change` gets the new pages of the settings.
-    `reload` and `signIn` get the place of a page to load again, or to sign in to. */
-export function createPagesTab({ change, reload, signIn, signOut }) {
+    `reload` and `signIn` get the place of a page to load again, or to sign in to.
+    `showPreviews` gets where the pages can show in the settings. */
+export function createPagesTab({ change, reload, signIn, signOut, showPreviews }) {
   let pages = [];
   /** What the app told last. */
   let state = null;
@@ -117,6 +126,7 @@ export function createPagesTab({ change, reload, signIn, signOut }) {
 
   const cards = $("#page-cards");
   const screen = $("#page-screen");
+  const previews = createPagePreviews($("#page-previews"), showPreviews);
   const form = $("#add-page");
   const field = form.querySelector("input");
   field.maxLength = LONGEST_LINK;
@@ -172,7 +182,8 @@ export function createPagesTab({ change, reload, signIn, signOut }) {
     const input = element("input", { type: "number", ...SIDES[name] });
     input.dataset.value = name;
     input.addEventListener("change", () => {
-      const { min, max } = SIDES[name];
+      const { max } = SIDES[name];
+      const min = state.pages[index]?.is_player ? LEAST_PLAYER : SIDES[name].min;
       const wanted = Math.round(input.valueAsNumber);
       if (Number.isNaN(wanted)) input.value = pages[index][name];
       else set(index, { [name]: Math.max(min, Math.min(max, wanted)) });
@@ -280,7 +291,7 @@ export function createPagesTab({ change, reload, signIn, signOut }) {
   }
 
   function smallButton(name, run) {
-    const button = text("button", name, { type: "button", className: "small-button" });
+    const button = text("button", name, { type: "button", className: "action" });
     button.addEventListener("click", run);
     return button;
   }
@@ -311,23 +322,28 @@ export function createPagesTab({ change, reload, signIn, signOut }) {
         setLink(index, `https://neatqueue.com/overlay/${server}/${player}`);
       }),
     );
+    const video = element("p", { className: "tip" }, text("span", "startVideo"));
+    const opacity = slider(index, "opacity");
     const box = cutBox(index);
     const whole = smallButton("wholePage", () => setCut(index, pages[index], WHOLE_PAGE));
     const cuts = AXES.flatMap((axis) => [
       cutInput(index, axis, axis.near, axis.far),
       cutInput(index, axis, axis.far, axis.near),
     ]);
-    const look = element(
-      "details",
-      { name: "page-look" },
-      text("summary", "timerLook"),
-      element("div", { className: "numbers-row" }, sideInput(index, "width"), sideInput(index, "height")),
-      element("div", { className: "sliders" }, slider(index, "size"), slider(index, "opacity")),
+    const changes = [
       element("div", { className: "row" }, text("span", "cutPage"), whole),
       box,
       element("div", { className: "numbers-row cuts" }, ...cuts),
       element("label", { className: "row" }, text("span", "ground"), ground),
       refreshChoice(index),
+    ];
+    const look = element(
+      "details",
+      { name: "page-look" },
+      text("summary", "timerLook"),
+      element("div", { className: "numbers-row" }, sideInput(index, "width"), sideInput(index, "height")),
+      element("div", { className: "sliders" }, slider(index, "size"), opacity),
+      ...changes,
       element(
         "div",
         { className: "row" },
@@ -341,6 +357,7 @@ export function createPagesTab({ change, reload, signIn, signOut }) {
       { className: "options" },
       link,
       neatQueue,
+      video,
       look,
       element(
         "div",
@@ -355,7 +372,9 @@ export function createPagesTab({ change, reload, signIn, signOut }) {
       element("label", { className: "row" }, element("h4", {}, name, note), shown),
       options,
     );
-    return { node, name, note, shown, link, ground, neatQueue, look, box, whole };
+    // YouTube wants its player to be shown as it is.
+    const notForVideos = [opacity, ...changes];
+    return { node, name, note, shown, link, ground, neatQueue, video, notForVideos, look, box, whole };
   }
 
   /** A small stand-in for the page, which the settings can't show themselves. */
@@ -395,7 +414,10 @@ export function createPagesTab({ change, reload, signIn, signOut }) {
   function placeOf(index) {
     const { place } = pages[index];
     const known = state.settings.pages[index];
-    const same = (name) => JSON.stringify(known?.[name]) === JSON.stringify(pages[index][name]);
+    // The app sends the same values in another order.
+    const isSame = (one, other) =>
+      Object(one) === one ? Object.keys(one).every((key) => one[key] === other?.[key]) : one === other;
+    const same = (name) => isSame(pages[index][name], known?.[name]);
     const isNew = !["link", "place", "size", "width", "height", "cut"].every(same);
     return dragged === index || isNew ? place : (state.pages[index]?.place ?? place);
   }
@@ -415,13 +437,16 @@ export function createPagesTab({ change, reload, signIn, signOut }) {
   }
 
   function renderCard(index, t) {
-    const { node, name, note, shown, link, ground, neatQueue, box, whole } = made[index];
+    const { node, name, note, shown, link, ground, neatQueue, video, notForVideos, box, whole } = made[index];
     const page = pages[index];
     node.hidden = !page;
     if (!page) return;
     name.textContent = nameOf(page.link);
     // The app answers a moment later.
     const isKnown = state.settings.pages[index]?.link === page.link;
+    const isVideo = isKnown && state.pages[index].is_player;
+    video.hidden = !isVideo;
+    for (const choice of notForVideos) choice.hidden = isVideo;
     const said = t.pageStates[isKnown ? state.pages[index].state : "loading"];
     note.textContent = said ?? "";
     note.hidden = !said || !page.shown;
@@ -460,9 +485,16 @@ export function createPagesTab({ change, reload, signIn, signOut }) {
     small.style.setProperty("--p", `${page.size / 1080}cqh`);
     small.style.setProperty("--w", left(page, AXES[0]));
     small.style.setProperty("--h", left(page, AXES[1]));
-    small.style.opacity = page.opacity / 100;
+    small.style.opacity = state.pages[index]?.is_player ? 1 : page.opacity / 100;
     small.textContent = nameOf(page.link);
     small.setAttribute("aria-label", `${t.move}: ${small.textContent}`);
+  }
+
+  /** What page-previews.js has to know about a page. */
+  function inSettings(page) {
+    if (!page.shown) return null;
+    const [width, height] = AXES.map((axis) => sideOf(page, axis) / 1080);
+    return { name: nameOf(page.link), width, height };
   }
 
   return {
@@ -475,12 +507,15 @@ export function createPagesTab({ change, reload, signIn, signOut }) {
       const isFull = pages.length >= MOST_PAGES;
       form.hidden = isFull;
       $("#most-pages").hidden = !isFull;
-      $("#pages-look").hidden = pages.length === 0;
+      $("#pages-pane").classList.toggle("unused", pages.length === 0);
       $("#signed-in").hidden = !state.settings.signed_in;
       made.forEach((_, index) => {
         renderCard(index, t);
         renderSmall(index, t);
       });
+      if (!state.settings_open) previews.forget();
+      previews.render(pages.map(inSettings));
     },
+    watchPreviews: previews.watch,
   };
 }

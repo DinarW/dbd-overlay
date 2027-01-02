@@ -34,10 +34,20 @@ impl Position {
 }
 
 /// How long a window stays after it was closed, so its closing animation can
-/// finish. Slightly longer than `--closing` in ui/map.css, ui/timers.css and
-/// ui/settings.css.
+/// finish. Slightly longer than `--closing` in the styles of the screens.
 pub const MAP_CLOSING: Duration = Duration::from_millis(180);
-pub const DRAWER_CLOSING: Duration = Duration::from_millis(260);
+pub const SETTINGS_CLOSING: Duration = Duration::from_millis(140);
+
+/// The size of a screen for which ui/settings.css is made, without scaling.
+const SETTINGS_FOR: (f64, f64) = (1920.0, 1080.0);
+
+/// How much larger the settings are on a screen with this scale, so that they fill
+/// large screens too. Small ones have their own rules in ui/settings.css.
+pub fn settings_zoom(screen: Rect, scale: f64) -> f64 {
+    let (width, height) = SETTINGS_FOR;
+    let fits = (f64::from(screen.width) / width).min(f64::from(screen.height) / height);
+    (fits / scale).max(1.0)
+}
 
 /// A rectangle in physical pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -103,15 +113,22 @@ const CAPTION: f64 = 0.125;
 /// Limits for that space, as shares of the screen height. The name stays
 /// readable below a small map and doesn't get huge below a large one.
 const CAPTION_LIMITS: (f64, f64) = (0.028, 0.075);
-/// Room for the notice when the map is small, as a share of the screen height.
+/// Room for the name when the map is small, as a share of the screen height.
 const MIN_WIDTH: f64 = 0.36;
+
+/// Width of the window, as a share of the screen height. The notice has large words,
+/// so it is wider than most maps.
+const WINDOW_WIDTH: f64 = 0.76;
 
 /// Where the map goes.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MapPlace {
     /// The space for the map and its name.
     pub drawn: Rect,
-    /// The window, which is larger by the margin so the map can slide in.
+    /// The part of it that the map and its name fill. Most maps are wider than high.
+    pub filled: Rect,
+    /// The window, which is larger by the margin so the map can slide in, and has room
+    /// for the notice.
     pub window: Rect,
     /// One percent of the screen height, as a share of the window height.
     pub unit: f64,
@@ -120,9 +137,15 @@ pub struct MapPlace {
 }
 
 /// Where the map goes on a screen. `size` is its height in percent of the
-/// screen height. `named` leaves space for its name. `taken` is the width that
-/// the settings cover on the left.
-pub fn place_map(screen: Rect, size: u8, position: Position, named: bool, taken: i32) -> MapPlace {
+/// screen height. `named` leaves space for its name. `shape` is the width of the
+/// map divided by its height, if that is known.
+pub fn place_map(
+    screen: Rect,
+    size: u8,
+    position: Position,
+    named: bool,
+    shape: Option<f64>,
+) -> MapPlace {
     use Position::*;
     let screen_height = f64::from(screen.height);
     let share = |part: f64| (screen_height * part).round() as i32;
@@ -140,36 +163,49 @@ pub fn place_map(screen: Rect, size: u8, position: Position, named: bool, taken:
         .min(screen.width - 2 * margin);
     let (free_x, free_y) = (screen.width - width, screen.height - height);
     let x = match position {
-        TopLeft | Left | BottomLeft => taken + margin,
-        Top | Center | Bottom => (taken + free_x) / 2,
+        TopLeft | Left | BottomLeft => margin,
+        Top | Center | Bottom => free_x / 2,
         TopRight | Right | BottomRight => free_x - margin,
-    }
-    .min(free_x - margin);
-    let y = match position {
-        TopLeft | Top | TopRight => margin,
-        Left | Center | Right => free_y / 2,
-        BottomLeft | Bottom | BottomRight => free_y - margin,
     };
+    // How much of the free height is above it.
+    let above = |free: i32| match position {
+        TopLeft | Top | TopRight => 0,
+        Left | Center | Right => free / 2,
+        BottomLeft | Bottom | BottomRight => free,
+    };
+    let y = margin + above(free_y - 2 * margin);
     let drawn = Rect {
         x: screen.x + x,
         y: screen.y + y,
         width,
         height,
     };
-    let window = drawn.grown(margin);
+    // As in ui/map.css.
+    let map_height = shape.map_or(map, |shape| {
+        map.min((f64::from(map) / MAP_ASPECT / shape).round() as i32)
+    });
+    let filled = Rect {
+        y: drawn.y + above(map - map_height),
+        height: map_height + caption,
+        ..drawn
+    };
+    let around = drawn.grown(margin);
+    let wide = share(WINDOW_WIDTH).clamp(around.width, screen.width.max(around.width));
+    let window = Rect {
+        x: match position {
+            TopLeft | Left | BottomLeft => around.x,
+            Top | Center | Bottom => around.x - (wide - around.width) / 2,
+            TopRight | Right | BottomRight => around.x + around.width - wide,
+        },
+        width: wide,
+        ..around
+    };
     MapPlace {
         drawn,
+        filled,
         window,
         unit: screen_height / 100.0 / f64::from(window.height),
         caption: f64::from(caption) / f64::from(window.height),
-    }
-}
-
-/// The settings: a drawer along the left edge, never wider than half the screen.
-pub fn place_drawer(screen: Rect, width: f64) -> Rect {
-    Rect {
-        width: (width.round() as i32).min(screen.width / 2),
-        ..screen
     }
 }
 
@@ -202,7 +238,7 @@ mod tests {
 
     #[test]
     fn default_spot_is_the_top_right_corner() {
-        let place = place_map(HD, 40, Position::TopRight, false, 0);
+        let place = place_map(HD, 40, Position::TopRight, false, None);
         assert_eq!(
             place.drawn,
             Rect {
@@ -218,7 +254,7 @@ mod tests {
     #[test]
     fn the_unit_is_one_percent_of_the_screen_height() {
         for size in [15, 40, 95] {
-            let place = place_map(HD, size, Position::Top, true, 0);
+            let place = place_map(HD, size, Position::Top, true, None);
             let unit = place.unit * f64::from(place.window.height);
             assert!((unit - 10.8).abs() < 1e-9);
         }
@@ -227,7 +263,7 @@ mod tests {
     #[test]
     fn the_space_for_the_name_follows_the_map_size() {
         let caption = |size, named| {
-            let place = place_map(HD, size, Position::Top, named, 0);
+            let place = place_map(HD, size, Position::Top, named, None);
             (place.caption * f64::from(place.window.height)).round() as i32
         };
         assert_eq!([15, 40, 95].map(|size| caption(size, true)), [30, 54, 81]);
@@ -242,7 +278,7 @@ mod tests {
             width: 2560,
             height: 1440,
         };
-        let r = place_map(left, 50, Position::TopLeft, false, 0).drawn;
+        let r = place_map(left, 50, Position::TopLeft, false, None).drawn;
         assert_eq!((r.x, r.y), (-2560 + 29, -200 + 29));
     }
 
@@ -253,13 +289,12 @@ mod tests {
             height: 1920,
             ..HD
         };
-        let screens = [(HD, 0), (HD, 750), (tall, 0), (tall, 540)];
         let maps = [(15, false), (15, true), (100, false), (100, true)];
-        for (screen, taken) in screens {
+        for screen in [HD, tall] {
             for (position, (size, named)) in
                 Position::ALL.iter().flat_map(|p| maps.map(|map| (*p, map)))
             {
-                let r = place_map(screen, size, position, named, taken).window;
+                let r = place_map(screen, size, position, named, None).window;
                 assert!(r.x >= 0 && r.y >= 0, "{position:?} {r:?}");
                 assert!(right(r) <= screen.width, "{position:?} {r:?}");
                 assert!(r.y + r.height <= screen.height, "{position:?} {r:?}");
@@ -268,31 +303,49 @@ mod tests {
     }
 
     #[test]
-    fn the_map_makes_room_for_the_settings() {
-        let drawer = place_drawer(HD, 500.0);
-        assert_eq!((drawer.width, drawer.height), (500, 1080));
-        for position in Position::ALL {
-            let r = place_map(HD, 95, position, true, drawer.width).drawn;
-            assert!(!r.overlaps(drawer), "{position:?} {r:?}");
-        }
-        let beside = place_map(HD, 40, Position::TopRight, false, drawer.width);
-        assert_eq!(beside, place_map(HD, 40, Position::TopRight, false, 0));
+    fn the_settings_fill_large_screens() {
+        let zoom = |width, height, scale| {
+            let screen = Rect {
+                width,
+                height,
+                ..HD
+            };
+            settings_zoom(screen, scale)
+        };
+        assert_eq!(zoom(1920, 1080, 1.0), 1.0);
+        assert_eq!(zoom(3840, 2160, 1.0), 2.0);
+        assert_eq!(zoom(3840, 2160, 2.0), 1.0);
+        // With both, it is always as on a screen with 1080 rows.
+        assert_eq!(zoom(3840, 2160, 1.5) * 1.5, 2.0);
+        assert_eq!(zoom(3440, 1440, 1.0), 1440.0 / 1080.0);
+        // What is small stays readable.
+        assert_eq!(zoom(1920, 1080, 1.5), 1.0);
+        assert_eq!(zoom(1280, 720, 1.0), 1.0);
     }
 
     #[test]
-    fn the_drawer_leaves_half_the_screen() {
-        let small = Rect {
-            width: 900,
-            height: 600,
-            ..HD
-        };
-        assert_eq!(place_drawer(small, 500.0).width, 450);
+    fn a_wide_map_leaves_space_free() {
+        let wide = |position| place_map(HD, 30, position, true, Some(1.8));
+        for (position, y) in [
+            (Position::TopRight, 22),
+            (Position::Right, 437),
+            (Position::BottomRight, 853),
+        ] {
+            let MapPlace { drawn, filled, .. } = wide(position);
+            assert_eq!((filled.y, filled.height), (y, 164 + 41), "{position:?}");
+            assert!(drawn.holds(filled));
+        }
+        // Without a shape, and with a narrow one, it may need all of it.
+        for shape in [None, Some(0.8)] {
+            let place = place_map(HD, 30, Position::TopRight, true, shape);
+            assert_eq!(place.filled, place.drawn);
+        }
     }
 
     #[test]
     fn a_glide_starts_and_ends_exactly() {
-        let from = place_map(HD, 40, Position::TopRight, false, 0).window;
-        let to = place_map(HD, 40, Position::BottomLeft, false, 0).window;
+        let from = place_map(HD, 40, Position::TopRight, false, None).window;
+        let to = place_map(HD, 40, Position::BottomLeft, false, None).window;
         assert_eq!(glide(from, to, 0.0), from);
         assert_eq!(glide(from, to, 1.0), to);
         assert_eq!(glide(from, to, 7.0), to);

@@ -6,20 +6,22 @@ mod pages;
 mod panes;
 mod presets;
 mod records;
+mod stream;
 mod tray;
 
 use self::{
     pages::PageThread,
-    panes::{label, move_pane},
+    panes::{hide_pane, label, move_pane, raise_pages},
     presets::PresetSwitch,
+    stream::Stream,
     tray::TrayMenu,
 };
 use crate::platform::{self, ActiveWindow, Keys};
 use overlay_core::{
     keys::{KeyPress, ThrowButton},
-    layout::Rect,
+    layout::{settings_zoom, Rect},
     look::Observer,
-    overlay::{drawer, Action, Active, Overlay, Pane},
+    overlay::{Action, Active, Overlay, Pane},
     pages::MOST_PAGES,
     pictures::Pictures,
     reader::{Sighting, Spot},
@@ -97,7 +99,7 @@ fn act(app: &AppHandle, action: Action<ActiveWindow>) {
     match action {
         Action::Redraw => on_main_thread(app, redraw),
         Action::Move(way) => move_pane(app, way),
-        Action::Hide(pane) => hide(app, label(pane)),
+        Action::Hide(pane) => on_main_thread(app, move |app| hide_pane(app, pane)),
         Action::ShowSettings => on_main_thread(app, |app| place_settings(app, true)),
         Action::MoveSettings => on_main_thread(app, |app| place_settings(app, false)),
         Action::HideSettings => hide(app, SETTINGS),
@@ -110,6 +112,12 @@ fn act(app: &AppHandle, action: Action<ActiveWindow>) {
             // app is closed.
             let _ = app.state::<Parts>().save_streaks();
         }
+        // The settings are also saved there.
+        Action::SaveSettings => on_main_thread(app, |app| {
+            let parts = app.state::<Parts>();
+            let settings = parts.overlay().settings().clone();
+            let _ = settings.save(&parts.settings_file);
+        }),
         Action::Wait(time, timer) => {
             let app = app.clone();
             thread::spawn(move || {
@@ -140,11 +148,13 @@ fn redraw(app: &AppHandle) {
         act(app, action);
     }
     app.state::<PageThread>().update();
+    stream::update(app);
 }
 
 fn place_settings(app: &AppHandle, activate: bool) {
     if let (Some(window), Some((bounds, scale))) = (app.get_webview_window(SETTINGS), screen(app)) {
-        let _ = platform::show(&window, drawer(bounds, scale), activate);
+        let _ = window.set_zoom(settings_zoom(bounds, scale));
+        let _ = platform::show(&window, bounds, activate);
     }
 }
 
@@ -222,6 +232,10 @@ impl Observer for GameObserver {
         presets::update(&self.0);
     }
 
+    fn uncovered(&self, area: Rect) -> Rect {
+        self.0.state::<Parts>().overlay().uncovered(area)
+    }
+
     fn wants(&self, spot: Spot, area: Rect) -> bool {
         self.0.state::<Parts>().overlay().wants_reading(spot, area)
     }
@@ -243,8 +257,18 @@ impl Observer for GameObserver {
     }
 
     fn over(&self) {
-        tell(&self.0, Overlay::end_match);
+        tell(&self.0, |overlay| overlay.end_match(Instant::now()));
         presets::update(&self.0);
+    }
+
+    fn chose(&self, killer: &'static str) -> Sighting {
+        let mut seen = None;
+        tell(&self.0, |overlay| {
+            let (sighting, actions) = overlay.see_killer(killer, Instant::now());
+            seen = Some(sighting);
+            actions
+        });
+        seen.expect("the overlay was told")
     }
 }
 
@@ -301,6 +325,7 @@ fn setup(app: &AppHandle) -> tauri::Result<()> {
         overlay: Mutex::new(overlay),
     });
 
+    app.manage(Stream::default());
     app.manage(PageThread::start(app));
 
     for pane in Pane::ALL {
@@ -322,18 +347,23 @@ fn setup(app: &AppHandle) -> tauri::Result<()> {
 
     let handle = app.clone();
     let window = window(app, SETTINGS).build()?;
-    window.on_window_event(move |event| {
+    window.on_window_event(move |event| match event {
         // Alt+F4 closes the settings, not the app.
-        if let WindowEvent::CloseRequested { api, .. } = event {
+        WindowEvent::CloseRequested { api, .. } => {
             api.prevent_close();
             close_settings(&handle);
         }
+        // Windows put them in front of everything else just now.
+        WindowEvent::Focused(true) => on_main_thread(&handle, raise_pages),
+        _ => {}
     });
     let handle = app.clone();
     platform::on_screen_change(&window, move || tell(&handle, Overlay::screen_changed))?;
     let readable = platform::start_reader(GameObserver(app.clone()));
     app.state::<Parts>().overlay().set_readable(readable);
     records::start(app);
+    let settings = app.state::<Parts>().overlay().settings().clone();
+    stream::follow(app, &settings);
 
     // Shows a first-time player that the app is running and which keys it uses.
     open_settings(app);
@@ -376,6 +406,9 @@ pub fn run() {
             commands::change_duel,
             commands::save_picture,
             commands::remove_picture,
+            commands::look_through,
+            commands::show_previews,
+            commands::map_drawn,
             commands::reload_page,
             commands::sign_in,
             commands::sign_out,

@@ -15,8 +15,9 @@ let hello = null;
 
 function draw() {
   if (!shown) return;
-  drawCrosshair(drawing, shown.shape, shown.unit * window.innerHeight, shown.follows);
-  if (shown.throw !== null) held.play(shown, started);
+  const unit = shown.unit * window.innerHeight;
+  drawCrosshair(drawing, shown, unit);
+  if (shown.throw !== null) held.play(shown, unit, started);
 }
 
 function render({ crosshair }) {

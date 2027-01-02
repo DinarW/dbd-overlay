@@ -53,26 +53,21 @@ export function createPicker(realms, choose) {
       text ? words.includes(text) : realmIndex === openedRealm,
     );
     for (const tile of tiles) {
-      const place = shown.indexOf(tile);
-      tile.button.hidden = place < 0;
+      tile.button.hidden = !shown.includes(tile);
       tile.button.classList.toggle("alone", shown.length === 1);
-      tile.button.style.setProperty("--n", Math.min(place, 8));
       // The player's own pictures can be large, so only those in view are loaded.
-      if (place >= 0) showDrawing(tile.picture, tile.id);
+      if (!tile.button.hidden) showDrawing(tile.picture, tile.id);
     }
     realmChoices.forEach(({ row, input }, index) => {
       // Without a checked realm, any of them can be clicked to leave the search.
       input.checked = !text && index === openedRealm;
       row.classList.toggle("no-match", !shown.some(({ realmIndex }) => realmIndex === index) && !!text);
     });
-    $("#realms").classList.toggle("searching", !!text);
-    $("#realms").style.setProperty("--realm", openedRealm);
     $("#none-found").hidden = shown.length > 0;
   }
 
   /** Opens a realm and ends the search. */
   function openRealm(index) {
-    $("#tiles").style.setProperty("--from", index < openedRealm ? "-18px" : "18px");
     openedRealm = index;
     $("#find").value = "";
     $("#tiles").scrollTop = 0;
@@ -81,7 +76,6 @@ export function createPicker(realms, choose) {
   }
 
   $("#find").addEventListener("input", () => {
-    $("#tiles").style.removeProperty("--from");
     $("#tiles").scrollTop = 0;
     showTiles();
     const first = realmChoices.find(({ row }) => $("#find").value && !row.classList.contains("no-match"));

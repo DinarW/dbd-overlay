@@ -22,7 +22,7 @@ const TIMERS = [
 ];
 
 const KILLERS = [
-  ["huntress", "steps", "white"],
+  ["huntress", "landing", "white"],
   ["trickster", "cross", "violet"],
   ["artist", "line", "blue"],
 ];
@@ -66,7 +66,9 @@ function showKiller([killer, shape, color]) {
   svg.classList.add("crosshair");
   svg.dataset.color = color;
   box.append(svg, portrait(killer));
-  return [box, () => drawCrosshair(svg, shape, 8)];
+  // The landing line is as at the start of a throw.
+  const look = { shape, size: 280, sides: true, fov: 103, charge: 1900 };
+  return [box, () => drawCrosshair(svg, look, 7, 0)];
 }
 
 function showPanel([look, { playing, ...numbers }]) {

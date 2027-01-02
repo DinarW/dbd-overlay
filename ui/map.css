@@ -4,7 +4,7 @@
    map's name as a share of the same height, or 0 without a name. */
 body {
   /* Has to be shorter than MAP_CLOSING in layout.rs. */
-  --closing: 150ms;
+  --closing: 80ms;
   --p: calc(var(--unit, 0.02) * 100vh);
   --c: calc(var(--caption, 0) * 100vh);
   --space: calc(100vh - 4 * var(--p) - var(--c));
@@ -12,36 +12,52 @@ body {
   font-size: calc(1.9 * var(--p));
 }
 
+/* While leaving, nothing moves. */
 #map,
 #notice {
   position: absolute;
   margin: 0;
   opacity: 0;
   transition:
-    opacity 130ms linear,
-    transform var(--closing) ease-in;
+    opacity var(--closing) linear,
+    transform 0s var(--closing);
 }
 
-/* The map itself has to be readable at once, so it fades in much faster than
-   it moves. */
-body[data-show="map"] #map,
+/* The map has to be readable at once. Only its place still settles. */
+body[data-show="map"] #map {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 30ms linear,
+    transform 200ms var(--settle);
+}
+
 body[data-show="notice"] #notice {
   opacity: 1;
   transform: none;
   transition:
-    opacity 70ms linear,
-    transform 240ms var(--ease);
+    opacity 60ms linear,
+    transform 320ms var(--settle);
 }
 
-/* Both sit in the corner that the player chose and come in from its edge. */
+/* Both sit in the corner that the player chose and come in from its edge. --way is how
+   far, and the notice comes from farther away to be noticed. */
+#map {
+  --way: calc(1.6 * var(--p));
+}
+
+#notice {
+  --way: calc(6 * var(--p));
+}
+
 [data-x="left"] > * {
   left: calc(2 * var(--p));
-  transform: translateX(calc(-5 * var(--p)));
+  transform: translateX(calc(-1 * var(--way)));
 }
 
 [data-x="right"] > * {
   right: calc(2 * var(--p));
-  transform: translateX(calc(5 * var(--p)));
+  transform: translateX(var(--way));
 }
 
 [data-x="middle"] > * {
@@ -67,7 +83,7 @@ body[data-show="notice"] #notice {
 }
 
 [data-x="middle"][data-y="top"] > * {
-  transform: translateY(calc(-3 * var(--p)));
+  transform: translateY(calc(-1 * var(--way)));
 }
 
 [data-x="middle"][data-y="middle"] > * {
@@ -75,7 +91,7 @@ body[data-show="notice"] #notice {
 }
 
 [data-x="middle"][data-y="bottom"] > * {
-  transform: translateY(calc(3 * var(--p)));
+  transform: translateY(var(--way));
 }
 
 #map {
@@ -96,25 +112,18 @@ body[data-show="notice"] #notice {
   grid-area: 1 / 1;
   width: min(var(--space) / 1.1, var(--space) * var(--ratio));
   aspect-ratio: var(--ratio);
-  animation: appear 180ms linear;
+  animation: show 50ms linear;
 }
 
 #picture > .gone {
   position: absolute;
   top: 0;
   opacity: 0;
-  transition: opacity 180ms linear;
-}
-
-@keyframes appear {
-  from {
-    opacity: 0;
-  }
+  transition: opacity 50ms linear;
 }
 
 .plate {
-  background: rgb(27 28 50 / 93%);
-  border-radius: calc(0.9 * var(--p));
+  background: var(--plate);
 }
 
 /* The name grows with the map. --fit makes a long one smaller, but never too
@@ -122,16 +131,10 @@ body[data-show="notice"] #notice {
 figcaption {
   display: flex;
   max-width: calc(100vw - 4 * var(--p));
-  margin-top: calc(0.2 * var(--c));
-  padding: 0.4em 0.95em;
-  font-size: max(var(--fit, 1) * 0.38 * var(--c), 1.05 * var(--p));
-  font-weight: 600;
-  line-height: 1.26;
+  margin-top: calc(0.12 * var(--c));
+  padding: 0.35em 0.6em;
+  font: 600 max(var(--fit, 1) * 0.46 * var(--c), 1.3 * var(--p)) / 1 var(--words);
   white-space: nowrap;
-}
-
-figcaption[hidden] {
-  display: none;
 }
 
 /* Is cut off rather than the question behind it. */
@@ -144,7 +147,7 @@ figcaption[hidden] {
 /* The question whether the map is from the last match. */
 #old {
   flex: none;
-  color: #ffd08a;
+  color: var(--accent);
   font-weight: inherit;
 }
 
@@ -160,7 +163,6 @@ figcaption[hidden] {
   width: 100%;
   height: calc(0.35 * var(--p));
   background: var(--accent);
-  border-radius: 1vh;
   transform-origin: 0 50%;
   opacity: 0;
 }
@@ -172,11 +174,9 @@ figcaption[hidden] {
 #notice {
   display: flex;
   align-items: center;
-  gap: calc(1.5 * var(--p));
+  gap: calc(2 * var(--p));
   max-width: calc(100vw - 4 * var(--p));
-  padding: calc(1.1 * var(--p)) calc(1.8 * var(--p)) calc(1.1 * var(--p)) calc(1.3 * var(--p));
-  border-radius: calc(1.5 * var(--p));
-  box-shadow: 0 0 0 1px var(--edge);
+  padding: calc(1.5 * var(--p)) calc(2.2 * var(--p));
 }
 
 #notice-picture {
@@ -186,36 +186,33 @@ figcaption[hidden] {
   height: calc(7.8 * var(--p));
 }
 
-#notice-picture[hidden] {
-  display: none;
-}
-
 #notice p {
   margin: 0;
-  line-height: 1.3;
 }
 
 #notice-label,
 #notice-realm {
   color: var(--muted);
-  font-size: calc(1.65 * var(--p));
+  font-size: calc(1.5 * var(--p));
+  line-height: 1.3;
 }
 
 #notice-text {
-  font-size: calc(2 * var(--p));
-  font-weight: 600;
+  font: 600 calc(4 * var(--p)) / 0.95 var(--words);
 }
 
+/* The key to press. It lands after the rest, so the player sees it. */
 kbd {
   flex: none;
-  min-width: calc(4.6 * var(--p));
-  padding: calc(1 * var(--p));
-  border-radius: calc(0.9 * var(--p));
-  background: var(--accent);
-  color: var(--on-accent);
-  font: inherit;
-  font-weight: 700;
-  line-height: 1.3;
-  text-align: center;
+  color: var(--accent);
+  font: 600 calc(6.4 * var(--p)) / 1 var(--words);
   white-space: nowrap;
+}
+
+kbd.long {
+  font-size: calc(4 * var(--p));
+}
+
+body[data-show="notice"] kbd {
+  animation: land 380ms 260ms var(--hit) backwards;
 }

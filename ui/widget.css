@@ -1,50 +1,18 @@
-/* For the panels. The same parts of the font as of Onest in look.css. */
-@font-face {
-  font-family: Tektur;
-  src: url("fonts/tektur-latin-wght-normal.woff2") format("woff2");
-  font-weight: 400 900;
-}
-
-@font-face {
-  font-family: Tektur;
-  src: url("fonts/tektur-latin-ext-wght-normal.woff2") format("woff2");
-  font-weight: 400 900;
-  unicode-range: U+0100-0130, U+0132-0151, U+0154-017F, U+0218-021B, U+1E80-1E85, U+1E9E;
-}
-
-@font-face {
-  font-family: Tektur;
-  src: url("fonts/tektur-cyrillic-wght-normal.woff2") format("woff2");
-  font-weight: 400 900;
-  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
-}
-
-/* A panel with the player's streaks. Its space is --w units wide and --h high, as in
+/* A panel with the player's streaks: white words on flat black. Only what moves has the
+   color that the player chose. Its space is --w units wide and --h high, as in
    widgets.rs. --p is one unit. */
 .widget {
-  --light: color-mix(in oklab, var(--color), #fff 45%);
   --deep: var(--color);
-  --ground: color-mix(in oklab, var(--deep) 30%, #15162e);
   position: relative;
   width: calc(var(--w) * var(--p));
   height: calc(var(--h) * var(--p));
   color: #fff;
-  font-family: Tektur, "Segoe UI", system-ui, sans-serif;
-  font-size: calc(1.4 * var(--p));
-  line-height: 1.2;
+  font-family: var(--words);
+  font-size: calc(2 * var(--p));
+  line-height: 1;
   opacity: var(--opacity);
   text-align: left;
-  text-transform: uppercase;
   white-space: nowrap;
-}
-
-.widget[data-color="violet"] {
-  --light: #8ee6ff;
-  --deep: #a98bff;
-}
-
-.widget[data-color="white"] {
-  --deep: #a9adcb;
 }
 
 /* A look that is narrower than the space stands at its left on the left side of the
@@ -57,48 +25,46 @@
   transform: translateX(calc(var(--at) * -100%));
 }
 
-/* Stronger than how the parts stand in a look. */
-.widget [hidden]:not(#always) {
-  display: none;
-}
-
 .widget .title {
   position: relative;
   overflow: hidden;
   margin: 0;
-  color: #dfe0ff;
-  font-weight: 500;
-  letter-spacing: 0.02em;
-  line-height: 1.35;
+  color: rgb(255 255 255 / 72%);
+  font-size: calc(2.1 * var(--p));
+  font-weight: 600;
+  /* Room for what hangs below the line. */
+  line-height: 1.15;
   text-overflow: ellipsis;
 }
 
-/* The title makes room for the good news for a moment. */
+/* The title makes room for the good news for a moment, once the number and the bar
+   have told what happened. */
 .widget .title::after {
   position: absolute;
   inset: 0;
-  color: var(--light);
+  color: var(--deep);
   transform: translateY(110%);
-  transition: transform 320ms var(--ease);
+  transition: transform 220ms var(--settle);
   content: "";
 }
 
 .widget.new-best .title {
   color: transparent;
   text-shadow: none;
+  transition: color 0s 560ms;
 }
 
 .widget.new-best .title::after {
   transform: none;
+  transition-delay: 560ms;
   content: attr(data-text);
 }
 
 .widget .number {
   flex: none;
   display: inline-block;
-  overflow: hidden;
-  font-weight: 700;
-  line-height: 1.12;
+  font-weight: 600;
+  line-height: 0.9;
   vertical-align: bottom;
 }
 
@@ -106,62 +72,61 @@
   display: inline-block;
 }
 
-/* On the digits, because they move on their own when the number changes. */
-.widget .main > span {
-  color: transparent;
-  background: linear-gradient(#fff 30%, var(--deep));
-  background-clip: text;
-}
-
+/* Only a number that grows lands hard. */
 .widget .up {
-  animation: from-below 420ms var(--ease);
+  animation: land-big 420ms var(--hit);
+  transform-origin: 0 85%;
 }
 
 .widget .down {
-  animation: from-above 420ms var(--ease);
+  animation: fall 190ms cubic-bezier(0.3, 0, 0.8, 0.6);
 }
 
-@keyframes from-below {
+@keyframes land-big {
   from {
-    transform: translateY(100%);
+    opacity: 0;
+    transform: scale(1.7);
+  }
+
+  12% {
+    opacity: 1;
   }
 }
 
-@keyframes from-above {
+@keyframes fall {
   from {
-    transform: translateY(-100%);
+    opacity: 0;
+    transform: translateY(-45%);
   }
 }
 
 /* The dash between the matches won and lost. */
 .widget .versus::before {
-  margin: 0 0.22em;
-  color: var(--muted);
-  font-weight: 500;
+  margin: 0 0.16em;
+  color: var(--faint);
   content: "–";
 }
 
 .widget small {
-  color: #b6b8dc;
-  font-size: calc(1.25 * var(--p));
-  font-weight: 400;
-  letter-spacing: 0.02em;
+  color: var(--muted);
+  font-size: calc(1.9 * var(--p));
+  font-weight: 500;
 }
 
 .widget .fact {
   display: flex;
   align-items: baseline;
-  gap: calc(0.45 * var(--p));
+  gap: calc(0.5 * var(--p));
 }
 
 .widget .fact > b {
-  font-size: calc(1.55 * var(--p));
+  font-size: calc(2.1 * var(--p));
   font-weight: 600;
 }
 
 .widget .facts {
   display: flex;
-  gap: calc(1.2 * var(--p));
+  gap: calc(1.4 * var(--p));
 }
 
 .widget .picture > img {
@@ -172,11 +137,21 @@
   object-position: 50% 0;
 }
 
+/* The bar follows from the number, so it starts a little later. */
 .widget .bar {
-  background:
-    linear-gradient(90deg, var(--light), var(--deep)) 0 0 / calc(var(--done) * 100%) 100% no-repeat,
-    linear-gradient(90deg, rgb(255 255 255 / 18%) 70%, transparent);
-  transition: background-size 500ms var(--ease);
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(0.3 * var(--p));
+}
+
+.widget .filled {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  width: calc(var(--done) * 100%);
+  height: 100%;
+  background: var(--deep);
+  transition: width 620ms 170ms cubic-bezier(0.45, 0, 0.15, 1);
 }
 
 /* Readable over snow too. */
@@ -187,13 +162,12 @@
     0 calc(0.1 * var(--p)) calc(0.1 * var(--p)) #000;
 }
 
-.widget.clear .main > span {
-  filter: drop-shadow(0 0 calc(0.2 * var(--p)) #000);
-  text-shadow: none;
+.widget.clear :is(small, .title) {
+  color: #fff;
 }
 
-.widget.clear small {
-  color: #dcdef2;
+.widget.clear.new-best .title {
+  color: transparent;
 }
 
 .widget.still,
@@ -212,62 +186,40 @@
   display: block;
 }
 
-/* Edge: a bright edge on the left, and the ground fades out on the right. */
+.filled > .glint {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(1.6 * var(--p));
+  background: #fff;
+  animation: idle-along 3.6s linear infinite;
+}
+
+@keyframes idle-along {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(calc(var(--w) * var(--p)));
+  }
+}
+
+/* Edge: the killer, the large number, and a bar on the lower edge. */
 .face.edge {
   display: flex;
   align-items: center;
   overflow: hidden;
   width: 100%;
-  padding-left: calc(0.45 * var(--p));
 }
 
 .widget:not(.clear) > .edge {
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--ground) 93%, transparent),
-    rgb(20 21 42 / 91%) 58%,
-    rgb(20 21 42 / 82%) 88%,
-    transparent
-  );
-}
-
-.edge > .side {
-  position: absolute;
-  inset: 0 auto 0 0;
-  overflow: hidden;
-  width: calc(0.45 * var(--p));
-  background: linear-gradient(var(--light), var(--deep));
-}
-
-.edge .glint {
-  height: 45%;
-  background: linear-gradient(transparent, #fff, transparent);
-  animation: idle-fall 2.6s linear infinite;
-}
-
-@keyframes idle-fall {
-  from {
-    transform: translateY(-110%);
-  }
-
-  60%,
-  to {
-    transform: translateY(330%);
-  }
+  background: var(--plate);
 }
 
 .edge > .picture {
   flex: none;
   width: calc(7.4 * var(--p));
   height: 100%;
-}
-
-.widget:not(.clear) > .edge > .picture {
-  background: radial-gradient(
-    circle at 50% 45%,
-    color-mix(in srgb, var(--deep) 60%, transparent),
-    transparent 72%
-  );
 }
 
 .widget.moves > .edge .portrait {
@@ -284,16 +236,11 @@
 .edge > .text {
   flex: 1;
   min-width: 0;
-  padding: 0 calc(3.2 * var(--p)) calc(0.3 * var(--p)) calc(1.5 * var(--p));
+  padding: 0 calc(1.4 * var(--p)) calc(0.3 * var(--p));
 }
 
 .edge > .picture:not([hidden]) + .text {
-  padding-left: calc(0.7 * var(--p));
-}
-
-/* A long title also gets a part of the end. */
-.edge .title {
-  margin-right: calc(-1.8 * var(--p));
+  padding-left: calc(0.9 * var(--p));
 }
 
 .edge .line {
@@ -303,12 +250,13 @@
 }
 
 .edge .number {
-  font-size: calc(4.1 * var(--p));
+  font-size: calc(6.2 * var(--p));
+  line-height: 0.86;
 }
 
 /* Four digits still fit beside the rest. */
 .widget.long > .edge .number {
-  font-size: calc(3.3 * var(--p));
+  font-size: calc(4.8 * var(--p));
 }
 
 /* The small numbers stand in two rows at the end. */
@@ -316,41 +264,18 @@
   display: grid;
   grid-template-columns: auto auto;
   align-items: baseline;
-  gap: 0 calc(0.6 * var(--p));
+  gap: calc(0.1 * var(--p)) calc(0.6 * var(--p));
 }
 
 .edge .fact {
   display: contents;
 }
 
-.edge > .bar {
-  position: absolute;
-  inset: auto 0 0;
-  height: calc(0.3 * var(--p));
-}
-
-.widget.clear > .edge > .bar {
+.widget.clear .bar {
   display: none;
 }
 
-.widget .sweep {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(105deg, transparent 40%, rgb(255 255 255 / 38%) 50%, transparent 60%);
-  transform: translateX(-110%);
-}
-
-.widget.win .sweep {
-  animation: sweep 800ms ease-out;
-}
-
-@keyframes sweep {
-  to {
-    transform: translateX(110%);
-  }
-}
-
-/* Plates: the killer stands beside slanted plates. */
+/* Plates: the killer stands beside three rows, and the first one is all color. */
 .face.plates {
   display: flex;
   align-items: flex-end;
@@ -373,64 +298,46 @@
 
 .plates > .text {
   display: grid;
-  gap: calc(0.35 * var(--p));
+  gap: calc(0.25 * var(--p));
 }
 
 .plates .title {
-  max-width: calc(19 * var(--p));
-  padding-left: calc(2.2 * var(--p));
+  max-width: calc(18 * var(--p));
   color: #fff;
-  font-size: calc(1.7 * var(--p));
-  font-weight: 650;
   text-shadow: 0 0 calc(0.4 * var(--p)) #000;
 }
 
-.plates .title::after {
-  left: calc(2.2 * var(--p));
-}
-
 .plates .plate {
-  --tone: var(--light);
   position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   overflow: hidden;
-  width: calc(17 * var(--p));
+  width: calc(18 * var(--p));
   height: calc(2.9 * var(--p));
-  margin-left: calc(1.3 * var(--p));
-  padding: 0 calc(1.5 * var(--p)) 0 calc(1.6 * var(--p));
-  clip-path: polygon(calc(1 * var(--p)) 0, 100% 0, calc(100% - 1 * var(--p)) 100%, 0 100%);
-}
-
-.plates .plate + .plate {
-  --tone: var(--deep);
-  width: calc(15.5 * var(--p));
-  margin-left: calc(0.65 * var(--p));
-}
-
-.plates .plate.last {
-  --tone: color-mix(in oklab, var(--deep), #e05cff 45%);
-  margin-left: 0;
+  padding: 0 calc(0.9 * var(--p));
 }
 
 .widget:not(.clear) > .plates .plate {
-  background: linear-gradient(90deg, color-mix(in srgb, var(--tone) 62%, #15162e), rgb(20 21 42 / 90%));
+  background: var(--plate);
 }
 
-.plates .plate > small {
-  color: #eef;
-  font-weight: 600;
+.widget:not(.clear) > .plates .plate:has(.main) {
+  background: var(--deep);
+  color: var(--on-accent);
+}
+
+.widget:not(.clear) > .plates .plate:has(.main) > small {
+  color: inherit;
 }
 
 .plates .plate > :is(b, .number) {
-  font-size: calc(2.2 * var(--p));
-  font-weight: 700;
+  font-size: calc(2.7 * var(--p));
+  font-weight: 600;
 }
 
-.plates .main > span {
-  color: #fff;
-  background: none;
+.widget.clear > .plates .main {
+  color: var(--deep);
 }
 
 .plates .versus::before {
@@ -439,46 +346,15 @@
 
 .plates .glint {
   position: absolute;
-  inset: 0;
-  background: linear-gradient(105deg, transparent 42%, rgb(255 255 255 / 30%) 50%, transparent 58%);
-  animation: idle-pass 4.8s ease-in-out infinite;
+  inset: 0 auto 0 0;
+  width: calc(0.5 * var(--p));
+  background: #fff;
+  animation: idle-along 4.8s linear infinite;
 }
 
-.plates .plate + .plate .glint {
-  animation-delay: 250ms;
-}
-
-.plates .plate.last .glint {
-  animation-delay: 500ms;
-}
-
-@keyframes idle-pass {
-  from {
-    transform: translateX(-110%);
-  }
-
-  30%,
-  to {
-    transform: translateX(110%);
-  }
-}
-
-.widget.win > .plates .plate:has(.main) {
-  animation: bump 500ms var(--ease);
-}
-
-.widget.new-best > .plates .plate:has(b) {
-  animation: bump 500ms var(--ease) 150ms;
-}
-
-.widget.loss > .plates .plate:has(.versus) {
-  animation: bump 500ms var(--ease);
-}
-
-@keyframes bump {
-  30% {
-    transform: translateX(calc(1.3 * var(--p))) scale(1.04);
-  }
+.plates .plate:not(:has(.main)) .glint,
+.widget.clear > .plates .glint {
+  display: none;
 }
 
 /* Strip: one low line. */
@@ -488,11 +364,11 @@
   gap: calc(1.1 * var(--p));
   overflow: hidden;
   width: 100%;
-  padding-right: calc(1.3 * var(--p));
+  padding-right: calc(1.1 * var(--p));
 }
 
 .widget:not(.clear) > .strip {
-  background: rgb(20 21 42 / 88%);
+  background: var(--plate);
 }
 
 .strip > .picture {
@@ -500,18 +376,19 @@
   width: calc(4.4 * var(--p));
   height: 100%;
   margin-right: calc(-0.4 * var(--p));
-  background: radial-gradient(color-mix(in srgb, var(--deep) 70%, transparent), transparent 75%);
 }
 
 .strip > .title {
   flex: 1;
-  font-size: calc(1.55 * var(--p));
+  color: #fff;
+  font-size: calc(2.4 * var(--p));
 }
 
 .strip > .picture[hidden] + .title {
-  margin-left: calc(1.3 * var(--p));
+  margin-left: calc(1.1 * var(--p));
 }
 
+/* The number in the color, with dark digits. */
 .strip > .box {
   display: grid;
   flex: none;
@@ -519,8 +396,9 @@
   grid-auto-flow: column;
   min-width: calc(4.6 * var(--p));
   height: 100%;
-  padding: 0 calc(1 * var(--p));
-  background: linear-gradient(160deg, var(--light), var(--deep));
+  padding: 0 calc(0.9 * var(--p));
+  background: var(--deep);
+  color: var(--on-accent);
   text-shadow: none;
 }
 
@@ -541,63 +419,19 @@
 }
 
 .strip .fact > b {
-  font-size: calc(1.4 * var(--p));
-  line-height: 1.25;
+  font-size: calc(1.8 * var(--p));
 }
 
 .strip .fact > small {
-  font-size: calc(1.1 * var(--p));
+  font-size: calc(1.6 * var(--p));
 }
 
 .strip .number {
-  color: var(--on-accent);
-  font-size: calc(2.8 * var(--p));
+  font-size: calc(3.7 * var(--p));
 }
 
 .strip .versus::before {
   color: inherit;
-}
-
-.widget > .strip .main > span {
-  color: inherit;
-  background: none;
-  filter: none;
-}
-
-.strip > .bar {
-  position: absolute;
-  inset: auto 0 0;
-  height: calc(0.28 * var(--p));
-}
-
-.strip > .glint {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: calc(6 * var(--p));
-  height: calc(0.28 * var(--p));
-  background: linear-gradient(90deg, transparent, #fff);
-  animation: idle-along 3.6s linear infinite;
-}
-
-@keyframes idle-along {
-  from {
-    transform: translateX(-100%);
-  }
-
-  to {
-    transform: translateX(calc(var(--w) * var(--p)));
-  }
-}
-
-.widget.win > .strip > .box {
-  animation: flash 700ms ease-out;
-}
-
-@keyframes flash {
-  20% {
-    filter: brightness(1.7);
-  }
 }
 
 /* Ring: a circle around the killer, or around the number. */
@@ -623,29 +457,23 @@
 
 .ring circle {
   fill: none;
-  stroke: rgb(20 21 42 / 85%);
+  stroke: #3c3d41;
   stroke-width: 5;
 }
 
 .ring .filled {
   stroke: var(--deep);
   stroke-dasharray: calc(var(--done) * 100) 200;
-  stroke-linecap: round;
-  transition: stroke-dasharray 600ms var(--ease);
-}
-
-/* A round end would still be a dot. */
-.widget.empty > .ring .filled {
-  opacity: 0;
+  transition: stroke-dasharray 620ms 170ms cubic-bezier(0.45, 0, 0.15, 1);
 }
 
 .ring .disc {
   position: absolute;
-  inset: 7%;
+  inset: 5%;
   display: grid;
   overflow: hidden;
   place-items: center;
-  background: radial-gradient(color-mix(in oklab, var(--deep) 45%, #15162e), #14152a);
+  background: #08090b;
   border-radius: 50%;
 }
 
@@ -662,13 +490,12 @@
 
 .ring .glint::after {
   position: absolute;
-  top: calc(0.02 * var(--p));
-  left: calc(50% - 0.35 * var(--p));
-  width: calc(0.7 * var(--p));
-  height: calc(0.7 * var(--p));
+  top: calc(0.05 * var(--p));
+  left: calc(50% - 0.33 * var(--p));
+  width: calc(0.66 * var(--p));
+  height: calc(0.66 * var(--p));
   background: #fff;
   border-radius: 50%;
-  box-shadow: 0 0 calc(0.8 * var(--p)) calc(0.2 * var(--p)) var(--light);
   content: "";
 }
 
@@ -678,52 +505,31 @@
   }
 }
 
-.ring .wave {
-  position: absolute;
-  inset: 0;
-  border: calc(0.3 * var(--p)) solid var(--light);
-  border-radius: 50%;
-  opacity: 0;
-}
-
-.widget.win > .ring .wave {
-  animation: wave 900ms ease-out;
-}
-
-@keyframes wave {
-  from {
-    opacity: 1;
-  }
-
-  to {
-    opacity: 0;
-    transform: scale(1.35);
-  }
-}
-
 .ring > .text {
-  margin-left: calc(-4 * var(--p));
-  padding: calc(0.6 * var(--p)) calc(2.2 * var(--p)) calc(0.7 * var(--p)) calc(5.2 * var(--p));
+  margin-left: calc(-5.5 * var(--p));
+  padding: calc(0.7 * var(--p)) calc(1.3 * var(--p)) calc(0.7 * var(--p)) calc(6.6 * var(--p));
 }
 
 .widget:not(.clear) > .ring > .text {
-  background: linear-gradient(90deg, rgb(20 21 42 / 92%) 70%, transparent);
+  background: var(--plate);
 }
 
 .ring .title {
-  max-width: calc(13.6 * var(--p));
+  max-width: calc(14.6 * var(--p));
 }
 
 .ring .number {
-  font-size: calc(4.5 * var(--p));
+  margin-bottom: calc(0.2 * var(--p));
+  font-size: calc(5 * var(--p));
 }
 
 .ring .disc .number {
-  font-size: calc(4.1 * var(--p));
+  margin: 0;
+  font-size: calc(5.8 * var(--p));
 }
 
 .widget.long > .ring .disc .number {
-  font-size: calc(3.2 * var(--p));
+  font-size: calc(4.6 * var(--p));
 }
 
 /* Scratches: a mark for every win. */
@@ -731,25 +537,19 @@
   display: flex;
   align-items: center;
   gap: calc(1.4 * var(--p));
-  padding: 0 calc(2.2 * var(--p)) 0 calc(1.4 * var(--p));
+  padding: 0 calc(1.4 * var(--p));
 }
 
 .widget:not(.clear) > .scratches {
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgb(20 21 42 / 88%) 8%,
-    rgb(20 21 42 / 88%) 88%,
-    transparent
-  );
+  background: var(--plate);
 }
 
 .scratches .number {
-  font-size: calc(5 * var(--p));
+  font-size: calc(7.4 * var(--p));
 }
 
 .widget.long > .scratches .number {
-  font-size: calc(3 * var(--p));
+  font-size: calc(4.6 * var(--p));
 }
 
 .scratches .title {
@@ -759,7 +559,7 @@
 .scratches .marks {
   display: flex;
   gap: calc(0.7 * var(--p));
-  height: calc(4.1 * var(--p));
+  height: calc(3.9 * var(--p));
 }
 
 .scratches .marks > svg {
@@ -784,7 +584,7 @@
 }
 
 .widget.win > .scratches svg:last-child > path:last-child {
-  animation: slash 320ms cubic-bezier(0.5, 0, 0.9, 0.6);
+  animation: slash 160ms 170ms linear backwards;
 }
 
 @keyframes slash {
@@ -797,11 +597,7 @@
   }
 }
 
-.widget.loss > .scratches .number {
-  animation: flash 700ms ease-out;
-}
-
-/* Embers: a glowing number with sparks. */
+/* Embers: a large number with sparks. */
 .face.embers {
   display: grid;
   align-content: center;
@@ -810,42 +606,20 @@
 }
 
 .widget:not(.clear) > .embers {
-  background: radial-gradient(60% 60%, rgb(20 21 42 / 90%) 55%, transparent);
+  background: var(--plate);
 }
 
 .embers > .title {
   max-width: calc(20 * var(--p));
-  color: #fff;
-  font-size: calc(1.6 * var(--p));
-  font-weight: 650;
 }
 
 .embers > .number {
-  padding: 0 calc(0.5 * var(--p));
-  font-size: calc(5.8 * var(--p));
-  font-weight: 800;
+  font-size: calc(7.4 * var(--p));
+  line-height: 0.86;
 }
 
-.embers > .number > span {
-  background:
-    linear-gradient(#fff 8%, var(--light) 38%, var(--deep) 62%, #fff 92%, var(--light)) 0 0 / 100% 220%;
-  background-clip: text;
-}
-
-.widget.moves > .embers > .number > span {
-  animation: idle-burn 2.4s linear infinite;
-}
-
-.widget.moves > .embers > .number > .up {
-  animation:
-    from-below 420ms var(--ease),
-    idle-burn 2.4s linear infinite;
-}
-
-@keyframes idle-burn {
-  to {
-    background-position: 0 -220%;
-  }
+.embers .up {
+  transform-origin: 50% 85%;
 }
 
 .embers > .sparks {
@@ -860,8 +634,7 @@
   display: none;
   width: calc(var(--size) * var(--p));
   height: calc(var(--size) * var(--p));
-  background: var(--light);
-  border-radius: 50%;
+  background: var(--deep);
   opacity: 0;
 }
 
@@ -882,16 +655,6 @@
   }
 }
 
-.widget.win > .embers > .number {
-  animation: flare 700ms ease-out;
-}
-
-@keyframes flare {
-  25% {
-    transform: scale(1.18);
-  }
-}
-
 /* Line: only the words and the numbers. */
 .face.line {
   display: flex;
@@ -901,18 +664,21 @@
 }
 
 .widget:not(.clear) > .line {
-  padding: 0 calc(1.3 * var(--p));
-  background: rgb(20 21 42 / 80%);
+  padding: 0 calc(1.1 * var(--p));
+  background: var(--plate);
 }
 
 .line > .title {
   color: #fff;
-  font-size: calc(2 * var(--p));
-  font-weight: 600;
+  font-size: calc(2.7 * var(--p));
 }
 
 .line > .number {
-  font-size: calc(2.7 * var(--p));
+  font-size: calc(3.5 * var(--p));
+}
+
+.line > .main {
+  color: var(--deep);
 }
 
 .line > .fact {
@@ -923,26 +689,12 @@
   margin-left: calc(-1 * var(--p));
 }
 
-.widget > .line > .main > span {
-  color: var(--color);
-  background: none;
+.widget.moves > .line > .main {
+  animation: idle-glow 3.2s ease-in-out infinite;
 }
 
-.widget.moves:not(.new-best) > .line > .title {
-  color: transparent;
-  background: linear-gradient(100deg, #fff 40%, var(--deep) 50%, #fff 60%) 100% 0 / 300% 100%;
-  background-clip: text;
-  animation: idle-shine 5s linear infinite;
-}
-
-.widget.moves.clear:not(.new-best) > .line > .title {
-  filter: drop-shadow(0 0 calc(0.15 * var(--p)) #000) drop-shadow(0 0 calc(0.25 * var(--p)) #000);
-  text-shadow: none;
-}
-
-@keyframes idle-shine {
-  50%,
-  to {
-    background-position: 0 0;
+@keyframes idle-glow {
+  50% {
+    color: #fff;
   }
 }

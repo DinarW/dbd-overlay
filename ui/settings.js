@@ -8,8 +8,11 @@ import { createOwnPicture } from "./own-picture.js";
 import { createPagesTab } from "./pages-tab.js";
 import { createPicker } from "./picker.js";
 import { createPresets } from "./presets.js";
+import { createSeeThrough } from "./see-through.js";
 import { showSlider } from "./slider.js";
 import { createStreaksTab } from "./streaks-tab.js";
+import { createStreamCard } from "./stream-card.js";
+import { createTabs } from "./tabs.js";
 import { createTimerList, timerKey } from "./timer-list.js";
 import { createTimerScreen } from "./timer-screen.js";
 import { createUpdates } from "./updates.js";
@@ -20,11 +23,14 @@ const { listen } = window.__TAURI__.event;
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => document.querySelectorAll(selector);
 
+/** Whether there is a second column, see settings.css. */
+const wide = matchMedia("(width >= 1100px)");
+
 /** What the app told last. */
 let state = await invoke("get_state");
 let { settings, settings_open, map, pictures, timer_places, cannot_read, settings_key_taken } = state;
 let error = settings_key_taken ? "key_taken" : null;
-/** Whether the drawer is only out of the way. Then it comes back with the same tab. */
+/** Whether the settings are only out of the way. Then they come back with the same tab. */
 let comesBack = false;
 
 // Choosing the current map again clears it.
@@ -62,7 +68,9 @@ const pagesTab = createPagesTab({
   reload: (page) => invoke("reload_page", { page }),
   signIn: (page) => invoke("sign_in", { page }),
   signOut: () => invoke("sign_out"),
+  showPreviews: (previews) => invoke("show_previews", { previews }),
 });
+const streamCard = createStreamCard((stream) => change({ stream }));
 const updates = createUpdates(state.version, () => invoke("open_release"));
 const keys = createKeyButtons({
   save: (name, key) => {
@@ -96,18 +104,11 @@ for (const screen of screens) {
   screen.style.setProperty("--screen", window.screen.width / window.screen.height);
 }
 
-const tabs = [...$$("[role=tab]")];
-
-/** Shows one tab. The others can't be reached with the keyboard then. */
-function openTab(opened) {
+const tabs = createTabs(() => {
   language.close();
-  for (const tab of tabs) {
-    const open = tab === opened;
-    tab.setAttribute("aria-selected", open);
-    tab.tabIndex = open ? 0 : -1;
-    $(`#${tab.getAttribute("aria-controls")}`).inert = !open;
-  }
-}
+  pagesTab.watchPreviews();
+});
+const seeThrough = createSeeThrough((holds) => invoke("look_through", { holds }));
 
 let shownLanguage = null;
 
@@ -116,6 +117,10 @@ function translate(t) {
   shownLanguage = settings.language;
   document.documentElement.lang = settings.language;
   for (const node of $$("[data-text]")) node.textContent = t[node.dataset.text];
+  // The switches say it. CSS needs the words in quotation marks.
+  for (const word of ["on", "off"]) {
+    document.documentElement.style.setProperty(`--${word}`, JSON.stringify(t[word]));
+  }
   for (const node of $$("[data-label]")) node.setAttribute("aria-label", t[node.dataset.label]);
   for (const node of $$("#position input")) {
     node.title = t.positions[node.value];
@@ -139,6 +144,12 @@ function renderMap(t) {
   $("#map-picture").hidden = !current;
   for (const box of $$("#map-picture, .small-map")) showDrawing(box, current?.id ?? null);
 }
+
+/** The switches that need the killer's name in the lobby. */
+const byKiller = [
+  ["#streak-by-killer", "streak_by_killer"],
+  ["#crosshair-by-killer", "crosshair_by_killer"],
+];
 
 /** What each key button is for. */
 function keyActions(t) {
@@ -164,7 +175,7 @@ function render() {
   renderMap(t);
   timers.render(settings, t);
   timerScreen.render(settings, timer_places, t);
-  $("#timers-look").hidden = settings.timers.length === 0;
+  $("#timers-pane").classList.toggle("unused", settings.timers.length === 0);
   killers.render(settings, t);
   streaksTab.render(settings, state);
   duelTab.render(settings, state);
@@ -172,11 +183,18 @@ function render() {
   keys.render(keyActions(t), t);
   language.show(settings.language);
   presets.render(settings, state.reshade, t);
+  streamCard.render(settings, state, t);
   updates.render(t);
   $("#read-screen").checked = settings.read_screen;
   $("#only-in-game").checked = settings.only_in_game;
   $("#show-name").checked = settings.show_name;
   $("#timer-seconds").checked = settings.timer_seconds;
+  $("#match-reminder").checked = settings.match_reminder;
+  $("#other-killers").checked = settings.other_killers;
+  for (const [id, name] of byKiller) {
+    $(id).checked = settings[name];
+    $(id).disabled = !settings.read_screen;
+  }
   for (const name of ["opacity", "size"]) {
     showSlider($(`#${name}`), settings[name]);
     for (const screen of screens) screen.style.setProperty(`--${name}`, settings[name] / 100);
@@ -233,14 +251,6 @@ document.addEventListener("paste", (event) => {
 });
 document.addEventListener("contextmenu", (event) => event.preventDefault());
 
-for (const tab of tabs) tab.addEventListener("click", () => openTab(tab));
-$("#tabs").addEventListener("keydown", (event) => {
-  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-  const step = event.key === "ArrowLeft" ? -1 : 1;
-  const next = tabs.at((tabs.indexOf(event.target) + step) % tabs.length);
-  openTab(next);
-  next.focus();
-});
 for (const name of ["opacity", "size"]) {
   $(`#${name}`).addEventListener("input", (event) => change({ [name]: Number(event.target.value) }));
 }
@@ -249,32 +259,50 @@ $("#auto-open").addEventListener("change", (event) => change({ auto_open: event.
 $("#only-in-game").addEventListener("change", (event) => change({ only_in_game: event.target.checked }));
 $("#show-name").addEventListener("change", (event) => change({ show_name: event.target.checked }));
 $("#timer-seconds").addEventListener("change", (event) => change({ timer_seconds: event.target.checked }));
+for (const [id, name] of byKiller) {
+  $(id).addEventListener("change", (event) => change({ [name]: event.target.checked }));
+}
+$("#match-reminder").addEventListener("change", (event) => change({ match_reminder: event.target.checked }));
+$("#other-killers").addEventListener("change", (event) => change({ other_killers: event.target.checked }));
 $("#read-screen").addEventListener("change", (event) => change({ read_screen: event.target.checked }));
+$("#help").addEventListener("click", ({ currentTarget }) => {
+  currentTarget.setAttribute("aria-pressed", document.body.classList.toggle("explained"));
+  pagesTab.watchPreviews();
+});
 $("#close").addEventListener("click", () => invoke("close_settings"));
 $("#quit").addEventListener("click", () => invoke("quit"));
 
-/** Slides the drawer in or out. The app hides the window once it is out. */
-function slide() {
+/** Fades the settings in or out. The app hides the window after that. */
+function fade() {
   if (document.body.classList.contains("open") === settings_open) return;
+  if (!settings_open) seeThrough.end();
   if (settings_open && !comesBack) {
-    openTab(tabs[0]);
+    // Without a map, there is room for them.
+    $("#map-settings").open = !map && wide.matches;
+    tabs.openFirst();
     picker.clearSearch();
     picker.reveal(map);
   }
-  // Makes sure there is a closed drawer to start the animation from.
+  // Makes sure there is a closed page to start the animation from.
   if (settings_open) $("main").getBoundingClientRect();
   document.body.classList.toggle("open", settings_open);
+  pagesTab.watchPreviews();
 }
 
 await listen("state", ({ payload }) => {
   const before = map;
   state = payload;
   ({ settings_open, map, pictures, timer_places, cannot_read } = payload);
+  // While the settings are closed, the app can change the killer by itself.
+  if (!settings_open) {
+    settings = { ...settings, killer: payload.settings.killer };
+    saved = settings;
+  }
   render();
-  slide();
+  fade();
   comesBack = payload.signing_in;
   if (map !== before) picker.reveal(map);
 });
-openTab(tabs[0]);
+tabs.openFirst();
 render();
-slide();
+fade();

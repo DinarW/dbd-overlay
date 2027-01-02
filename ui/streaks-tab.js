@@ -5,6 +5,9 @@ import { createWidgetCards } from "./widget-cards.js";
 
 const $ = (selector) => document.querySelector(selector);
 
+/** The articles that don't count in the alphabet. */
+const ARTICLE = /^(the|der|die|das|o|a|os|el|la|lo|los) (?=.)/i;
+
 /** The tab with the streaks and their widgets. `change` gets the new widgets of
     the settings, `correct` a change for the streaks as in streaks.rs. */
 export function createStreaksTab({ change, correct }) {
@@ -45,13 +48,18 @@ export function createStreaksTab({ change, correct }) {
   function tile(id, t) {
     const name = streakName(id, language, t);
     const button = document.createElement("button");
-    Object.assign(button, { type: "button", className: "chip" });
+    Object.assign(button, { type: "button", className: "streak-name" });
     button.dataset.streak = id;
     button.setAttribute("aria-pressed", id === streaks.playing);
     button.classList.toggle("left-out", streaks.without.includes(id));
     if (isKiller(id)) button.append(portrait(id, true));
     const label = document.createElement("span");
-    label.textContent = name;
+    const article = (isKiller(id) && name.match(ARTICLE)?.[0]) || "";
+    // In English, it is the same in front of every killer.
+    if (language !== "en") {
+      label.append(Object.assign(document.createElement("i"), { textContent: article }));
+    }
+    label.append(name.slice(article.length));
     button.append(label);
     const { now } = streaks.streaks[id] ?? { now: 0 };
     if (now > 0) button.append(Object.assign(document.createElement("b"), { textContent: now }));
@@ -70,10 +78,10 @@ export function createStreaksTab({ change, correct }) {
   function group(title, ids, t) {
     if (ids.length === 0) return [];
     const heading = Object.assign(document.createElement("h4"), { textContent: title });
-    const chips = document.createElement("div");
-    chips.className = "chips";
-    chips.append(...ids.map((id) => tile(id, t)));
-    return [heading, chips];
+    const names = document.createElement("div");
+    names.className = "names";
+    names.append(...ids.map((id) => tile(id, t)));
+    return [heading, names];
   }
 
   function fillPicker(t) {
@@ -81,8 +89,12 @@ export function createStreaksTab({ change, correct }) {
     const wanted = JSON.stringify([language, streaks.playing, streaks.streaks, streaks.without]);
     if (made === wanted) return;
     made = wanted;
-    const ids = killers.map(({ id }) => id);
+    const bare = (id) => streakName(id, language, t).replace(ARTICLE, "");
+    const ids = killers.map(({ id }) => id).sort((a, b) => bare(a).localeCompare(bare(b), language));
+    const now = (id) => streaks.streaks[id]?.now ?? 0;
+    const yours = ids.filter((id) => now(id) > 0).sort((a, b) => now(b) - now(a));
     $("#streak-choices").replaceChildren(
+      ...group(t.yourStreaks, yours, t),
       ...group(t.survivorTimers, SURVIVOR, t),
       ...group(t.ownTimers, own, t),
       ...group(t.killerTimers, ids, t),
@@ -93,14 +105,18 @@ export function createStreaksTab({ change, correct }) {
   /** Killers can be found by their name in every language. */
   function search() {
     const text = plain(find.value.trim());
-    for (const button of picker.querySelectorAll("[data-streak]")) {
+    const found = new Set();
+    // The last group has every killer. So one with a streak is only found there.
+    for (const button of [...picker.querySelectorAll("[data-streak]")].reverse()) {
       const { streak } = button.dataset;
       const names = Object.values(killers.find(({ id }) => id === streak)?.name ?? {});
       const words = plain([button.textContent, ...names].join(" "));
-      (button.closest(".own-streak") ?? button).hidden = !words.includes(text);
+      const isAgain = text && found.has(streak);
+      (button.closest(".own-streak") ?? button).hidden = isAgain || !words.includes(text);
+      found.add(streak);
     }
-    for (const chips of $("#streak-choices").querySelectorAll(".chips")) {
-      chips.previousElementSibling.hidden = [...chips.children].every((chip) => chip.hidden);
+    for (const names of $("#streak-choices").querySelectorAll(".names")) {
+      names.previousElementSibling.hidden = [...names.children].every((name) => name.hidden);
     }
   }
 
@@ -137,7 +153,8 @@ export function createStreaksTab({ change, correct }) {
       const t = texts(language);
       const { playing } = streaks;
       const isShown = Object.values(settings.widgets).some(({ shown }) => shown);
-      for (const id of ["#playing", "#widgets-look"]) $(id).hidden = !isShown;
+      $("#streaks-pane").classList.toggle("unused", !isShown);
+      $("#playing").hidden = !isShown;
       $("#playing-name").textContent = streakName(playing, language, t);
       if (pictured !== playing) {
         pictured = playing;

@@ -54,6 +54,30 @@ fn put(app: &AppHandle, way: Move, done: f64) {
     }
 }
 
+/// Runs on the main thread. A web page for a stream stays there behind all other
+/// windows, because OBS can only find and show windows that are visible.
+pub(super) fn hide_pane(app: &AppHandle, pane: Pane) {
+    let Some(window) = app.get_webview_window(label(pane)) else {
+        return;
+    };
+    let streams = app.state::<Parts>().overlay().settings().stream;
+    let _ = match pane {
+        Pane::Page(_) if streams => platform::send_back(&window),
+        _ => platform::hide(&window),
+    };
+}
+
+/// Hides the web pages that only a stream showed. Runs on the main thread.
+pub(super) fn hide_sent_back(app: &AppHandle) {
+    for page in 0..PAGES.len() {
+        let overlay = app.state::<Parts>();
+        let seen = (overlay.overlay().wanted_page(page)).is_some_and(|wanted| wanted.seen);
+        if !seen {
+            hide_pane(app, Pane::Page(page));
+        }
+    }
+}
+
 /// Puts the whole page where its window shows what the player left of it. Runs on
 /// the main thread.
 pub(super) fn fit_page(app: &AppHandle, page: usize) {
@@ -65,5 +89,15 @@ pub(super) fn fit_page(app: &AppHandle, page: usize) {
             position: PhysicalPosition::new(whole.x, whole.y).into(),
             size: PhysicalSize::new(whole.width as u32, whole.height as u32).into(),
         });
+    }
+}
+
+/// Keeps the pages that the settings show in front of them. Runs on the main thread.
+pub(super) fn raise_pages(app: &AppHandle) {
+    let places = app.state::<Parts>().overlay().pages_in_settings();
+    for (label, place) in PAGES.into_iter().zip(places) {
+        if let (Some(place), Some(window)) = (place, app.get_webview_window(label)) {
+            let _ = platform::show(&window, place, false);
+        }
     }
 }

@@ -30,13 +30,14 @@ mod tests {
 
     #[test]
     fn ids_and_names_are_unique_and_filled_in() {
-        let pick: [fn(&Killer) -> &str; 7] = [
+        let pick: [fn(&Killer) -> &str; 8] = [
             |k| &k.id,
             |k| &k.name.en,
             |k| &k.name.de,
             |k| &k.name.ru,
             |k| &k.name.pt,
             |k| &k.name.es,
+            |k| k.name.latin_american.as_ref().unwrap_or(&k.name.es),
             |k| &k.name.pl,
         ];
         for field in pick {

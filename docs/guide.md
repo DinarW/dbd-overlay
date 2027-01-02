@@ -9,6 +9,7 @@ Everything the overlay can do, and how to set it up. To install it, see the [fro
 - [Crosshairs](#crosshairs)
 - [Streaks](#streaks)
 - [1v1 timer](#1v1-timer)
+- [Show the overlay on a stream](#show-the-overlay-on-a-stream)
 - [Web pages](#web-pages)
 - [ReShade presets](#reshade-presets)
 - [If something doesn't work](#if-something-doesnt-work)
@@ -33,7 +34,9 @@ Start the overlay. The settings open, and the app stays next to the clock in the
 
 ![Four tabs of the settings: the list of realms and maps, the timers, the crosshairs, and the streaks](settings.webp)
 
-Each tab is an icon. Point at one to see its name.
+The settings cover the whole screen. What you can click is violet, and buttons have a dark violet ground. The large **on** or **off** beside a name, such as **Win streak**, switches the whole panel. The question mark at the top right shows a short explanation for everything, and another click hides them again.
+
+While you drag a slider for size or opacity, or something on a small screen, the settings fade away. You then see the real map, timer or panel over the game, and the settings come back when you let go.
 
 **Map** is for choosing the map yourself, by realm or by name. You can also give a map [your own picture](#your-own-map-pictures) there. Click **Map settings** for the rest:
 
@@ -80,10 +83,10 @@ You start a timer yourself with its key, at the moment the effect starts. The ov
 
 - Each timer shows an icon in a circle, for most of them the one from the game. The circle gets shorter, and the used part of the icon turns gray.
 - Press the key again to start over, for example for the next survivor. Press it twice quickly to stop the timer.
-- The circle is yellow for the last 5 seconds. When the time is over, the timer lights up for 3 seconds.
+- The circle is white. For the last 5 seconds it takes the color that you chose. When the time is over, the timer lights up for 3 seconds.
 - All timers stop when the match is over.
 
-In the settings you choose up to eight timers. Each one has its own key, time, size, opacity and color. They stand beside the map, but you can drag each one to another place on the small screen there. If you prefer a number, switch on **Show the seconds**.
+In the settings you choose up to eight timers. Each one has its own key, time, size, opacity and color. They stand right beside the map, but you can drag each one to another place on the small screen there. If you prefer a number, switch on **Show the seconds**.
 
 | Survivors | Seconds | Starts |
 | --- | --- | --- |
@@ -119,15 +122,30 @@ Every killer starts with the shape that suits the power, in the middle of the sc
 
 | Shape | Killers | Why |
 | --- | --- | --- |
-| Dot with marks below | Huntress, Springtrap, Clown, Plague, Unknown, Krasue | What they throw or spit falls on its way. The farther the survivor is, the lower the mark that you put on them. |
+| Landing line | Huntress | It shows where the hatchet lands, see below. |
+| Dot with marks below | Springtrap, Clown, Plague, Unknown, Krasue | What they throw or spit falls on its way. The farther the survivor is, the lower the mark that you put on them. |
 | Cross | Art the Clown, Trickster, Deathslinger, Jason, Singularity | Their shots and throws fly straight. For Art, that is his handgun. |
 | Line | Artist, Pyramid Head, Nemesis, Xenomorph, Dracula | They hit along a line in front of them, so only the direction matters. |
 
 You can choose another shape, size, opacity and color for each killer. **Another killer** is for everyone else.
 
-The overlay doesn't know where a throw lands, and the marks don't stand for certain distances. To set up your crosshair, start a custom match, throw at a wall, open the settings and drag the crosshair on the small screen until the real one is on that spot. The arrow keys move it in tiny steps. For the marks, change the size until they fit the distances you throw at most.
+Once you have chosen a crosshair, the overlay changes it to the one of the killer you play. It reads the name while you search for a match, as for the [streaks](#streaks). You can switch that off above the list of killers. In custom matches, choose the killer yourself.
 
-For the Huntress and Springtrap, **Show only during a throw** makes the crosshair follow the right mouse button. After <kbd>F3</kbd> it shows briefly and then waits. While you hold the button, two marks close in on it, and it changes color when the throw is at full charge. That takes 1.9 seconds for the Huntress and 1 second for Springtrap. Some add-ons and updates of the game change it, so you can set the time yourself. The overlay only sees the button, not the game: the crosshair also shows when you have no hatchet left, and it doesn't work with a controller or if you chose another button in the game.
+### Where the hatchet of the Huntress lands
+
+The line stands for hatchets that fly 8 to 24 metres. The wide mark is near, the narrow one far. A weak throw drops a lot on its way, so the line is long. While you hold the right mouse button, it gets shorter, and at full charge it turns green and is almost one point. That point is a little below the middle of the screen, and it is right for nearly every distance.
+
+The two marks beside the line are for a survivor who runs straight across. Put the outer mark on them, and the line is as far ahead of them as the hatchet needs, at every distance. Aim less far ahead if they run towards you or away from you. You can switch these marks off.
+
+- **Field of view:** choose the same number as in the game's settings. Otherwise the line is too high or too low.
+- **Time to full charge:** change it if your add-ons shorten the wind-up.
+- These places were measured in version 10.3.2 of the game, without add-ons. Hatchets that fly faster land a little higher. The overlay also doesn't know if the survivor stands higher or lower than you.
+
+### All other crosshairs
+
+The overlay doesn't know where these throws land, and the marks don't stand for certain distances. To set up your crosshair, start a custom match, throw at a wall, open the settings and drag the crosshair on the small screen until the real one is on that spot. The arrow keys move it in tiny steps. For the marks, change the size until they fit the distances you throw at most.
+
+For the Huntress and Springtrap, **Show only during a throw** makes the crosshair follow the right mouse button. After <kbd>F3</kbd> it shows briefly and then waits. While you hold the button, two marks close in on it (the landing line has its own), and it changes color when the throw is at full charge. That takes 1.9 seconds for the Huntress and 1 second for Springtrap. Some add-ons and updates of the game change it, so you can set the time yourself. The overlay only sees the button, not the game: the crosshair also shows when you have no hatchet left, and it doesn't work with a controller or if you chose another button in the game.
 
 The game itself has no crosshair for most killers, and some players find one unfair. The overlay only draws it on your screen. It doesn't aim, and the game doesn't get anything from it.
 
@@ -138,7 +156,11 @@ Two panels can stay over the game. Both are off at first. Switch on what you lik
 - **Win streak.** The matches you won in a row, your best streak, and a goal if you enter one. Each killer has a streak of its own. As a survivor you can count solo escapes, matches in which 3 or 4 survivors escape, or only those in which all 4 do. You can also add streaks with your own names.
 - **Wins and losses.** All matches since you last started again.
 
-Choose what your next match counts for. When the match is over, press <kbd>F6</kbd> if you won or <kbd>F7</kbd> if you lost. You decide what a win is, because the overlay doesn't see how a match went. If you pressed the wrong key, press the other one within 10 seconds. Later, you can take the last match back or correct the numbers in the settings.
+Choose what your next match counts for. As a killer you don't have to: while you search for a match, the game shows your killer's name below the **Cancel** button, and the overlay switches to the streak of that killer. Streaks with your own names stay, because they can be for any killer. In custom matches and as a survivor there is no such name, so choose the streak yourself when you change from killer to survivor. To switch this off, click **Switch to the killer I play**.
+
+When the match is over, press <kbd>F6</kbd> if you won or <kbd>F7</kbd> if you lost. You decide what a win is, because the overlay doesn't see how a match went. After a match, the two keys show next to the panel for 10 seconds, unless you already pressed one, or the match was canceled while it loaded. You can switch that off. If you pressed the wrong key, press the other one within 10 seconds. If you already chose the next killer, the match still counts for the last one, and the panel changes 10 seconds later. Later, you can take the last match back or correct the numbers in the settings.
+
+Between matches, a list below your win streak shows the streaks and best streaks of your other killers, the longest streak first. Killers without a win aren't listed. Three show at once, and the list moves on to the next ones until a new match starts. You can switch that off too.
 
 Not sure which killer to play? Click **Change**, then **Random killer**. Switch on the choice above the list to leave out killers, for example those you don't have.
 
@@ -146,8 +168,8 @@ Under **Look**, each panel has its own settings:
 
 | Look | What it shows |
 | --- | --- |
-| Edge | A bright edge on the left and a bar that fills up |
-| Plates | The killer beside slanted plates with the numbers |
+| Edge | The killer beside a large number, and a bar that fills up below |
+| Plates | The killer beside three rows with the numbers |
 | Strip | One low line with everything |
 | Ring | A circle around the killer that fills up to your goal, or to your best if you have none |
 | Scratches | A mark for every win, up to 25 |
@@ -184,6 +206,10 @@ There are three looks: **Strip**, a low line, **Plates**, which is higher and ha
 
 The keys only belong to the timer while it is switched on.
 
+## Show the overlay on a stream
+
+Viewers can see the overlay over your game, without the rest of your screen. In the **Settings** tab, switch on **Show the overlay in OBS**, and add the link there as a **Browser** source above your **Game Capture**. The [OBS guide](obs-guide.md) shows every step, also for the sound and for web pages.
+
 ## Web pages
 
 The overlay can keep any web page over the game, exactly as the page looks: your stats, the song that is playing, the chat of a stream. Copy the link of the page, open the **Web** tab and paste it there. You can add up to four.
@@ -191,22 +217,31 @@ The overlay can keep any web page over the game, exactly as the page looks: your
 Some websites offer code instead, to embed a part of them such as a music player. It starts with `<iframe`. Paste all of it, and the overlay takes the address and the size from it.
 
 - **Place and size.** Drag the page on the small screen. Width and height decide how much of it you see, and the size makes all of it larger or smaller.
-- **Only a part of it.** Open **Look** and drag the edges or corners of the frame, for example to keep a player and lose its track list. Drag the frame itself to show another part of the same size, or type how much to cut from each side. The page on the screen changes while you drag.
+- **Only a part of it.** Open **Look** and drag the edges or corners of the frame, for example to keep a player and lose its track list. Drag the frame itself to show another part of the same size, or type how much to cut from each side. The page beside it changes while you drag.
 - **Background.** Switch it off if you only want the writing. This works with simple pages, and some keep their background anyway.
 - **Load again.** Many pages stay up to date by themselves. For the others, choose every 1, 5 or 15 minutes.
-- **Mouse.** In a match, clicks and keys go to the game and never to the page. While the settings are open, you can click and scroll in the page, for example to close a message about cookies. The overlay remembers how far you scrolled.
+- **Mouse.** In a match, clicks and keys go to the game and never to the page. In the **Web** tab, your pages stand beside their settings. There you can click and scroll in them, for example to close a message about cookies. The overlay remembers how far you scrolled.
 
 ### Sign in to a website
 
 Most pages don't need this. Some show more when you are signed in: a music service, for example, may play only the start of each song to guests.
 
-1. Open the settings and click the sign-in link in the page itself. If it has none, or nothing happens, open **Look** in the **Web** tab and press **Sign in** at the end. The website opens in an ordinary window.
+1. Open the **Web** tab and click the sign-in link in the page itself. If it has none, or nothing happens, open **Look** and press **Sign in** at the end. The website opens in an ordinary window.
 2. Sign in as in a browser. The top of the window tells whose page it is, so check that before you type a password.
 3. Close the window. The settings come back, and the page loads again.
 
 You stay signed in inside the overlay, also after a restart. The overlay doesn't see your password, and your own browser isn't affected. To sign out of all websites at once, press **Sign out** at the bottom of the **Web** tab, which is there once you opened such a window. That also deletes everything else that they saved here. Removing a page doesn't sign you out.
 
 Some websites, such as Google, may refuse to sign you in from inside another program. Choose another way to sign in if there is one.
+
+### YouTube
+
+Paste the link of a video, a short, a live stream or a playlist, as you copy it from YouTube. The overlay shows the player alone, without the rest of the page, and starts where the link says. The code from **Share** > **Embed** works too.
+
+- **Start the video in the Web tab of the settings.** In a match, the clicks go to the game. The sound, the subtitles and the quality are in the player as well.
+- **It pauses while you can't see it,** for example when you leave the game, and goes on when you are back. YouTube doesn't allow its player to play in the background.
+- **The player stays as YouTube made it,** with its ads and its buttons. So you can choose its place and size, but you can't fade it or cut it.
+- **Some videos don't play here.** Their owners only allow them on YouTube itself, and the player says so.
 
 ### Examples
 
@@ -218,7 +253,7 @@ Some websites, such as Google, may refuse to sign you in from inside another pro
 - The pages belong to their websites. The overlay doesn't change what they show, and it can't make a website work that is down. A page that doesn't load stays hidden, and the overlay tries again.
 - Only add pages that you trust. The link is saved with your settings, so don't share that file if a link is only meant for you.
 - Each page needs about as much memory as a tab in a browser. Switch off the ones that you don't need.
-- The lowest part of the screen stays free, because the overlay reads the map's name there.
+- A page can go right into the bottom right corner if it is at most about a quarter of the screen wide. The rest of the lowest part stays free, because the overlay reads the map's name there. A page in that corner covers the button that continues after a match, but a click still gets to it. The overlay notices the end of the match anyway. Your killer's name in the lobby starts left of the corner, and its start is enough for the overlay if the page is at most 400 of 1920 pixels wide, like NeatQueue's panel, and the game's menu scale is 100 %. A wider page there can hide the name, and then your streak and crosshair don't switch by themselves.
 
 ## ReShade presets
 

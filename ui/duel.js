@@ -15,10 +15,17 @@ const TENTH = 100;
 const NEAR = 100;
 
 /** Shows tenths of a second as 1:02.4. */
-function clockText(tenths) {
-  const seconds = Math.floor(tenths / 10);
-  const rest = String(seconds % 60).padStart(2, "0");
-  return `${Math.floor(seconds / 60)}:${rest}.${tenths % 10}`;
+function createClock() {
+  const [whole, tenth] = [document.createTextNode(""), document.createTextNode("")];
+  return {
+    // All digits are equally wide, and the point between them isn't.
+    node: element("b", "time", whole, element("i", "", "."), tenth),
+    show(tenths) {
+      const seconds = Math.floor(tenths / 10);
+      whole.data = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+      tenth.data = tenths % 10;
+    },
+  };
 }
 
 /** How far a chase is from the other one, such as −12.3 or +0.4. */
@@ -27,10 +34,10 @@ const gapText = (gap) => `${gap > 0 ? "+" : "−"}${(Math.abs(gap) / 10).toFixed
 /** What one player has on the panel. */
 function createSide() {
   const name = element("p", "name");
-  const time = element("b", "time");
+  const clock = createClock();
   const gap = element("span", "gap");
   const points = createNumber("points");
-  return { name, time, gap, points, way: element("i", "way"), sweep: element("i", "sweep") };
+  return { name, clock, time: clock.node, gap, points, way: element("i", "way") };
 }
 
 function createScore(sides) {
@@ -41,20 +48,18 @@ function createScore(sides) {
 /** How the parts stand in each look. */
 const LOOKS = {
   plates: (sides, label) => [
-    ...sides.map(({ name, time, gap, way, sweep }) =>
-      element("div", "side", element("div", "plate", name, time, way, sweep), gap),
+    ...sides.map(({ name, time, gap, way }) =>
+      element("div", "side", element("div", "plate", name, time, way), gap),
     ),
     element("div", "middle", label, createScore(sides)),
   ],
   edge: (sides, label) => [
-    ...sides.map(({ name, time, points, way, sweep }) =>
-      element("div", "side", name, time, points.node, way, sweep),
-    ),
+    ...sides.map(({ name, time, points, way }) => element("div", "side", name, time, points.node, way)),
     element("div", "foot", label, ...sides.map(({ gap }) => gap)),
   ],
   // There is only room for one of the small texts.
   strip: (sides, label) => [
-    ...sides.map(({ name, time, way, sweep }) => element("div", "side", name, time, way, sweep)),
+    ...sides.map(({ name, time, way }) => element("div", "side", name, time, way)),
     element("div", "middle", ...sides.map(({ gap }) => gap), label, createScore(sides)),
   ],
 };
@@ -77,10 +82,10 @@ export function createDuelPanel() {
   let next = 0;
 
   function showTime(index, tenths) {
-    const { time, gap, way } = sides[index];
+    const { clock, time, gap, way } = sides[index];
     const other = duel.chases[1 - index];
     const isChased = duel.clock !== null && index === duel.runner;
-    time.textContent = clockText(tenths);
+    clock.show(tenths);
     // The first chase of a round has nothing to beat. After the round, only the
     // longer one shows by how much.
     const isCompared = other !== null && (isChased || tenths > other);

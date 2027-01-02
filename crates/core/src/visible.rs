@@ -55,6 +55,8 @@ pub struct Visible {
     /// Opened with the key, or left open after it was read.
     map: bool,
     settings: bool,
+    /// The settings make way, so that the player sees what they change.
+    see_through: bool,
     /// The announcement that is on screen now.
     announced: Option<AutoOpen>,
     /// Counts what the player and the reader do, so an old announcement can't
@@ -64,7 +66,10 @@ pub struct Visible {
 
 impl Visible {
     pub fn show(&self) -> Show {
-        // The map stays visible beside the settings as a preview.
+        // The settings cover the whole screen.
+        if self.covered() {
+            return Show::Nothing;
+        }
         if self.map || self.settings {
             return Show::Map;
         }
@@ -77,6 +82,16 @@ impl Visible {
 
     pub fn settings(&self) -> bool {
         self.settings
+    }
+
+    /// Whether the settings hide everything else.
+    pub fn covered(&self) -> bool {
+        self.settings && !self.see_through
+    }
+
+    /// The player holds something in the settings, or lets it go.
+    pub fn look_through(&mut self, see_through: bool) {
+        self.see_through = see_through && self.settings;
     }
 
     /// Whether the map closes by itself.
@@ -110,6 +125,7 @@ impl Visible {
         let changed = self.settings != open;
         if changed {
             self.settings = open;
+            self.see_through = false;
             self.forget_announcement();
         }
         changed
@@ -266,6 +282,25 @@ mod tests {
         assert_eq!(view.show(), Show::Map);
         view.end(second, false);
         assert_eq!(view.show(), Show::Nothing);
+    }
+
+    #[test]
+    fn the_settings_cover_the_map_until_the_player_holds_something() {
+        let mut view = Visible::default();
+        view.look_through(true);
+        assert_eq!(view.show(), Show::Nothing);
+        view.set_settings(true);
+        assert!(view.covered());
+        assert_eq!(view.show(), Show::Nothing);
+        view.look_through(true);
+        assert_eq!(view.show(), Show::Map);
+        view.look_through(false);
+        assert_eq!(view.show(), Show::Nothing);
+        // They were closed with the key meanwhile.
+        view.look_through(true);
+        view.set_settings(false);
+        view.set_settings(true);
+        assert!(view.covered());
     }
 
     #[test]

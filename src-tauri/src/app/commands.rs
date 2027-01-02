@@ -1,11 +1,12 @@
 //! What the screens can ask the app to do.
 
-use super::{pages::PageThread, tell, Parts};
+use super::{pages::PageThread, stream, tell, Parts};
 use crate::platform;
 use overlay_core::{
     duel::DuelChange,
     keys::KeyError,
     overlay::{Overlay, View},
+    pages::Preview,
     pictures::PictureError,
     settings::{SaveError, Settings},
     streaks::Change,
@@ -35,7 +36,9 @@ pub fn save_settings(app: AppHandle, settings: Settings) -> Result<(), SaveError
         return Err(SaveError::Key(KeyError::KeyTaken));
     }
     let saved = settings.save(&parts.settings_file);
+    let wanted = settings.clone();
     tell(&app, |overlay| overlay.take_settings(settings));
+    stream::follow(&app, &wanted);
     saved.map_err(|_| SaveError::CouldNotSave)
 }
 
@@ -79,6 +82,24 @@ pub fn remove_picture(app: AppHandle, map: String) -> Result<(), PictureError> {
     app.state::<Parts>().pictures.remove(&map)?;
     tell(&app, |overlay| overlay.drop_picture(&map));
     Ok(())
+}
+
+/// The player holds something in the settings, or lets it go.
+#[tauri::command]
+pub fn look_through(app: AppHandle, holds: bool) {
+    tell(&app, |overlay| overlay.look_through_settings(holds));
+}
+
+/// Where the settings have room for the web pages now.
+#[tauri::command]
+pub fn show_previews(app: AppHandle, previews: Vec<Option<Preview>>) {
+    tell(&app, |overlay| overlay.show_previews(&previews));
+}
+
+/// The map's window drew a map with this width divided by its height.
+#[tauri::command]
+pub fn map_drawn(app: AppHandle, shape: f64) {
+    tell(&app, |overlay| overlay.see_map_shape(shape));
 }
 
 /// The player wants to load a web page again.

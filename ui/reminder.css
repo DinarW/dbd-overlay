@@ -1,0 +1,34 @@
+/* The keys that count a match, for a moment after it. Its size is also in widgets.rs. */
+.reminder {
+  --w: 28;
+  --h: 3.6;
+}
+
+.reminder > .face {
+  display: flex;
+  align-items: center;
+  gap: calc(1.8 * var(--p));
+  padding: 0 calc(1.1 * var(--p));
+  background: var(--plate);
+  font-size: calc(2.2 * var(--p));
+  font-weight: 600;
+  transform: translateX(calc(var(--at) * -100%)) scale(var(--fit));
+  transform-origin: calc(var(--at) * 100%) 0;
+}
+
+.reminder span {
+  display: flex;
+  align-items: baseline;
+  gap: calc(0.6 * var(--p));
+}
+
+.reminder kbd {
+  color: var(--deep);
+  font: inherit;
+  font-size: calc(2.9 * var(--p));
+}
+
+.reminder kbd + kbd::before {
+  margin-right: calc(0.6 * var(--p));
+  content: "+";
+}

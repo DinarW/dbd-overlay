@@ -60,7 +60,7 @@ export function createTimerList(list, more, change) {
   function add(effect) {
     const sharing = timers.find((timer) => timer.key && AFTER_UNHOOK.includes(timer.effect));
     const key = AFTER_UNHOOK.includes(effect) ? (sharing?.key ?? null) : null;
-    const look = { size: 100, opacity: 100, color: "violet", place: null };
+    const look = { size: 70, opacity: 100, color: "violet", place: null };
     change([...timers, { effect, name: "", seconds: EFFECTS[effect], key, ...look }]);
   }
 
@@ -88,7 +88,7 @@ export function createTimerList(list, more, change) {
 
   /** What only matters when the player wants another look. */
   function look(index, t) {
-    const back = element("button", { type: "button", className: "back", textContent: t.besideMap });
+    const back = element("button", { type: "button", className: "action", textContent: t.besideMap });
     back.addEventListener("click", () => set(index, { place: null }));
     return element(
       "details",
@@ -109,7 +109,7 @@ export function createTimerList(list, more, change) {
       title.setAttribute("aria-label", t.timerName);
       title.addEventListener("change", () => set(index, { name: title.value.trim() }));
     } else {
-      title.append(element("small", { textContent: t.effects[timer.effect].note }));
+      title.append(element("small", { className: "hint", textContent: t.effects[timer.effect].note }));
     }
     const remove = element("button", {
       type: "button",
@@ -175,7 +175,7 @@ export function createTimerList(list, more, change) {
       showSlider(input, timer[input.dataset.value]);
     }
     item.querySelector(`[type=radio][value=${timer.color}]`).checked = true;
-    item.querySelector(".back").hidden = !timer.place;
+    item.querySelector(".action").hidden = !timer.place;
   }
 
   return {

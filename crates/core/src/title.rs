@@ -5,10 +5,11 @@
 
 use crate::{
     maps,
-    shape::{Lettering, Shape, Size, Strip},
+    reader::WIDEST,
+    shape::{shapes_of, Best, Lettering, Named, Size, Strip},
 };
 use ab_glyph::FontRef;
-use std::{cell::LazyCell, collections::BTreeSet, sync::LazyLock};
+use std::sync::LazyLock;
 
 /// The game's font with the letters of all names, made by tools/game_fonts.py.
 const FONT: &[u8] = include_bytes!("../fonts/roboto-titles.ttf");
@@ -25,14 +26,11 @@ const ABOVE: usize = 42;
 const BELOW: usize = 12;
 const ROWS: usize = ABOVE + BELOW;
 /// A 16:9 picture has this width in the reader. Wider ones have more on the left.
-const USUAL_WIDTH: usize = 1536;
+pub(crate) const USUAL_WIDTH: usize = WIDEST as usize;
 /// A game of this height has the reading size.
 const USUAL_HEIGHT: f32 = 1080.0;
 
-/// How far the title may be from its usual place.
-const SHIFTS: [(usize, usize); 5] = [(1, 1), (0, 1), (2, 1), (1, 0), (1, 2)];
-/// Only shapes that are a bit alike are looked at closely.
-const WORTH_A_LOOK: f64 = 1.0;
+/// The first look at a title takes one in this many rows.
 const QUICK: usize = 3;
 
 /// Titles on snow and grass reach 6 to 17 in real pictures, and clean ones 28.
@@ -55,7 +53,7 @@ pub struct Titles {
     /// The height of the game's picture on the screen.
     height: i32,
     /// For each of the `SCALES`, all maps with the shapes of their names.
-    shapes: Vec<Vec<(&'static str, Shape<'static>)>>,
+    shapes: Vec<Vec<Named>>,
 }
 
 impl Titles {
@@ -86,55 +84,30 @@ impl Titles {
         // in the middle would.
         let beside = width.saturating_sub(USUAL_WIDTH);
         let starts = if beside > 0 { vec![0, beside] } else { vec![0] };
-        let mut best = (0.0, "");
-        let mut runner_up = 0.0;
+        let mut best = Best::default();
         let scales = SCALES.iter().zip(&self.shapes);
         for (start, (scale, shapes)) in starts
             .iter()
             .flat_map(|s| scales.clone().map(move |scale| (*s, scale)))
         {
             let strip = strip(prepared, width, start, *scale);
-            let (left, top) = SHIFTS[0];
-            let quick = strip.rows(top, ROWS, QUICK);
-            let close =
-                LazyCell::new(|| SHIFTS.map(|(left, top)| (left, strip.rows(top, ROWS, 1))));
-            for (map, shape) in shapes {
-                if shape.likeness(&quick, left) < WORTH_A_LOOK {
-                    continue;
-                }
-                let likeness = close
-                    .iter()
-                    .map(|(left, rows)| shape.likeness(rows, *left))
-                    .fold(0.0, f64::max);
-                if likeness > best.0 {
-                    if *map != best.1 {
-                        runner_up = best.0;
-                    }
-                    best = (likeness, *map);
-                } else if *map != best.1 {
-                    runner_up = likeness.max(runner_up);
-                }
-            }
+            best.compare(&strip, shapes, ROWS, QUICK);
         }
         let least = if bar {
             LEAST_LIKENESS
         } else {
             LEAST_WITHOUT_BAR
         };
-        (best.0 >= least && best.0 >= runner_up * LEAD).then_some(best.1)
+        let clear = best.likeness >= least && best.likeness >= best.runner_up * LEAD;
+        clear.then_some(best.id)
     }
 }
 
-fn shapes(height: i32, scale: f32) -> Vec<(&'static str, Shape<'static>)> {
+fn shapes(height: i32, scale: f32) -> Vec<Named> {
     let size = Size::new(SIZE, height as f32 / USUAL_HEIGHT * scale);
     let maps = maps::realms().iter().flat_map(|realm| &realm.maps);
-    maps.flat_map(|map| {
-        // Some names are the same in several languages.
-        let names = BTreeSet::from(map.name.all().map(str::to_uppercase));
-        let shapes = (names.into_iter()).map(move |name| Shape::new(&name, &LETTERING, size));
-        shapes.map(|shape| (map.id.as_str(), shape))
-    })
-    .collect()
+    let names = maps.flat_map(|map| map.name.all().map(|name| (map.id.as_str(), name)));
+    shapes_of(names, &LETTERING, size, usize::MAX)
 }
 
 /// The part of a picture where a title may be, with room for `SHIFTS` around it.
@@ -195,6 +168,7 @@ pub fn has_line(bgra: &[u8], width: usize) -> bool {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use crate::shape::Shape;
     use std::cell::RefCell;
 
     const HEIGHT: usize = 378;
@@ -252,6 +226,17 @@ pub(crate) mod tests {
     fn names() -> impl Iterator<Item = (&'static str, &'static str)> {
         let maps = maps::realms().iter().flat_map(|realm| &realm.maps);
         maps.flat_map(|map| map.name.all().map(|name| (map.id.as_str(), name)))
+    }
+
+    #[test]
+    fn every_title_fits_into_the_picture() {
+        let longest = shapes(1080, 1.0)
+            .iter()
+            .map(|(_, s)| s.width)
+            .max()
+            .unwrap();
+        // With the room that `SHIFTS` need.
+        assert!(LEFT as usize + longest + 2 < USUAL_WIDTH, "{longest}");
     }
 
     #[test]

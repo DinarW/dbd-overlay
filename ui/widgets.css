@@ -1,6 +1,6 @@
 body {
   /* Has to be shorter than MAP_CLOSING in layout.rs. */
-  --closing: 150ms;
+  --closing: 140ms;
   position: relative;
 }
 
@@ -11,18 +11,14 @@ body {
   position: absolute;
   top: calc(var(--y) * 100%);
   left: calc(var(--x) * 100%);
-  transition: opacity 100ms linear;
-
-  @starting-style {
-    opacity: 0;
-  }
+  transition: opacity 90ms linear;
 }
 
 .widget.glides {
   transition:
-    opacity 100ms linear,
-    top var(--closing) ease-out,
-    left var(--closing) ease-out;
+    opacity 90ms linear,
+    top var(--closing) var(--settle),
+    left var(--closing) var(--settle);
 }
 
 .widget.gone {

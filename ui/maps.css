@@ -1,3 +1,10 @@
+/* For the numbers and letters on the maps. Their drawings name this font. */
+@font-face {
+  font-family: Onest;
+  src: url("fonts/onest-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+}
+
 /* The look of the map drawings in `maps`. A realm can have its own colors:
    set these again for [data-realm="its id"]. */
 :root {

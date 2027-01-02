@@ -33,6 +33,10 @@ pub struct Settings {
     /// Counts a match that was won.
     pub won_key: Option<Chord>,
     pub lost_key: Option<Chord>,
+    /// Show these two keys for a moment after a match.
+    pub match_reminder: bool,
+    /// List the streaks of the other killers between matches.
+    pub other_killers: bool,
     /// The keys of the 1v1 timer, as in `DuelKey`.
     pub duel_clock_key: Option<Chord>,
     pub duel_back_key: Option<Chord>,
@@ -59,6 +63,10 @@ pub struct Settings {
     /// Whose crosshair is shown, if the player wants one.
     pub killer: Option<Killer>,
     pub crosshairs: Crosshairs,
+    /// Change the crosshair to that of the killer whose name is in the lobby.
+    pub crosshair_by_killer: bool,
+    /// The same for the streak that the next match counts for.
+    pub streak_by_killer: bool,
     pub widgets: Widgets,
     /// Web pages over the game.
     pub pages: Vec<Page>,
@@ -68,6 +76,8 @@ pub struct Settings {
     pub duel: Players,
     /// Change ReShade's preset with the map.
     pub reshade: Presets,
+    /// Give the overlay to programs for streams, as `stream` describes.
+    pub stream: bool,
 }
 
 /// Leaves out timers that this version of the overlay doesn't have, so the other
@@ -93,11 +103,13 @@ impl Default for Settings {
             crosshair_key: Some(Chord::new("F3", "F3", Mods::default())),
             won_key: Some(Chord::new("F6", "F6", Mods::default())),
             lost_key: Some(Chord::new("F7", "F7", Mods::default())),
+            match_reminder: true,
+            other_killers: true,
             duel_clock_key: Some(Chord::new("F4", "F4", Mods::default())),
             duel_back_key: Some(Chord::new("F5", "F5", Mods::default())),
             duel_swap_key: Some(Chord::new("F8", "F8", Mods::default())),
             opacity: 60,
-            size: 40,
+            size: 30,
             position: Position::TopRight,
             show_name: false,
             language: Language::En,
@@ -110,11 +122,14 @@ impl Default for Settings {
             timer_seconds: false,
             killer: None,
             crosshairs: Crosshairs::new(),
+            crosshair_by_killer: true,
+            streak_by_killer: true,
             widgets: Widgets::default(),
             pages: vec![],
             signed_in: false,
             duel: Players::default(),
             reshade: Presets::default(),
+            stream: false,
         }
     }
 }

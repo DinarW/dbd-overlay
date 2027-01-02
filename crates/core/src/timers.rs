@@ -103,7 +103,7 @@ pub struct FreePlace {
     pub y: u16,
 }
 
-const WHOLE: u16 = 1000;
+pub(crate) const WHOLE: u16 = 1000;
 
 impl FreePlace {
     pub(crate) fn repaired(self) -> Self {
@@ -154,6 +154,9 @@ fn whole() -> u8 {
     100
 }
 
+/// Percent, for a new timer. Also in ui/timer-list.js.
+pub const NEW_TIMER: u8 = 70;
+
 /// How long a timer can run. The numbers are also in ui/timer-list.js, like all
 /// of these.
 pub const SECONDS: RangeInclusive<u16> = 1..=3600;
@@ -170,7 +173,7 @@ impl PerkTimer {
             name: String::new(),
             seconds: effect.seconds(),
             key,
-            size: whole(),
+            size: NEW_TIMER,
             opacity: whole(),
             color: Color::default(),
             place: None,
@@ -210,6 +213,8 @@ const ARROW: f64 = 0.8;
 const NUMBER: f64 = 3.0;
 /// More for the name of the player's own ones.
 const NAME: f64 = 3.2;
+/// Between the map and the timers beside it, as a share of the screen height.
+const GAP: f64 = 0.01;
 /// So many timers of 100 % stand in a row beside the map.
 const IN_A_ROW: i32 = 4;
 /// When there isn't enough room beside the map, its timers get smaller.
@@ -245,8 +250,8 @@ pub struct Surroundings<'a> {
     /// The parts of the screen that are read. Timers beside the map keep away
     /// from them if they can.
     pub read: &'a [Rect],
-    /// The width that the settings cover on the left.
-    pub taken: i32,
+    /// The player is moving timers, and the window shouldn't change then.
+    pub moving: bool,
     /// Whether the seconds stand below the timers.
     pub seconds: bool,
 }
@@ -334,7 +339,7 @@ impl Room<'_> {
     fn spaces(&self, shrunk: f64) -> Vec<Beside> {
         use Position::*;
         let (map, usable) = (self.around.map, self.usable);
-        let gap = (f64::from(self.around.screen.height) * MARGIN).round() as i32;
+        let gap = (f64::from(self.around.screen.height) * GAP).round() as i32;
         let (right, bottom) = (map.x + map.width, map.y + map.height);
         let (usable_right, usable_bottom) = (usable.x + usable.width, usable.y + usable.height);
 
@@ -450,9 +455,7 @@ impl Room<'_> {
         timers.filter_map(move |(timer, settings)| {
             let place = settings.place?;
             let (width, height) = self.size(timer, 1.0);
-            let mut drawn = place.on(screen, width, height);
-            // Beside the settings, so the player sees it.
-            drawn.x = drawn.x.max(screen.x + self.around.taken);
+            let drawn = place.on(screen, width, height);
             let unit = self.unit(timer);
             Some(TimerPlace { timer, drawn, unit })
         })
@@ -470,25 +473,15 @@ pub fn place_timers(
     let room = Room {
         around,
         timers,
-        usable: Rect {
-            x: around.screen.x + around.taken,
-            width: around.screen.width - around.taken,
-            ..around.screen
-        }
-        .grown(-margin),
+        usable: around.screen.grown(-margin),
     };
     let beside = (room.beside_the_map().next()).map(|_| room.best_space());
     let mut places: Vec<_> = room.free().collect();
     let spaces = places.iter().map(|place| place.drawn);
     let space = spaces.chain(beside.as_ref().map(|beside| beside.space));
     let mut window = space.reduce(Rect::around)?.grown(margin / 2);
-    if around.taken > 0 {
-        // The player may be moving timers, and the window shouldn't change then.
-        window = Rect {
-            x: around.screen.x + around.taken,
-            width: around.screen.width - around.taken,
-            ..around.screen
-        };
+    if around.moving {
+        window = around.screen;
     }
     places.retain(|place| shown.contains(&place.timer));
     places.extend(beside.iter().flat_map(|b| room.line_up(b, shown)));
@@ -539,7 +532,11 @@ mod tests {
     }
 
     fn some(count: usize) -> Vec<PerkTimer> {
-        vec![PerkTimer::new(Effect::Wiggle, None); count]
+        let timer = PerkTimer {
+            size: 100,
+            ..PerkTimer::new(Effect::Wiggle, None)
+        };
+        vec![timer; count]
     }
 
     /// Where all of these timers go beside a map of this size, and the map.
@@ -547,17 +544,16 @@ mod tests {
         screen: Rect,
         size: u8,
         position: Position,
-        taken: i32,
         timers: &[PerkTimer],
     ) -> (TimersPlace, Rect) {
         let read = Spot::ALL.map(|spot| spot.area(screen));
-        let map = place_map(screen, size, position, false, taken).drawn;
+        let map = place_map(screen, size, position, false, None).drawn;
         let around = Surroundings {
             screen,
             map,
             position,
             read: &read,
-            taken,
+            moving: false,
             seconds: true,
         };
         let all: Vec<_> = (0..timers.len()).collect();
@@ -579,23 +575,23 @@ mod tests {
 
     #[test]
     fn timers_are_below_a_map_at_the_top_and_above_one_at_the_bottom() {
-        let (below, map) = place(HD, 40, Position::TopRight, 0, &some(2));
+        let (below, map) = place(HD, 40, Position::TopRight, &some(2));
         let drawn = check(&below, HD, 2, "below");
-        assert_eq!((drawn.y, right(drawn)), (bottom(map) + 22, right(map)));
+        assert_eq!((drawn.y, right(drawn)), (bottom(map) + 11, right(map)));
         assert!((below.timers[0].unit - 10.8).abs() < 1e-9);
-        let (above, map) = place(HD, 40, Position::BottomLeft, 0, &some(2));
+        let (above, map) = place(HD, 40, Position::BottomLeft, &some(2));
         let drawn = check(&above, HD, 2, "above");
-        assert_eq!((bottom(drawn), drawn.x), (map.y - 22, map.x));
+        assert_eq!((bottom(drawn), drawn.x), (map.y - 11, map.x));
     }
 
     #[test]
     fn timers_are_beside_a_large_map() {
-        let (timers, map) = place(HD, 90, Position::TopRight, 0, &some(2));
+        let (timers, map) = place(HD, 90, Position::TopRight, &some(2));
         let drawn = check(&timers, HD, 2, "left");
-        assert_eq!((right(drawn), drawn.y), (map.x - 22, map.y));
-        let (timers, map) = place(HD, 90, Position::BottomLeft, 0, &some(2));
+        assert_eq!((right(drawn), drawn.y), (map.x - 11, map.y));
+        let (timers, map) = place(HD, 90, Position::BottomLeft, &some(2));
         let drawn = check(&timers, HD, 2, "right");
-        assert_eq!((drawn.x, drawn.y), (right(map) + 22, map.y));
+        assert_eq!((drawn.x, drawn.y), (right(map) + 11, map.y));
     }
 
     #[test]
@@ -606,7 +602,7 @@ mod tests {
                 (Position::ALL.iter()).flat_map(|p| [15, 40, 60, 95].map(|s| (*p, s)))
             {
                 for count in [1, 4, MOST_TIMERS] {
-                    let (timers, map) = place(screen, size, position, 0, &some(count));
+                    let (timers, map) = place(screen, size, position, &some(count));
                     let what = format!("{screen:?} {position:?} {size} {count} {timers:?}");
                     let drawn = check(&timers, screen, count, &what);
                     assert!(!drawn.overlaps(map), "{what}");
@@ -623,20 +619,19 @@ mod tests {
     }
 
     #[test]
-    fn timers_stay_on_screen_beside_the_settings_and_on_tall_screens() {
+    fn timers_stay_on_screen_also_on_tall_screens() {
         let mut large = some(MOST_TIMERS);
         for timer in &mut large {
             timer.size = 200;
         }
-        for (screen, taken) in [(HD, 500), (TALL, 0), (TALL, 500), (HD, 0)] {
+        for screen in [HD, TALL] {
             for (position, size) in
                 (Position::ALL.iter()).flat_map(|p| [15, 40, 95].map(|s| (*p, s)))
             {
                 for timers in [&some(MOST_TIMERS), &large] {
-                    let (place, _) = place(screen, size, position, taken, timers);
-                    let what = format!("{screen:?} {taken} {position:?} {size} {place:?}");
+                    let (place, _) = place(screen, size, position, timers);
+                    let what = format!("{screen:?} {position:?} {size} {place:?}");
                     check(&place, screen, MOST_TIMERS, &what);
-                    assert!(place.timers.iter().all(|t| t.drawn.x >= screen.x + taken));
                 }
             }
         }
@@ -647,7 +642,7 @@ mod tests {
         let mut timers = some(3);
         timers[1].place = Some(FreePlace { x: 0, y: 1000 });
         timers[1].size = 200;
-        let (place, _) = place(HD, 40, Position::TopRight, 0, &timers);
+        let (place, _) = place(HD, 40, Position::TopRight, &timers);
         check(&place, HD, 3, "corner");
         let corner = place.timers[1].drawn;
         assert_eq!((corner.x, bottom(corner)), (0, 1080));
@@ -657,7 +652,7 @@ mod tests {
         for x in [0, 250, 1000] {
             let wanted = FreePlace { x, y: 333 };
             timers[1].place = Some(wanted);
-            let (place, _) = self::place(HD, 40, Position::TopRight, 0, &timers);
+            let (place, _) = self::place(HD, 40, Position::TopRight, &timers);
             let found = free_place(HD, place.timers[1].drawn);
             assert!(found.x.abs_diff(x) <= 1 && found.y.abs_diff(333) <= 1);
         }
@@ -667,14 +662,14 @@ mod tests {
     fn a_timer_needs_more_room_with_the_seconds_or_a_name() {
         let mut timers = some(2);
         timers[1].name = "Hatch".into();
-        let map = place_map(HD, 40, Position::TopRight, false, 0).drawn;
+        let map = place_map(HD, 40, Position::TopRight, false, None).drawn;
         let heights = |seconds| {
             let around = Surroundings {
                 screen: HD,
                 map,
                 position: Position::TopRight,
                 read: &[],
-                taken: 0,
+                moving: false,
                 seconds,
             };
             let place = place_timers(around, &timers, &[0, 1]).unwrap();
@@ -688,7 +683,7 @@ mod tests {
     fn the_arrow_of_borrowed_time_has_room() {
         let mut timers = some(4);
         timers[1].effect = Effect::BorrowedTime;
-        let (place, _) = place(HD, 40, Position::TopRight, 0, &timers);
+        let (place, _) = place(HD, 40, Position::TopRight, &timers);
         check(&place, HD, 4, "arrow");
         let widths = [0, 1].map(|timer: usize| place.timers[timer].drawn.width);
         assert_eq!(widths, [117, 125]);
@@ -699,7 +694,7 @@ mod tests {
         for timer in &mut timers {
             timer.size = 200;
         }
-        let (place, _) = self::place(HD, 40, Position::TopRight, 0, &timers);
+        let (place, _) = self::place(HD, 40, Position::TopRight, &timers);
         assert_eq!(place.timers[0].drawn.y, place.timers[1].drawn.y);
     }
 
@@ -707,13 +702,13 @@ mod tests {
     fn the_window_stays_when_a_timer_starts() {
         let mut timers = some(3);
         timers[2].place = Some(FreePlace { x: 500, y: 500 });
-        let map = place_map(HD, 40, Position::TopRight, false, 0).drawn;
+        let map = place_map(HD, 40, Position::TopRight, false, None).drawn;
         let around = Surroundings {
             screen: HD,
             map,
             position: Position::TopRight,
             read: &[],
-            taken: 0,
+            moving: false,
             seconds: false,
         };
         let one = place_timers(around, &timers, &[1]).unwrap();
@@ -723,9 +718,9 @@ mod tests {
         assert_eq!(right(one.timers[0].drawn), right(map));
         assert_eq!(place_timers(around, &[], &[]), None);
 
-        // Beside the settings, it also stays when a timer is moved.
+        // It also stays when a timer is moved.
         let around = Surroundings {
-            taken: 500,
+            moving: true,
             ..around
         };
         let before = place_timers(around, &timers, &[2]).unwrap();

@@ -4,6 +4,7 @@
 use crate::{files, killers};
 use serde::{Deserialize, Serialize};
 use std::{
+    cmp::Reverse,
     collections::{BTreeMap, BTreeSet},
     fs, io,
     path::Path,
@@ -108,6 +109,17 @@ pub enum Change {
 }
 
 impl Streaks {
+    /// The other killers that have ever won, the longest streak first.
+    pub fn other_killers(&self) -> Vec<&str> {
+        let streaks = self.streaks.iter().filter(|(id, streak)| {
+            let has_won = streak.now > 0 || streak.best > 0;
+            has_won && **id != self.playing && killers::exists(id)
+        });
+        let mut others: Vec<_> = streaks.collect();
+        others.sort_by_key(|(_, streak)| Reverse((streak.now, streak.best)));
+        others.into_iter().map(|(id, _)| id.as_str()).collect()
+    }
+
     fn knows(&self, id: &str) -> bool {
         SURVIVOR.contains(&id)
             || killers::exists(id)
@@ -183,6 +195,23 @@ pub struct Tally {
     before: Option<Streaks>,
     /// The last key press that counted.
     pressed: Option<(Outcome, Instant)>,
+    /// A match was counted since the last one ended.
+    counted: bool,
+    /// The streak of a match that ended and wasn't counted yet. The player may have
+    /// chosen the next killer before pressing the key.
+    open: Option<String>,
+    /// The killer to go on with, once nothing has to be corrected anymore.
+    next: Option<String>,
+}
+
+/// What a killer that was found in the lobby changes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Followed {
+    Nothing,
+    /// The next match counts for that killer.
+    Now,
+    /// Call `Tally::go_on` after this time.
+    Later(Duration),
 }
 
 impl Tally {
@@ -224,14 +253,83 @@ impl Tally {
                 self.undo();
             }
         }
+        match self.open.take() {
+            Some(open) if open != self.streaks.playing => {
+                self.next = Some(std::mem::replace(&mut self.streaks.playing, open));
+            }
+            Some(_) => {}
+            None => self.counted = true,
+        }
         self.count(outcome);
         self.pressed = Some((outcome, now));
         true
     }
 
+    /// Whether one of these keys counted a match within this time.
+    pub fn was_pressed(&self, within: Duration, now: Instant) -> bool {
+        self.pressed
+            .is_some_and(|(_, time)| now.duration_since(time) < within)
+    }
+
+    /// The killer to go on with after a key was pressed. See `go_on`.
+    pub fn waits_for_next(&self) -> bool {
+        self.next.is_some()
+    }
+
+    /// A match has started.
+    pub fn match_starts(&mut self) {
+        self.counted = false;
+        self.open = None;
+    }
+
+    pub fn match_ends(&mut self) {
+        let counted = std::mem::take(&mut self.counted);
+        self.open = (!counted).then(|| self.streaks.playing.clone());
+    }
+
+    /// The player has this killer now. Own streaks stay, because they can be for any
+    /// killer.
+    pub fn follow(&mut self, killer: &str, now: Instant) -> Followed {
+        if self.streaks.playing.starts_with(OWN) {
+            return Followed::Nothing;
+        }
+        let since = self.pressed.map(|(_, time)| now.duration_since(time));
+        let correctable = since.and_then(|since| WRONG_KEY.checked_sub(since));
+        if let Some(rest) = correctable.filter(|rest| !rest.is_zero()) {
+            self.next = Some(killer.to_owned());
+            return Followed::Later(rest);
+        }
+        self.next = None;
+        if self.streaks.playing == killer {
+            return Followed::Nothing;
+        }
+        self.play(killer.to_owned());
+        Followed::Now
+    }
+
+    /// Goes on with the killer that the player has by now. Returns whether there is
+    /// one.
+    pub fn go_on(&mut self) -> bool {
+        let next = self.next.take();
+        let found = next.is_some();
+        next.into_iter().for_each(|next| self.play(next));
+        found
+    }
+
+    fn play(&mut self, id: String) {
+        // The last match can still be taken back.
+        if let Some(before) = &mut self.before {
+            before.playing.clone_from(&id);
+        }
+        self.streaks.playing = id;
+    }
+
     /// The player changed something in the settings.
     pub fn change(&mut self, change: Change) {
         self.pressed = None;
+        // What counts now is the streak that the settings show.
+        self.open = None;
+        self.next = None;
         let streaks = &mut self.streaks;
         match change {
             Change::Won => return self.count(Outcome::Won),
@@ -239,11 +337,7 @@ impl Tally {
             Change::Undo => return self.undo(),
             Change::Play(id) => {
                 if streaks.knows(&id) {
-                    streaks.playing = id;
-                }
-                // The last match can still be taken back.
-                if let Some(before) = &mut self.before {
-                    before.playing.clone_from(&self.streaks.playing);
+                    self.play(id);
                 }
                 return;
             }
@@ -278,6 +372,34 @@ impl Tally {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn other_killers_are_those_that_have_won_before() {
+        let mut streaks = Streaks {
+            playing: "huntress".into(),
+            ..Streaks::default()
+        };
+        let all = [
+            ("huntress", 12, 47),
+            ("pig", 0, 8),
+            ("nurse", 9, 21),
+            ("wraith", 0, 16),
+            ("hag", 0, 0),
+            ("solo", 5, 5),
+            ("own:no perks", 3, 3),
+        ];
+        for (id, now, best) in all {
+            let streak = Streak {
+                now,
+                best,
+                ..Streak::default()
+            };
+            streaks.streaks.insert(id.into(), streak);
+        }
+        assert_eq!(streaks.other_killers(), ["nurse", "wraith", "pig"]);
+        streaks.playing = "nurse".into();
+        assert_eq!(streaks.other_killers(), ["huntress", "wraith", "pig"]);
+    }
     use Outcome::{Lost, Won};
 
     fn playing(id: &str) -> Tally {
@@ -346,6 +468,59 @@ mod tests {
         assert_eq!(numbers(&tally), (1, 1));
         assert!(tally.press(Won, now + TWICE));
         assert_eq!(numbers(&tally), (2, 2));
+    }
+
+    #[test]
+    fn a_match_counts_for_the_killer_it_was_played_with() {
+        let mut tally = playing("solo");
+        let now = Instant::now();
+        assert_eq!(tally.follow("lich", now), Followed::Now);
+        tally.match_starts();
+        tally.match_ends();
+        // The player is faster with the next killer than with the key.
+        assert_eq!(tally.follow("pig", now), Followed::Now);
+        assert_eq!(tally.streaks().playing, "pig");
+        assert!(tally.press(Lost, now));
+        assert!(tally.press(Won, now + Duration::from_secs(2)));
+        assert_eq!(tally.streaks().playing, "lich");
+        assert_eq!(numbers(&tally), (1, 1));
+        assert!(tally.waits_for_next() && tally.go_on() && !tally.go_on());
+        assert_eq!(tally.streaks().playing, "pig");
+        assert_eq!(numbers(&tally), (0, 0));
+        // The next one counts for the new killer.
+        tally.match_starts();
+        assert!(tally.press(Won, now + minutes(20)));
+        tally.match_ends();
+        assert_eq!(numbers(&tally), (1, 1));
+        let soon = now + minutes(20) + Duration::from_secs(4);
+        let rest = Followed::Later(Duration::from_secs(6));
+        assert_eq!(tally.follow("hag", soon), rest);
+        assert_eq!(
+            tally.streaks().playing,
+            "pig",
+            "as long as it can be corrected"
+        );
+        assert!(tally.go_on());
+        // The key was pressed before the match ended, so this is another one.
+        assert!(tally.press(Won, now + minutes(40)));
+        assert_eq!(tally.streaks().playing, "hag");
+        assert_eq!(numbers(&tally), (1, 1));
+    }
+
+    #[test]
+    fn what_the_player_chooses_is_not_changed_back() {
+        let mut tally = playing("lich");
+        let now = Instant::now();
+        tally.match_ends();
+        tally.follow("pig", now);
+        tally.change(Change::Play("hag".into()));
+        tally.press(Won, now);
+        assert_eq!(tally.streaks().playing, "hag");
+        assert_eq!(numbers(&tally), (1, 1));
+        // An own streak can be for several killers.
+        tally.change(Change::Add("No perks".into()));
+        assert_eq!(tally.follow("pig", now), Followed::Nothing);
+        assert_eq!(tally.streaks().playing, "own:No perks");
     }
 
     #[test]

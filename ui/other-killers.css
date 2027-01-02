@@ -1,0 +1,94 @@
+/* The streaks of the other killers, between matches. The sizes are also in widgets.rs. */
+.other-killers {
+  --row: 2.9;
+  --space: 0.3;
+  --w: 33;
+  --h: calc(var(--rows) * (var(--row) + var(--space)) - var(--space));
+}
+
+.other-killers > .face {
+  overflow: hidden;
+  width: 100%;
+}
+
+/* It settles below its panel. */
+.other-killers:not(.still) > .face {
+  animation: below 280ms var(--settle);
+}
+
+@keyframes below {
+  from {
+    opacity: 0;
+    translate: 0 calc(-1 * var(--p));
+  }
+
+  25% {
+    opacity: 1;
+  }
+}
+
+.other-killers .list {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  column-gap: calc(0.7 * var(--p));
+  transform: translateY(calc(var(--first) * (var(--row) + var(--space)) * -1 * var(--p)));
+}
+
+.other-killers .list.glides {
+  transition: transform 260ms var(--settle);
+}
+
+.other-killers .killer {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-items: center;
+  height: calc(var(--row) * var(--p));
+  margin-bottom: calc(var(--space) * var(--p));
+  padding-right: calc(1.1 * var(--p));
+}
+
+.other-killers:not(.clear) .killer {
+  background: var(--plate);
+}
+
+.other-killers i {
+  overflow: hidden;
+  width: calc(3.2 * var(--p));
+  height: 100%;
+}
+
+.other-killers img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 8%;
+}
+
+.other-killers .name {
+  overflow: hidden;
+  font-size: calc(2 * var(--p));
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.other-killers .killer > b {
+  color: var(--deep);
+  font-size: calc(2.7 * var(--p));
+  font-weight: 600;
+  text-align: right;
+}
+
+.other-killers small {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: calc(0.4 * var(--p));
+}
+
+.other-killers small > b {
+  color: #fff;
+  font-size: calc(1.9 * var(--p));
+  font-weight: 600;
+}

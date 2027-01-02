@@ -1,9 +1,12 @@
+import { landing } from "./landing.js";
+
 const THIN = 0.2;
 /** The parts of each shape in percent of the screen height, as seen from its
     middle. A bar is [x, y, width, height] with the place of its own middle. A
     circle is [radius, width of its line], and filled without the second. `side`
     is how far the marks of a throw are from the middle once they have closed
-    in. The space for each shape is in `crosshair.rs`. */
+    in. An arrow is [x, y, way] with the place of its tip. `landing` changes with the
+    throw and is in `landing.js`. The space for each shape is in `crosshair.rs`. */
 const SHAPES = {
   dot: { circles: [[0.32]], side: 0.9 },
   cross: {
@@ -33,12 +36,15 @@ const SHAPES = {
     circles: [[0.28]],
     side: 0.9,
   },
+  landing: {},
 };
 /** Around every part, so it can be seen over snow too. */
 const EDGE = 0.09;
 /** The height of the marks of a throw, and the way that they close in. */
 const MARK = 1.3;
 const WAY = 2.6;
+/** How wide an arrow is. It is twice as high. */
+const ARROW = 0.55;
 
 export const CROSSHAIR_SHAPES = Object.keys(SHAPES);
 
@@ -48,11 +54,11 @@ function part(name, values) {
   return node;
 }
 
-/** Draws a crosshair in the middle of an svg element. `unit` is how many CSS
-    pixels one percent has. `follows` adds the marks of a throw, closed in.
-    Everything lies on whole pixels of the screen, so that thin lines are
-    sharp. */
-export function drawCrosshair(svg, shape, unit, follows = false) {
+/** Draws the crosshair with this look in the middle of an svg element. `unit` is how
+    many CSS pixels one percent has. `time` is how long the player holds a throw; without
+    it, the throw is at full charge. Everything lies on whole pixels of the screen, so
+    that thin lines are sharp. */
+export function drawCrosshair(svg, look, unit, time = look.charge) {
   const scale = window.devicePixelRatio;
   const space = svg.getBoundingClientRect();
   const [width, height] = [space.width, space.height].map((side) => Math.round(side * scale));
@@ -60,7 +66,8 @@ export function drawCrosshair(svg, shape, unit, follows = false) {
   // The middle is between two pixels.
   const even = (percent) => Math.max(2, 2 * Math.round(pixels(percent) / 2));
   const edge = Math.max(1, Math.round(pixels(EDGE)));
-  const { bars = [], circles = [], side } = SHAPES[shape];
+  const lands = look.shape === "landing";
+  const { bars = [], circles = [], arrows = [], side } = lands ? landing(look, time) : SHAPES[look.shape];
   const [edges, parts] = [[], []];
   function bar([x, y, w, h]) {
     const [wide, high] = [even(w), even(h)];
@@ -81,11 +88,17 @@ export function drawCrosshair(svg, shape, unit, follows = false) {
     parts.push(part("circle", { r, "stroke-width": wide, class: look }));
     edges.push(part("circle", { r: line ? r : r + edge, "stroke-width": wide + 2 * edge, class: look }));
   }
+  for (const [x, y, way] of arrows) {
+    const [wide, line] = [pixels(ARROW), even(THIN)];
+    const d = `M${pixels(x) - way * wide} ${pixels(y) - wide}l${way * wide} ${wide}l${-way * wide} ${wide}`;
+    parts.push(part("path", { d, "stroke-width": line, class: "ring" }));
+    edges.push(part("path", { d, "stroke-width": line + 2 * edge, class: "ring" }));
+  }
   const group = part("g", { class: "edge" });
   group.append(...edges);
   svg.setAttribute("viewBox", `${-(width >> 1)} ${-(height >> 1)} ${width} ${height}`);
   svg.replaceChildren(group, ...parts);
-  if (!follows) return;
+  if (!look.follows || lands) return;
   for (const way of [-1, 1]) {
     const mark = part("g", { class: "mark", "data-way": way * pixels(WAY) });
     const [around, inner] = bar([way * side, 0, THIN, MARK]);
@@ -95,22 +108,33 @@ export function drawCrosshair(svg, shape, unit, follows = false) {
   }
 }
 
-/** Moves the marks of a crosshair in and changes its color once the throw is at
+/** Moves the marks of a crosshair with a throw and changes its color once that is at
     full charge. */
 export function createThrow(svg) {
   let timer = null;
-  const stop = () => clearTimeout(timer);
+  let frame = null;
+  const stop = () => {
+    clearTimeout(timer);
+    cancelAnimationFrame(frame);
+  };
   return {
     stop,
     /** Goes on with a throw that started at this time. The crosshair was just
-        drawn. */
-    play({ color, charge }, started) {
+        drawn with this unit. */
+    play(look, unit, started) {
+      const { shape, color, charge } = look;
       stop();
       const passed = performance.now() - started;
       for (const mark of svg.querySelectorAll(".mark")) {
         const apart = { transform: `translateX(${mark.dataset.way}px)` };
         mark.animate([apart, { transform: "none" }], charge).currentTime = passed;
       }
+      const move = () => {
+        const time = performance.now() - started;
+        drawCrosshair(svg, look, unit, time);
+        if (time < charge) frame = requestAnimationFrame(move);
+      };
+      if (shape === "landing") move();
       const charged = () => {
         svg.dataset.color = color === "green" ? "white" : "green";
       };

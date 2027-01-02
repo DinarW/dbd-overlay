@@ -14,7 +14,9 @@ use std::{
     sync::mpsc::{channel, Receiver, Sender},
     thread,
 };
-use tauri::WebviewWindow;
+use tauri::{Url, WebviewWindow};
+use webview2_com::Microsoft::Web::WebView2::Win32::{ICoreWebView2Environment2, ICoreWebView2_2};
+use windows::core::{Interface, HSTRING};
 use windows_sys::{
     w,
     Win32::{
@@ -143,6 +145,13 @@ pub fn hide(window: &WebviewWindow) -> tauri::Result<()> {
     Ok(())
 }
 
+/// Puts the window behind all others, where other programs can still capture it.
+pub fn send_back(window: &WebviewWindow) -> tauri::Result<()> {
+    const KEEP: u32 = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW;
+    unsafe { SetWindowPos(window.hwnd()?.0 as HWND, HWND_BOTTOM, 0, 0, 0, 0, KEEP) };
+    Ok(())
+}
+
 /// Opens a web page in the player's own browser. Has to be called on the main
 /// thread. Returns whether that worked.
 pub fn open_in_browser(address: &str) -> bool {
@@ -160,6 +169,27 @@ pub fn open_in_browser(address: &str) -> bool {
     };
     // Errors are small numbers.
     result as usize > 32
+}
+
+/// Opens a web page as if the player came `from` another one. Tauri can't do that.
+pub fn visit_from(window: &WebviewWindow, address: &Url, from: &str) -> tauri::Result<()> {
+    let address = HSTRING::from(address.as_str());
+    let headers = HSTRING::from(format!("Referer: {from}"));
+    window.with_webview(move |webview| {
+        let visit = || unsafe {
+            let browser: ICoreWebView2Environment2 = webview.environment().cast()?;
+            let request = browser.CreateWebResourceRequest(
+                &address,
+                windows::core::w!("GET"),
+                None,
+                &headers,
+            )?;
+            let page: ICoreWebView2_2 = webview.controller().CoreWebView2()?.cast()?;
+            page.NavigateWithWebResourceRequest(&request)
+        };
+        // A page that doesn't load is tried again.
+        let _ = visit();
+    })
 }
 
 /// Lets the player use the window, or lets clicks through to the game. Tauri can do

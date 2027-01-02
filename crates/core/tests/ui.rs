@@ -1,11 +1,11 @@
 //! Checks that the screens in `ui` agree with the core on what both need to know.
 
 use overlay_core::{
-    crosshair::{Killer, Shape, CHARGE, CROSSHAIR_OPACITY, CROSSHAIR_SIZE, FARTHEST},
+    crosshair::{Killer, Shape, CHARGE, CROSSHAIR_OPACITY, CROSSHAIR_SIZE, FARTHEST, FOV},
     duel::{LONGEST_CHASE, LONGEST_PLAYER, MOST_POINTS},
     keys::KeyError,
     killers::killers,
-    layout::{Position, DRAWER_CLOSING, MAP_CLOSING},
+    layout::{Position, MAP_CLOSING, SETTINGS_CLOSING},
     maps,
     overlay::Overlay,
     pages::{
@@ -16,7 +16,9 @@ use overlay_core::{
     reshade::Progress,
     settings::{Language, SaveError, Settings, OPACITY, SIZE},
     streaks::{LONGEST_STREAK_NAME, MOST, OWN, SURVIVOR, WRONG_KEY},
-    timers::{Color, Effect, LONGEST_NAME, MOST_TIMERS, SECONDS, TIMER_OPACITY, TIMER_SIZE},
+    timers::{
+        Color, Effect, LONGEST_NAME, MOST_TIMERS, NEW_TIMER, SECONDS, TIMER_OPACITY, TIMER_SIZE,
+    },
     visible::{AutoOpen, BRIEFLY},
     widgets::{
         Motion, Third, WidgetKind, WidgetLook, LONGEST_HEADING, WIDGET_OPACITY, WIDGET_SIZE,
@@ -27,7 +29,6 @@ use std::{ops::RangeInclusive, time::Duration};
 
 const TEXTS: &str = include_str!("../../../ui/i18n.js");
 const SETTINGS: &str = include_str!("../../../ui/settings.html");
-const TAB_ICONS: &str = include_str!("../../../ui/tab-icons.svg");
 const MAP_CODE: &str = include_str!("../../../ui/map.js");
 const SETTINGS_CODE: &str = include_str!("../../../ui/settings.js");
 const TIMERS_CODE: &str = include_str!("../../../ui/timers.js");
@@ -35,6 +36,7 @@ const TIMER_LIST: &str = include_str!("../../../ui/timer-list.js");
 const KILLERS: &str = include_str!("../../../ui/killers.js");
 const CROSSHAIR_CODE: &str = include_str!("../../../ui/crosshair.js");
 const CROSSHAIR_SHAPE: &str = include_str!("../../../ui/crosshair-shape.js");
+const LANDING: &str = include_str!("../../../ui/landing.js");
 const CROSSHAIR_STYLE: &str = include_str!("../../../ui/crosshair.css");
 const ICONS: &str = include_str!("../../../ui/effects.js");
 const LOOK: &str = include_str!("../../../ui/look.css");
@@ -43,6 +45,7 @@ const MAP_STYLE: &str = include_str!("../../../ui/map.css");
 const TIMERS_STYLE: &str = include_str!("../../../ui/timers.css");
 const SETTINGS_STYLE: &str = include_str!("../../../ui/settings.css");
 const WIDGET_CARDS: &str = include_str!("../../../ui/widget-cards.js");
+const STREAM_CARD: &str = include_str!("../../../ui/stream-card.js");
 const STREAK_NAMES: &str = include_str!("../../../ui/streak-names.js");
 const WIDGETS_CODE: &str = include_str!("../../../ui/widgets.js");
 const WIDGETS_STYLE: &str = include_str!("../../../ui/widgets.css");
@@ -118,17 +121,6 @@ fn own_pictures_fit_both_sides() {
 }
 
 #[test]
-fn every_tab_has_an_icon() {
-    let tabs = SETTINGS.matches("role=\"tab\"").count();
-    let icons: Vec<_> = SETTINGS.split("tab-icons.svg#").skip(1).collect();
-    assert_eq!(icons.len(), tabs);
-    for icon in icons {
-        let name = icon.split('"').next().unwrap();
-        assert!(TAB_ICONS.contains(&format!("id=\"{name}\"")), "{name}");
-    }
-}
-
-#[test]
 fn every_position_is_translated() {
     use Position::*;
     for position in [
@@ -180,6 +172,7 @@ fn sliders_have_the_right_ends() {
     assert!(has_slider("crosshair-size", wide(CROSSHAIR_SIZE)));
     assert!(has_slider("crosshair-opacity", wide(CROSSHAIR_OPACITY)));
     assert!(has_slider("crosshair-charge", CHARGE));
+    assert!(has_slider("crosshair-fov", wide(FOV)));
 }
 
 #[test]
@@ -205,6 +198,7 @@ fn every_timer_can_be_chosen() {
     let (min, max) = TIMER_OPACITY.into_inner();
     list(format!("opacity: {{ min: {min}, max: {max},"));
     list(format!("MOST_TIMERS = {MOST_TIMERS};"));
+    list(format!("size: {NEW_TIMER}, opacity: 100"));
     list(format!("maxLength: {LONGEST_NAME},"));
 }
 
@@ -244,15 +238,23 @@ fn every_killer_can_be_chosen() {
 #[test]
 fn every_crosshair_is_drawn() {
     use Shape::*;
-    for shape in [Dot, Cross, Circle, Line, Steps] {
+    for shape in [Dot, Cross, Circle, Line, Steps, Landing] {
         match shape {
-            Dot | Cross | Circle | Line | Steps => {}
+            Dot | Cross | Circle | Line | Steps | Landing => {}
         }
         let id = name(shape);
         assert!(CROSSHAIR_SHAPE.contains(&format!("\n  {id}: {{")), "{id}");
         let translations = TEXTS.matches(&format!(" {id}: \"")).count();
         assert_eq!(translations, LANGUAGES.len(), "{id}");
     }
+}
+
+#[test]
+fn the_window_has_space_for_the_marks_of_the_weakest_throw() {
+    // FARTHEST_AHEAD in crosshair.rs is made of the same numbers.
+    assert!(LANDING.contains("weak: { speed: 25,"));
+    assert!(LANDING.contains("RUN = 4;"));
+    assert!(KILLERS.contains(&format!("fov: {},", FOV.end())));
 }
 
 #[test]
@@ -428,7 +430,7 @@ fn windows_stay_until_their_closing_animation_ends() {
     assert!(closing(TIMERS_STYLE) < MAP_CLOSING);
     assert!(closing(CROSSHAIR_STYLE) < MAP_CLOSING);
     assert!(closing(WIDGETS_STYLE) < MAP_CLOSING);
-    assert!(closing(SETTINGS_STYLE) < DRAWER_CLOSING);
+    assert!(closing(SETTINGS_STYLE) < SETTINGS_CLOSING);
 }
 
 #[test]
@@ -448,6 +450,7 @@ fn the_screens_know_everything_they_get() {
             SETTINGS_CODE,
             STREAKS_TAB,
             WIDGET_CARDS,
+            STREAM_CARD,
         ];
         assert!(screens.into_iter().any(known), "{name}");
     }

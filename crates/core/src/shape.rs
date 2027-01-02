@@ -3,7 +3,10 @@
 //! gives up.
 
 use ab_glyph::{point, Font, FontRef, OutlinedGlyph, PxScale, ScaleFont};
-use std::collections::BTreeMap;
+use std::{
+    cell::LazyCell,
+    collections::{BTreeMap, BTreeSet},
+};
 
 /// A letter is drawn at this many places between two pixels.
 const PARTS: usize = 4;
@@ -49,6 +52,13 @@ impl Size {
             unit,
             font: (size * unit).round(),
         }
+    }
+
+    /// Both whole numbers around it, for a size that isn't known well enough to tell
+    /// which one the game takes.
+    pub fn either(size: f32, unit: f32) -> [Self; 2] {
+        let font = size * unit;
+        [font.floor(), font.ceil()].map(|font| Self { unit, font })
     }
 
     /// The space that a letter takes in a text at the reading size. The game
@@ -126,8 +136,9 @@ impl Drawing {
 /// What a text looks like.
 pub struct Shape<'a> {
     pub width: usize,
-    /// The letters and the columns that they start at.
-    letters: Vec<(usize, &'a Drawing)>,
+    /// The letters, the columns that they start at, and how many of each one's columns
+    /// can be seen.
+    letters: Vec<(usize, usize, &'a Drawing)>,
     /// How much a pixel is covered on average.
     average: f64,
     /// The square root of the sum of the squares of what each pixel is above that.
@@ -137,6 +148,11 @@ pub struct Shape<'a> {
 impl<'a> Shape<'a> {
     /// A text in capitals, as the game writes it.
     pub fn new(text: &str, lettering: &'a Lettering, size: Size) -> Self {
+        Self::cut(text, lettering, size, usize::MAX)
+    }
+
+    /// The same, if something covers all but the first `columns`.
+    fn cut(text: &str, lettering: &'a Lettering, size: Size, columns: usize) -> Self {
         let mut x = 0.0;
         let mut letters = vec![];
         for letter in text.to_uppercase().chars() {
@@ -145,13 +161,18 @@ impl<'a> Shape<'a> {
             };
             let place = (x * PARTS as f32).round() as usize;
             let drawing = &letter.drawings[place % PARTS];
-            let column = (place / PARTS) as i32 + drawing.left;
-            letters.push((column.max(0) as usize, drawing));
+            let column = ((place / PARTS) as i32 + drawing.left).max(0) as usize;
+            let seen = drawing.width.min(columns.saturating_sub(column));
+            letters.push((column, seen, drawing));
             x += size.advance(letter);
         }
-        let ends = letters.iter().map(|(column, d)| column + d.width);
-        let width = ends.fold(x.ceil() as usize, usize::max);
-        let pixels = letters.iter().flat_map(|(_, drawing)| &drawing.pixels);
+        letters.retain(|(column, _, _)| *column < columns);
+        let ends = letters.iter().map(|(column, seen, _)| column + seen);
+        let width = ends.fold((x.ceil() as usize).min(columns), usize::max);
+        let pixels = letters.iter().flat_map(|(_, seen, drawing)| {
+            let rows = drawing.pixels.chunks_exact(drawing.width.max(1));
+            rows.flat_map(|row| &row[..*seen])
+        });
         let pixels = pixels.map(|pixel| f64::from(*pixel));
         let (sum, squares) = pixels.fold((0.0, 0.0), |(sum, squares), pixel| {
             (sum + pixel, squares + pixel.powi(2))
@@ -169,7 +190,7 @@ impl<'a> Shape<'a> {
     #[cfg(test)]
     pub fn draw(&self, rows: usize) -> Vec<u8> {
         let mut picture = vec![0; self.width * rows];
-        for (column, drawing) in &self.letters {
+        for (column, _, drawing) in &self.letters {
             let rows = drawing.pixels.chunks_exact(drawing.width.max(1));
             for (row, letter) in picture.chunks_exact_mut(self.width).zip(rows) {
                 for (pixel, covered) in row[*column..].iter_mut().zip(letter) {
@@ -196,10 +217,10 @@ impl<'a> Shape<'a> {
         }
         // Only the letters cover anything.
         let mut covered = 0;
-        for (column, drawing) in &self.letters {
+        for (column, seen, drawing) in &self.letters {
             let letter = drawing.pixels.chunks_exact(drawing.width.max(1));
             for (row, letter) in rows.light().zip(letter.step_by(rows.step)) {
-                let row = &row[left + column..][..drawing.width];
+                let row = &row[left + column..][..*seen];
                 let products = row.iter().zip(letter);
                 let products = products.map(|(light, l)| u32::from(*light) * u32::from(*l));
                 covered += u64::from(products.sum::<u32>());
@@ -289,6 +310,78 @@ impl Strip {
             total
         }));
         rows
+    }
+}
+
+/// What a text stands for, and its shape.
+pub type Named = (&'static str, Shape<'static>);
+
+/// The shapes of names in capitals, with what they stand for. Some are the same in
+/// several languages. Only the first `columns` can be seen.
+pub fn shapes_of<'a>(
+    names: impl IntoIterator<Item = (&'static str, &'a str)>,
+    lettering: &'static Lettering,
+    size: Size,
+    columns: usize,
+) -> Vec<Named> {
+    let names = names
+        .into_iter()
+        .map(|(id, name)| (id, name.to_uppercase()));
+    let names: BTreeSet<_> = names.collect();
+    let shapes = names.iter();
+    shapes
+        .map(|(id, name)| (*id, Shape::cut(name, lettering, size, columns)))
+        .collect()
+}
+
+/// How far a text may be from its usual place in a strip, from the left and the
+/// top. The usual one is the first.
+pub const SHIFTS: [(usize, usize); 5] = [(1, 1), (0, 1), (2, 1), (1, 0), (1, 2)];
+/// Only shapes that are a bit alike are looked at closely.
+const WORTH_A_LOOK: f64 = 1.0;
+
+/// The text that a picture is most like.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Best {
+    pub id: &'static str,
+    pub likeness: f64,
+    /// The likeness, as a share of what the same text drawn cleanly has.
+    pub share: f64,
+    /// The likeness of the next one that stands for something else.
+    pub runner_up: f64,
+}
+
+impl Best {
+    /// Compares all shapes with a strip that has room for `SHIFTS` around the text.
+    /// The first look only takes one in `quick` rows.
+    pub fn compare(&mut self, strip: &Strip, shapes: &[Named], rows: usize, quick: usize) {
+        let (left, top) = SHIFTS[0];
+        let first = strip.rows(top, rows, quick);
+        let close = LazyCell::new(|| SHIFTS.map(|(left, top)| (left, strip.rows(top, rows, 1))));
+        for (id, shape) in shapes {
+            if shape.likeness(&first, left) < WORTH_A_LOOK {
+                continue;
+            }
+            let likeness = close
+                .iter()
+                .map(|(left, rows)| shape.likeness(rows, *left))
+                .fold(0.0, f64::max);
+            if likeness > self.likeness {
+                let runner_up = if *id == self.id {
+                    self.runner_up
+                } else {
+                    self.likeness
+                };
+                *self = Self {
+                    id,
+                    likeness,
+                    share: likeness / (shape.width as f64).sqrt(),
+                    runner_up,
+                };
+            } else if *id != self.id {
+                self.runner_up = likeness.max(self.runner_up);
+            }
+        }
     }
 }
 

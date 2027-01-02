@@ -19,9 +19,13 @@ async function showPicture(id) {
   if (look !== wanted) return;
   for (const old of $("#picture").children) {
     old.classList.add("gone");
-    setTimeout(() => old.remove(), 200);
+    setTimeout(() => old.remove(), 100);
   }
-  if (next) $("#picture").append(next);
+  if (next) {
+    $("#picture").append(next);
+    // The timers stand right beside it, and maps are not all equally high.
+    invoke("map_drawn", { shape: Number(next.style.getPropertyValue("--ratio")) });
+  }
   fitName();
 }
 
@@ -56,7 +60,9 @@ function showNotice(map, settings, t) {
   $("#notice-label").textContent = map ? t.recognised : t.noMap;
   $("#notice-text").textContent = map ? map.name[language] : t.noMapHint;
   $("#notice-realm").textContent = map ? map.realm.name[language] : "";
-  $("kbd").textContent = chordText(map ? settings.map_key : settings.settings_key, t);
+  const key = chordText(map ? settings.map_key : settings.settings_key, t);
+  $("kbd").textContent = key;
+  $("kbd").classList.toggle("long", key.length > 3);
 }
 
 function render(state) {

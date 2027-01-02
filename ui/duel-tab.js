@@ -65,7 +65,8 @@ export function createDuelTab({ change, correct }) {
       ({ duel } = state);
       const t = texts(settings.language);
       const { shown } = settings.widgets.duel;
-      for (const id of ["#duel-keys", "#duel-look"]) $(id).hidden = !shown;
+      $("#duel-pane").classList.toggle("unused", !shown);
+      $("#duel-keys").hidden = !shown;
       const show = (input, value) => {
         if (input !== document.activeElement) input.value = value;
       };

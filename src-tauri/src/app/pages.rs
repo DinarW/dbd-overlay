@@ -107,9 +107,22 @@ struct Open {
 impl Open {
     fn load(&mut self) {
         let _ = self.window.eval(LEAVE);
-        let _ = self.window.navigate(self.shown.address.clone());
+        self.go();
         self.state = State::Loading;
         self.since = Instant::now();
+    }
+
+    fn go(&self) {
+        let address = self.shown.address.clone();
+        let _ = if self.shown.is_player {
+            // YouTube asks programs for their name at the place where browsers tell
+            // from what page somebody comes, and plays nothing without it (error 153):
+            // https://developers.google.com/youtube/terms/required-minimum-functionality
+            let name = &self.window.config().identifier;
+            platform::visit_from(&self.window, &address, &format!("https://{name}/"))
+        } else {
+            self.window.navigate(address)
+        };
     }
 
     /// `start` is right after the page was loaded.
@@ -143,6 +156,8 @@ fn look(page: &WantedPage, start: bool) -> String {
     let values = json!({
         "opacity": page.opacity,
         "ground": page.ground,
+        "ends": page.ends,
+        "rests": page.is_player && !page.seen,
         "scroll": page.scroll,
         "start": start,
     });
@@ -227,10 +242,18 @@ impl Windows {
     }
 
     fn create(&self, page: usize, wanted: WantedPage) -> Option<Open> {
-        let address = WebviewUrl::External(wanted.address.clone());
+        let address = if wanted.is_player {
+            // See `go`.
+            Url::parse("about:blank").ok()?
+        } else {
+            wanted.address.clone()
+        };
+        let address = WebviewUrl::External(address);
         let sender = self.sender.clone();
         let opener = (self.app.clone(), self.sender.clone());
         let window = window_for(&self.app, PAGES[page], address)
+            // OBS finds a window by its title.
+            .title(format!("{NAME} web page {}", page + 1))
             .initialization_script(look(&wanted, true))
             .on_navigation(|address| {
                 may_open(address) || matches!(address.scheme(), "about" | "blob")
@@ -249,7 +272,8 @@ impl Windows {
             .on_download(|_, _| false)
             .on_permission_request(|_, _| PermissionResponse::Deny)
             .on_page_load(move |window, load| {
-                if load.event() == PageLoadEvent::Finished {
+                let is_empty = load.url().scheme() == "about";
+                if load.event() == PageLoadEvent::Finished && !is_empty {
                     let sender = sender.clone();
                     let _ = window.eval_with_callback(PROBE, move |protocol| {
                         let _ = sender.send(Message::Loaded(page, protocol));
@@ -269,6 +293,9 @@ impl Windows {
             state: State::Loading,
             since: Instant::now(),
         };
+        if open.shown.is_player {
+            open.go();
+        }
         let _ = open.window.set_zoom(open.shown.zoom);
         open.take_clicks(&self.app);
         Some(open)

@@ -1,9 +1,9 @@
 """Prepares the fonts that the overlay compares text in the game with.
 
-Keeps only the letters that are needed. Run it again when `ui/maps.json` or
-`continue.txt` changes. A test fails if a letter is missing.
+Keeps only the letters that are needed. Run it again when `ui/maps.json`,
+`ui/killers.json` or `continue.txt` changes. A test fails if a letter is missing.
 
-Usage: python tools/game_fonts.py <Roboto-Light.ttf> <Roboto-Bold.ttf>
+Usage: python tools/game_fonts.py <Roboto-Light.ttf> <Roboto-Bold.ttf> <Roboto-Medium.ttf>
 Needs: pip install fonttools
 """
 
@@ -24,6 +24,11 @@ def titles():
             yield from map["name"].values()
 
 
+def killers():
+    for killer in json.loads((ROOT / "ui/killers.json").read_text("utf-8")):
+        yield from killer["name"].values()
+
+
 def buttons():
     return (FONTS / "continue.txt").read_text("utf-8").split()
 
@@ -39,6 +44,7 @@ def make(source, texts, target):
 
 
 if __name__ == "__main__":
-    light, bold = sys.argv[1:]
+    light, bold, medium = sys.argv[1:]
     make(light, titles(), "roboto-titles.ttf")
     make(bold, buttons(), "roboto-buttons.ttf")
+    make(medium, killers(), "roboto-killers.ttf")

@@ -624,7 +624,7 @@ dependencies = [
 
 [[package]]
 name = "dbd-overlay"
-version = "0.0.4"
+version = "0.0.5"
 dependencies = [
  "junction",
  "overlay-core",
@@ -633,7 +633,10 @@ dependencies = [
  "tauri",
  "tauri-build",
  "tauri-plugin-single-instance",
+ "webkit2gtk",
+ "webview2-com",
  "windows",
+ "windows-core",
  "windows-sys 0.61.2",
 ]
 
@@ -2190,7 +2193,7 @@ dependencies = [
 
 [[package]]
 name = "overlay-core"
-version = "0.0.4"
+version = "0.0.5"
 dependencies = [
  "ab_glyph",
  "png",

@@ -13,7 +13,7 @@ use std::{
     path::{Path, PathBuf},
     process::Command,
 };
-use tauri::{PhysicalPosition, PhysicalSize, WebviewWindow};
+use tauri::{PhysicalPosition, PhysicalSize, Url, WebviewWindow};
 
 #[derive(Clone, Copy)]
 pub struct ActiveWindow;
@@ -56,6 +56,10 @@ pub fn hide(window: &WebviewWindow) -> tauri::Result<()> {
     window.hide()
 }
 
+pub fn send_back(window: &WebviewWindow) -> tauri::Result<()> {
+    hide(window)
+}
+
 pub fn open_in_browser(address: &str) -> bool {
     let program = if cfg!(target_os = "macos") {
         "open"
@@ -63,6 +67,24 @@ pub fn open_in_browser(address: &str) -> bool {
         "xdg-open"
     };
     Command::new(program).arg(address).spawn().is_ok()
+}
+
+#[cfg(target_os = "linux")]
+pub fn visit_from(window: &WebviewWindow, address: &Url, from: &str) -> tauri::Result<()> {
+    use webkit2gtk::{URIRequest, URIRequestExt, WebViewExt};
+    let (address, from) = (address.to_string(), from.to_string());
+    window.with_webview(move |webview| {
+        let request = URIRequest::new(&address);
+        if let Some(headers) = request.http_headers() {
+            headers.append("Referer", &from);
+        }
+        webview.inner().load_request(&request);
+    })
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn visit_from(window: &WebviewWindow, address: &Url, _from: &str) -> tauri::Result<()> {
+    window.navigate(address.clone())
 }
 
 pub fn take_clicks(window: &WebviewWindow, clicks: bool) -> tauri::Result<()> {
@@ -86,6 +108,13 @@ pub fn start_reader(_observer: impl Observer + Send + 'static) -> Readable {
         latin: true,
         cyrillic: true,
     }
+}
+
+pub fn listen_to_pages(
+    _window: &WebviewWindow,
+    _take: impl FnMut(&[u8]) -> io::Result<()>,
+) -> io::Result<()> {
+    Err(io::ErrorKind::Unsupported.into())
 }
 
 pub struct Keys;

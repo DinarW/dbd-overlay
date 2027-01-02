@@ -8,6 +8,7 @@ mod files;
 pub mod keys;
 pub mod killers;
 pub mod layout;
+pub mod lobby;
 pub mod look;
 pub mod maps;
 #[cfg(test)]
@@ -22,6 +23,7 @@ pub mod reshade;
 pub mod settings;
 mod shape;
 pub mod streaks;
+pub mod stream;
 pub mod timers;
 pub mod title;
 pub mod visible;

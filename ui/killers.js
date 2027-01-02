@@ -7,7 +7,7 @@ const $ = (selector) => document.querySelector(selector);
 /** The killers to choose from and the shape that suits their power.
     `crosshair.rs` has the same. */
 const KILLERS = {
-  huntress: "steps",
+  huntress: "landing",
   springtrap: "steps",
   clown: "steps",
   plague: "steps",
@@ -31,6 +31,8 @@ const CHARGES = {
   huntress: 1900,
   springtrap: 1000,
 };
+/** What the small picture of the landing places is drawn with, at the start of a throw. */
+const SAMPLE = { size: 130, sides: true, fov: 103, charge: 1900 };
 const COLORS = ["white", "violet", "blue", "green", "orange", "red"];
 /** How far the crosshair can be moved, in thousandths of the screen height. */
 const FARTHEST = 200;
@@ -77,7 +79,7 @@ export function createKillers(change) {
     });
   });
   function tryThrow(event) {
-    if (!look.follows) return;
+    if (!look.follows && look.shape !== "landing") return;
     aim.setPointerCapture(event.pointerId);
     trying = performance.now();
     drawLook();
@@ -101,6 +103,8 @@ export function createKillers(change) {
   }
 
   $("#crosshair-follows").addEventListener("change", ({ target }) => set({ follows: target.checked }));
+  $("#crosshair-sides").addEventListener("change", ({ target }) => set({ sides: target.checked }));
+  $("#crosshair-fov").addEventListener("input", ({ target }) => set({ fov: Number(target.value) }));
   $("#crosshair-charge").addEventListener("input", ({ target }) => set({ charge: Number(target.value) }));
 
   for (const shape of CROSSHAIR_SHAPES) {
@@ -150,11 +154,20 @@ export function createKillers(change) {
     $(`#crosshair-colors [value=${look.color}]`).checked = true;
     $("#to-middle").disabled = look.x === 0 && look.y === 0;
     for (const svg of document.querySelectorAll("#crosshair-shapes svg")) {
-      drawCrosshair(svg, svg.dataset.shape, svg.dataset.shape === "steps" ? 2.4 : 4);
+      const { shape } = svg.dataset;
+      const lands = shape === "landing";
+      drawCrosshair(svg, { ...SAMPLE, shape }, lands ? 1.9 : shape === "steps" ? 2.4 : 4, 0);
+      svg.parentElement.hidden = lands && settings.killer !== "huntress";
     }
+    const lands = look.shape === "landing";
+    $("#aim-hint").hidden = lands;
+    $("#landing").hidden = !lands;
+    $("#crosshair-sides").checked = look.sides;
+    showSlider($("#crosshair-fov"), look.fov, `${look.fov}°`);
     $("#follow").hidden = !(settings.killer in CHARGES);
     $("#crosshair-follows").checked = look.follows;
-    $("#charge").hidden = !look.follows;
+    $("#follow-hint").hidden = lands;
+    $("#charge").hidden = !look.follows && !lands;
     const seconds = { style: "unit", unit: "second", minimumFractionDigits: 2 };
     const time = (look.charge / 1000).toLocaleString(settings.language, seconds);
     showSlider($("#crosshair-charge"), look.charge, time);
@@ -166,9 +179,10 @@ export function createKillers(change) {
     drawing.dataset.color = look.color;
     drawing.style.opacity = look.opacity / 100;
     drawing.style.translate = `${(look.x / PREVIEW) * height}px ${(look.y / PREVIEW) * height}px`;
-    drawCrosshair(drawing, look.shape, (height / PREVIEW) * 10 * (look.size / 100), look.follows);
+    const unit = (height / PREVIEW) * 10 * (look.size / 100);
+    drawCrosshair(drawing, look, unit);
     held.stop();
-    if (trying !== null) held.play(look, trying);
+    if (trying !== null) held.play(look, unit, trying);
   }
 
   return {
@@ -190,6 +204,8 @@ export function createKillers(change) {
         y: 0,
         follows: false,
         charge: CHARGES[killer] ?? 0,
+        sides: true,
+        fov: 103,
       };
       look = settings.crosshairs[killer] ?? start;
       renderLook(t);

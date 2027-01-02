@@ -6,11 +6,14 @@ use crate::{
     crosshair::Killer,
     ending,
     layout::Rect,
+    lobby,
     look::{Looks, Observer, Screen},
     maps,
     overlay::tests::{App, GAME, SCREEN},
+    pages::tests::page,
     reader::{Line, Sighting, Spot},
     settings::Settings,
+    timers::FreePlace,
     title,
     visible::{AutoOpen, Show},
 };
@@ -69,8 +72,10 @@ impl Scene {
     }
 
     fn title(name: &str) -> Self {
-        let title = title::tests::picture(name, 1536, 0, 1.0);
-        Self::new(90).with_bar().with(&title, 1536, 0, 1080 - 378)
+        let title = title::tests::picture(name, title::USUAL_WIDTH, 0, 1.0);
+        Self::new(90)
+            .with_bar()
+            .with(&title, title::USUAL_WIDTH, 0, 1080 - 378)
     }
 
     fn details(text: &str) -> Self {
@@ -88,7 +93,16 @@ impl Scene {
 
     fn score(button: &str) -> Self {
         let button = ending::tests::picture(button, 300, 0, 1.0);
-        Self::new(30).with(&button, 300, 1920 - 300, 1080 - 100)
+        let corner = ending::tests::corner(300, 0, 1.0);
+        let scene = Self::new(30).with(&button, 300, 1920 - 300, 1080 - 100);
+        scene.with(&corner, 300, 0, 1080 - 160)
+    }
+
+    /// The lobby while the game looks for a match, with what is below the button.
+    fn lobby(name: &str) -> Self {
+        let width = lobby::USUAL_WIDTH as usize;
+        let name = lobby::tests::picture(name, width, 0, 1.0);
+        Self::new(60).with(&name, width, 1920 - 522, 1080 - 66)
     }
 
     /// Reads a picture, and what Windows read in it from a text file beside it.
@@ -198,6 +212,10 @@ impl Observer for RefCell<App> {
         self.borrow_mut().see_active(GAME);
     }
 
+    fn uncovered(&self, area: Rect) -> Rect {
+        self.borrow().overlay.uncovered(area)
+    }
+
     fn wants(&self, spot: Spot, area: Rect) -> bool {
         self.borrow_mut().overlay.wants_reading(spot, area)
     }
@@ -212,6 +230,10 @@ impl Observer for RefCell<App> {
 
     fn over(&self) {
         self.borrow_mut().end_match();
+    }
+
+    fn chose(&self, killer: &'static str) -> Sighting {
+        self.borrow_mut().see_killer(killer)
     }
 }
 
@@ -334,6 +356,101 @@ fn everything_else_on_the_screen_does_not_stop_the_reading() {
     );
     assert_eq!(shown, (2, 2, true));
     assert_eq!(player.show(Some(&Scene::score("CONTINUE")), 3), "-");
+}
+
+#[test]
+fn the_score_screen_brings_the_reminder_once() {
+    let mut player = Player::new(|settings| settings.widgets.streak.shown = true);
+    let title = Scene::title(name("coal-tower", 0));
+    let (play, score) = (Scene::new(80), Scene::score("CONTINUE"));
+    let mut reminds_after = |scene, seconds| {
+        player.show(Some(scene), seconds);
+        player.app.borrow().overlay.view().reminder.is_some()
+    };
+    assert!(!reminds_after(&title, 4));
+    assert!(!reminds_after(&play, 130));
+    assert!(reminds_after(&score, 3));
+    assert!(!reminds_after(&score, 10));
+    assert!(!reminds_after(&score, 20));
+    assert!(!reminds_after(&Scene::new(60), 5));
+}
+
+#[test]
+fn the_streak_and_the_crosshair_go_with_the_killer() {
+    let mut player = Player::new(|settings| {
+        settings.widgets.streak.shown = true;
+        settings.killer = Some(Killer::Other);
+    });
+    let chosen = |player: &Player| {
+        let view = player.app.borrow().overlay.view();
+        (view.streaks.playing, view.settings.killer)
+    };
+    for (name, id, crosshair) in [
+        ("Die Jägerin", "huntress", Killer::Huntress),
+        ("Лич", "lich", Killer::Other),
+        ("El Ejecutor", "executioner", Killer::PyramidHead),
+    ] {
+        player.show(Some(&Scene::lobby(name)), 3);
+        assert_eq!(chosen(&player), (id.to_owned(), Some(crosshair)));
+        // The player is a survivor now, or this is a custom match.
+        player.show(Some(&Scene::lobby("")), 3);
+        player.show(Some(&Scene::title(self::name("coal-tower", 0))), 4);
+        player.show(Some(&Scene::new(80)), 5);
+        player.show(Some(&Scene::score("CONTINUE")), 3);
+        assert_eq!(chosen(&player), (id.to_owned(), Some(crosshair)));
+    }
+}
+
+#[test]
+fn a_web_page_may_cover_the_button() {
+    let mut player = Player::new(|settings| {
+        settings.pages = vec![page("example.com/song")];
+        settings.pages[0].place = FreePlace { x: 1000, y: 1000 };
+    });
+    let mut app = player.app.borrow_mut();
+    app.see_active(GAME);
+    let actions = app.overlay.page_loaded(0, true);
+    app.act(actions);
+    let place = app.pages[0].unwrap();
+    let button = Spot::Button.area(SCREEN.0);
+    assert!(place.overlaps(button) && place.y + place.height == SCREEN.0.height);
+    drop(app);
+    let title = Scene::title(name("coal-tower", 0));
+    assert_eq!(player.show(Some(&title), 4), "coal-tower");
+    assert_eq!(player.show(Some(&Scene::new(80)), 15), "coal-tower");
+    assert_eq!(player.show(Some(&Scene::score("CONTINUE")), 2), "-");
+}
+
+#[test]
+fn a_web_page_may_cover_the_end_of_the_killers_name() {
+    for height in [1080, 1440, 2160] {
+        let mut player = Player::new(|settings| {
+            settings.widgets.streak.shown = true;
+            settings.pages = vec![page("neatqueue.com/overlay/1/2")];
+            settings.pages[0].place = FreePlace { x: 1000, y: 1000 };
+            settings.pages[0].width = 400;
+            settings.pages[0].height = 120;
+        })
+        .on_screen(height);
+        let mut app = player.app.borrow_mut();
+        app.see_active(GAME);
+        let actions = app.overlay.page_loaded(0, true);
+        app.act(actions);
+        let place = app.pages[0].unwrap();
+        assert!(place.overlaps(Spot::Killer.area(player.game)));
+        drop(app);
+        for (name, id) in [
+            ("The Lich", "lich"),
+            ("The Skull Merchant", "skull-merchant"),
+            ("Дух", "spirit"),
+        ] {
+            // The page has white text of its own.
+            let scene = Scene::lobby(name).with(&[0; 120 * 400], 400, 1520, 960);
+            player.show(Some(&scene), 3);
+            let playing = player.app.borrow().overlay.view().streaks.playing;
+            assert_eq!(playing, id, "{height}");
+        }
+    }
 }
 
 /// Plays one recording. Returns what went wrong.

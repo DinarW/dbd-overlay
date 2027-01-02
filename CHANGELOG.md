@@ -2,6 +2,23 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.0.5]
+
+- The overlay on your stream, without the rest of your screen. Switch on "Show the overlay in OBS" in the Settings tab and add the link there as a browser source above your game capture. Viewers see the map, the timers, the crosshair and the streaks where you see them, also while you are in another window, but never the settings. What your web pages play comes with it, so your stream can have the sound of the game and your music without the rest of the computer. Web pages get names of their own, so OBS can capture each of them as a window. The new OBS guide shows every step.
+- The crosshair of the Huntress shows where the hatchet lands. A line covers the places for 8 to 24 metres. It gets shorter while you charge the throw, and at full charge it is almost one point, right for nearly every distance. Two marks beside it show how far to aim ahead of a survivor who runs across; you can switch them off. Set your killer's field of view in the Crosshair tab. If you changed the Huntress's crosshair before, choose the last shape there to get the new one.
+- A new look for the whole overlay. The settings cover the whole screen and have large words instead of boxes and icons, so each tab has more room. Explanations are hidden until you click the question mark at the top right. The streak panels, the 1v1 timer and the perk timers are flat and easier to read over the game.
+- While you drag a size, an opacity or something on a small screen, the settings fade away and you see the real thing over the game.
+- Web pages show in the Web tab, beside their settings. You can click and scroll in them there.
+- Animations are quicker. The map is readable at once, and what you close is gone sooner.
+- The map and new perk timers start smaller, and the timers stand closer to the map. The sizes that you have now don't change.
+- The list for choosing a streak goes from A to Z in straight columns. Killers that already have a streak are also at the top.
+- Your win streak and your crosshair switch to the killer you play. While you search for a match, the overlay reads the killer's name below the Cancel button, in every language that it knows. Your own streaks stay, and nothing changes in custom matches or as a survivor. If you press the key for a win or a loss after you chose the next killer, it still counts for the last one. You can switch this off in the Streaks and the Crosshair tab.
+- Between matches, the streaks of your other killers show in a list below your win streak, the longest one first. Three show at once, and the list moves on to the next ones. It goes away when the next match starts. You can switch it off in the Streaks tab.
+- After a match, a small reminder next to your streak shows the keys for won and lost for 10 seconds. It is only there if you show a win streak or your wins and losses, and it goes away as soon as you press one of them. You can switch it off in the Streaks tab.
+- YouTube in the Web tab: paste the link of a video, a short, a live stream or a playlist, and only the player shows over the game. Start it in that tab. It pauses while you can't see it.
+- A web page can go right to the edges of the screen and into the bottom right corner. The overlay still notices the end of a match when a page covers the button there.
+- The small screen in the Web tab shows where a page really is after you moved it.
+
 ## [0.0.4]
 
 - Web pages: a new tab in the settings shows any web page over the game, exactly as it looks. Paste a link, such as your stats on NeatQueue or a page with the song that is playing, and choose its place, size and opacity. The code that websites offer for embedding, such as a music player, works too. Drag a frame to show only a part of the page. Clicks and keys still go to the game. You can sign in to a website for pages that need it, and sign out again. The overlay only goes online for pages that you add, for world records, and to check for updates.

@@ -1,40 +1,115 @@
-/* What the map and the settings share. */
+/* What all windows share: words on black, one color, and how things move. */
+/* For all that is large: headings, buttons, numbers. */
 @font-face {
-  font-family: Onest;
-  src: url("fonts/onest-latin-wght-normal.woff2") format("woff2");
+  font-family: Alumni;
+  src: url("fonts/alumni-sans-latin-wght-normal.woff2") format("woff2");
   font-weight: 100 900;
 }
 
 /* For Polish, and for names of timers in many other languages. */
 @font-face {
-  font-family: Onest;
-  src: url("fonts/onest-latin-ext-wght-normal.woff2") format("woff2");
+  font-family: Alumni;
+  src: url("fonts/alumni-sans-latin-ext-wght-normal.woff2") format("woff2");
   font-weight: 100 900;
   unicode-range: U+0100-0130, U+0132-0151, U+0154-017F, U+0218-021B, U+1E80-1E85, U+1E9E;
 }
 
 @font-face {
-  font-family: Onest;
-  src: url("fonts/onest-cyrillic-wght-normal.woff2") format("woff2");
+  font-family: Alumni;
+  src: url("fonts/alumni-sans-cyrillic-wght-normal.woff2") format("woff2");
   font-weight: 100 900;
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+/* For sentences. The same parts of the font as above. */
+@font-face {
+  font-family: Golos;
+  src: url("fonts/golos-text-latin-wght-normal.woff2") format("woff2");
+  font-weight: 400 900;
+}
+
+@font-face {
+  font-family: Golos;
+  src: url("fonts/golos-text-latin-ext-wght-normal.woff2") format("woff2");
+  font-weight: 400 900;
+  unicode-range: U+0100-0130, U+0132-0151, U+0154-017F, U+0218-021B, U+1E80-1E85, U+1E9E;
+}
+
+@font-face {
+  font-family: Golos;
+  src: url("fonts/golos-text-cyrillic-wght-normal.woff2") format("woff2");
+  font-weight: 400 900;
   unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
 }
 
 :root {
   color-scheme: dark;
-  --panel: rgb(27 28 50 / 97.5%);
-  --card: #272946;
-  --sunken: #17182d;
-  --control: #3a3d66;
-  --track: #44476f;
-  --line: #6d71a8;
-  --text: #f3f3fb;
-  --muted: #b3b6d6;
-  --accent: #9aa2f7;
-  --on-accent: #14152a;
-  /* A thin edge around what lies on a dark ground. */
-  --edge: rgb(154 162 247 / 24%);
-  --ease: cubic-bezier(0.2, 0.9, 0.3, 1);
+  /* Under words that lie over the game. */
+  --plate: rgb(8 9 11 / 82%);
+  /* Under fields and pictures in the settings. */
+  --sunken: rgb(255 255 255 / 8%);
+  --line: rgb(255 255 255 / 24%);
+  --text: #fff;
+  --muted: rgb(255 255 255 / 61%);
+  /* What can be chosen, but isn't. */
+  --faint: rgb(255 255 255 / 44%);
+  /* Only for what can be clicked, is chosen or is counted. */
+  --accent: #b292ff;
+  --on-accent: #0b0b0c;
+  /* Behind words that are buttons, so they stand out from the other words. */
+  --button: rgb(178 146 255 / 17%);
+  --words: Alumni, "Segoe UI", system-ui, sans-serif;
+  /* How things move: what the player asked for is there at once, and only its place
+     settles. Leaving is faster and without moving. Nothing comes one after the other
+     just for show. */
+  --settle: linear(
+    0,
+    0.039,
+    0.131,
+    0.246,
+    0.366,
+    0.481,
+    0.584,
+    0.673,
+    0.748,
+    0.809,
+    0.858,
+    0.897,
+    0.926,
+    0.948,
+    0.965,
+    0.977,
+    0.985,
+    0.991,
+    0.996,
+    0.998,
+    1
+  );
+  /* Goes too far and comes back. Only for what the player should notice: a new number,
+     a timer, the key to press. */
+  --hit: linear(
+    0,
+    0.125,
+    0.397,
+    0.691,
+    0.931,
+    1.085,
+    1.154,
+    1.159,
+    1.125,
+    1.077,
+    1.032,
+    0.999,
+    0.98,
+    0.974,
+    0.976,
+    0.983,
+    0.991,
+    0.997,
+    1.002,
+    1.004,
+    1
+  );
 }
 
 * {
@@ -48,8 +123,13 @@ body {
   overflow: hidden;
   background: transparent;
   color: var(--text);
-  font-family: Onest, "Segoe UI", system-ui, sans-serif;
+  font-family: Golos, "Segoe UI", system-ui, sans-serif;
   user-select: none;
+}
+
+/* Stronger than how the parts stand anywhere. */
+[hidden] {
+  display: none !important;
 }
 
 /* The picture of a timer or a killer, from effects.js. */
@@ -82,9 +162,9 @@ body {
   mask: center / 62% no-repeat;
 }
 
-/* The colors of the timers and the crosshairs. */
+/* The colors of the timers, the streaks and the crosshairs. */
 [data-color="violet"] {
-  --color: #b9bfff;
+  --color: #b292ff;
 }
 
 [data-color="blue"] {
@@ -134,6 +214,18 @@ body {
   display: block;
   width: 100%;
   height: 100%;
+}
+
+@keyframes show {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes land {
+  from {
+    transform: scale(1.5);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

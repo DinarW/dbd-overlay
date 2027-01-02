@@ -3,8 +3,9 @@
 //! picture is taken is up to the app, so recorded matches can be played too.
 
 use crate::{
-    ending::is_over,
+    ending::{has_gear, is_over},
     layout::Rect,
+    lobby::KillerNames,
     reader::{find_in_details, find_map, prepare, Line, Sighting, Spot},
     title::Titles,
     watch::{has_dark_bar, has_lone_text, has_sign, Watch},
@@ -32,6 +33,8 @@ pub trait Screen {
 pub trait Observer {
     /// Called before each look, whether the game is there or not.
     fn looking(&self);
+    /// What is left of an area if the overlay itself covers its right side.
+    fn uncovered(&self, area: Rect) -> Rect;
     /// Asked before each picture of an area is taken.
     fn wants(&self, spot: Spot, area: Rect) -> bool;
     /// This map was found. Returns how it was seen.
@@ -40,12 +43,15 @@ pub trait Observer {
     fn missed(&self);
     /// A match has ended.
     fn over(&self);
+    /// The player has chosen this killer. Returns how that was seen.
+    fn chose(&self, killer: &'static str) -> Sighting;
 }
 
 #[derive(Default)]
 pub struct Looks {
     watch: Watch,
     titles: Titles,
+    killers: KillerNames,
 }
 
 impl Looks {
@@ -67,17 +73,44 @@ impl Looks {
         if let Some(sighting) = sighting {
             self.watch.found(sighting, now);
         }
-        let button = take(Spot::Button, game, screen, observer);
-        let over = button.is_some_and(|(pixels, width)| is_over(&pixels, width, game.height));
+        let over = match take(Spot::Button, game, screen, observer) {
+            Some((pixels, width)) => is_over(&pixels, width, game.height),
+            None => photograph(Spot::Sign, game, screen, observer)
+                .is_some_and(|(picture, width)| has_gear(&picture, width)),
+        };
         let end = self.watch.see_end(over);
         if end == Some(Sighting::New) {
             observer.over();
         }
-        if [sighting, end].contains(&Some(Sighting::Unsure)) {
+        let killer = end
+            .is_none()
+            .then(|| self.look_for_killer(game, screen, observer));
+        if [sighting, end, killer.flatten()].contains(&Some(Sighting::Unsure)) {
             SECOND_LOOK
         } else {
             INTERVAL
         }
+    }
+
+    fn look_for_killer(
+        &mut self,
+        game: Rect,
+        screen: &impl Screen,
+        observer: &impl Observer,
+    ) -> Option<Sighting> {
+        // A web page may be in the corner. The start of a name is enough.
+        let (spot, area) = (Spot::Killer, Spot::Killer.area(game));
+        let free = observer.uncovered(area);
+        let wanted = free.width > 0 && observer.wants(spot, free);
+        let (picture, width) = wanted.then(|| screen.picture(spot, free)).flatten()?;
+        let whole = if free == area {
+            width
+        } else {
+            spot.read_width(area) as usize
+        };
+        let pixels = prepare(&picture, width);
+        let killer = self.killers.find(&pixels, width, whole, game.height)?;
+        Some(observer.chose(killer))
     }
 
     fn look_for_title(
@@ -137,8 +170,17 @@ fn take(
     screen: &impl Screen,
     observer: &impl Observer,
 ) -> Option<(Vec<u8>, usize)> {
+    let (picture, width) = photograph(spot, game, screen, observer)?;
+    Some((prepare(&picture, width), width))
+}
+
+fn photograph(
+    spot: Spot,
+    game: Rect,
+    screen: &impl Screen,
+    observer: &impl Observer,
+) -> Option<(Vec<u8>, usize)> {
     let area = spot.area(game);
     let wanted = observer.wants(spot, area);
-    let (picture, width) = wanted.then(|| screen.picture(spot, area)).flatten()?;
-    Some((prepare(&picture, width), width))
+    wanted.then(|| screen.picture(spot, area)).flatten()
 }

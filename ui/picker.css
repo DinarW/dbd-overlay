@@ -1,10 +1,10 @@
-/* The tab with the maps. The list takes whatever height is left. */
+/* The tab with the maps: the realms and their maps, and the chosen one. */
 #current {
   display: flex;
   align-items: center;
   gap: 18px;
   min-height: 168px;
-  padding: 14px 18px;
+  padding: 0 0 14px;
 }
 
 #current > div:last-child {
@@ -16,10 +16,6 @@
   flex: none;
   width: 150px;
   height: 140px;
-}
-
-#map-picture[hidden] {
-  display: none;
 }
 
 #map-note,
@@ -37,24 +33,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 8px;
-  margin-top: 12px;
-}
-
-#own-picture[hidden] {
-  display: none;
-}
-
-#own-picture button {
-  height: 32px;
-  padding: 0 12px;
-  background: var(--control);
-  border-radius: 8px;
-  font-size: 14px;
-}
-
-#own-picture button:hover {
-  background: #4c5082;
+  gap: 4px 14px;
+  margin-top: 8px;
 }
 
 #paste-hint {
@@ -64,13 +44,6 @@
 
 #map-settings {
   margin: 0;
-}
-
-#map-settings > summary {
-  width: auto;
-  color: inherit;
-  font-size: 15px;
-  font-weight: 600;
 }
 
 #map-settings > h3 {
@@ -86,30 +59,24 @@
   flex: none;
   width: 100%;
   height: 40px;
+  margin: 2px 0 12px;
   padding: 0 14px;
-  background: var(--sunken);
-  border: 0;
-  border-radius: 10px;
-  box-shadow: inset 0 0 0 1px var(--edge);
+  /* The list scrolls below it. */
+  background: #1b1c1f;
 }
 
-#find::placeholder {
-  color: var(--muted);
-}
-
+/* The list takes whatever height is left. */
 #picker {
   display: grid;
   flex: 1 0 220px;
-  grid-template-columns: 206px minmax(0, 1fr);
-  gap: 6px;
+  grid-template-columns: 196px minmax(0, 1fr);
+  gap: 10px;
   height: 0;
-  margin: 0 -8px 0 -4px;
 }
 
 /* --step is the height of one realm. */
 #realms {
   --step: 33px;
-  position: relative;
   overflow: hidden auto;
   padding: 3px 4px;
   /* The color set around it would switch off the scrollbar styles below. */
@@ -123,25 +90,6 @@
 
 #realms::-webkit-scrollbar-thumb {
   background: var(--line);
-  border-radius: 2px;
-}
-
-/* Slides to the chosen realm. --realm is its place in the list. */
-#realms::before {
-  position: absolute;
-  inset: 3px 4px auto;
-  height: var(--step);
-  background: var(--accent);
-  border-radius: 8px;
-  transform: translateY(calc(var(--realm) * var(--step)));
-  transition:
-    transform 300ms var(--ease),
-    opacity 160ms;
-  content: "";
-}
-
-#realms.searching::before {
-  opacity: 0;
 }
 
 .realm {
@@ -150,28 +98,15 @@
   align-items: center;
   gap: 7px;
   height: var(--step);
-  padding: 0 7px 0 9px;
-  border-radius: 8px;
-  font-size: 13px;
-  line-height: 1.02;
-  transition:
-    color 160ms,
-    opacity 160ms,
-    background-color 140ms;
+  padding-right: 7px;
+  color: var(--muted);
+  font: 600 20px / 0.95 var(--words);
+  transition: color 180ms;
 }
 
 .realm:hover {
-  background: rgb(154 162 247 / 13%);
-}
-
-/* The color of its maps. */
-.realm::before {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  background: var(--realm-color);
-  border-radius: 50%;
-  content: "";
+  color: #fff;
+  transition-duration: 0ms;
 }
 
 .realm input {
@@ -184,27 +119,17 @@
 }
 
 .realm small {
-  color: var(--muted);
-  font-size: 12.5px;
-  transition: color 160ms;
+  font-size: 18px;
+  opacity: 0.75;
 }
 
 /* The realm of the current map. */
-.realm.current-map span {
-  color: #c3c8ff;
-  font-weight: 600;
+.realm.current-map {
+  color: #fff;
 }
 
-.realm:has(:checked) :is(span, small) {
-  color: var(--on-accent);
-}
-
-.realm:has(:checked)::before {
-  box-shadow: 0 0 0 2px var(--on-accent);
-}
-
-.realm:has(:checked) span {
-  font-weight: 600;
+.realm:has(:checked) {
+  color: var(--accent);
 }
 
 .realm:has(:focus-visible) {
@@ -218,7 +143,7 @@
 
 #tiles {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
   gap: 8px;
   align-content: start;
   overflow: hidden auto;
@@ -232,46 +157,37 @@
   padding: 10px 4px;
 }
 
-/* The animation starts whenever a tile appears. --n is its place among them. */
 .tile {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
   gap: 5px;
-  min-height: 158px;
+  min-height: 150px;
   padding: 10px 5px 7px;
-  background: var(--card);
-  border-radius: 12px;
+  color: var(--muted);
   white-space: normal;
-  animation: arrive 300ms var(--ease) calc(var(--n) * 28ms) backwards;
-  transition:
-    box-shadow 180ms var(--ease),
-    transform 180ms var(--ease);
-}
-
-@keyframes arrive {
-  from {
-    opacity: 0;
-    transform: translateY(var(--from, 18px));
-  }
+  animation: show 70ms linear;
 }
 
 .tile:hover {
-  transform: translateY(-2px);
-}
-
-.tile[hidden] {
-  display: none;
+  color: #fff;
 }
 
 .tile[aria-pressed="true"] {
-  box-shadow: inset 0 0 0 3px var(--accent);
+  color: var(--accent);
 }
 
 .tile .picture {
   width: 100%;
   height: 106px;
+  opacity: 0.55;
+  transition: opacity 180ms;
+}
+
+.tile:is(:hover, [aria-pressed="true"]) .picture {
+  opacity: 1;
+  transition-duration: 0ms;
 }
 
 /* A realm's only map gets the whole width. */
@@ -287,8 +203,7 @@
   display: flex;
   align-items: center;
   min-height: 30px;
-  font-size: 13px;
-  line-height: 1.12;
+  font: 600 20px / 1 var(--words);
   text-align: center;
   hyphens: auto;
   overflow-wrap: anywhere;
@@ -298,7 +213,6 @@
 @media (height < 900px) {
   #current {
     min-height: 96px;
-    padding: 10px 14px;
   }
 
   #map-picture {
@@ -307,10 +221,86 @@
   }
 
   #own-picture {
-    margin-top: 6px;
+    margin-top: 2px;
+  }
+}
+
+/* The list on the left, and the chosen map large on the right. */
+@media (width >= 1100px) {
+  #map-pane {
+    grid-template-rows: auto auto minmax(0, 1fr);
   }
 
-  #own-picture button {
-    height: 28px;
+  #map-pane > #find {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    grid-row: 1;
+  }
+
+  /* Keeps its height while the other side scrolls. */
+  #map-pane > #picker {
+    position: sticky;
+    top: 52px;
+    grid-row: 2 / span 2;
+    grid-template-columns: clamp(190px, 17.5vw, 260px) minmax(0, 1fr);
+    gap: 20px;
+    height: calc(100cqh - 60px);
+  }
+
+  #map-pane > #current {
+    display: block;
+    grid-area: 1 / 2 / span 2;
+    min-height: 0;
+  }
+
+  #map-pane > #map-settings {
+    grid-area: 3 / 2;
+  }
+
+  #map-picture {
+    width: 100%;
+    height: min(38cqh, 340px);
+    margin-bottom: 18px;
+  }
+
+  #map-name {
+    font-size: 60px;
+    line-height: 0.88;
+  }
+
+  #realms {
+    --step: 38px;
+  }
+
+  .realm {
+    font-size: clamp(20px, 1.35vw, 24px);
+  }
+
+  .realm small {
+    font-size: 20px;
+  }
+
+  #tiles {
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+    gap: 14px;
+  }
+
+  .tile {
+    min-height: 190px;
+  }
+
+  .tile > span {
+    font-size: 23px;
+  }
+}
+
+@media (width >= 1600px) {
+  #tiles {
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  }
+
+  .tile .picture {
+    height: 160px;
   }
 }

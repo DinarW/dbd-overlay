@@ -103,9 +103,10 @@ def main():
             save(picture(page, f"#{name}"), f"{name}.webp")
         save(picture(page, "#maps"), "maps.webp", 1700)
         save(picture(page, "#download"), "download.webp")
+        page.set_viewport_size({"width": 3224, "height": 1824})
         page.evaluate("showSettings()")
         finish(page)
-        save(picture(page, "#stage"), "settings.webp", 2100)
+        save(picture(page, "#stage"), "settings.webp", 2400)
         browser.close()
 
     save(pictures[0], "demo-still.webp")

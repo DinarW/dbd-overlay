@@ -114,7 +114,6 @@ function plate(className, ...children) {
 /** How the parts stand in each look. */
 const LOOKS = {
   edge: ({ picture, title, main, versus, facts, bar }) => [
-    element("i", "side", glint()),
     picture,
     element(
       "div",
@@ -123,14 +122,10 @@ const LOOKS = {
       element("div", "line", element("span", "", main, versus), element("div", "facts", ...facts)),
     ),
     bar,
-    element("i", "sweep"),
   ],
   plates({ picture, title, main, versus, facts, names }) {
-    facts.forEach((fact, index) => {
-      fact.className = `fact plate ${index === 1 ? "last" : ""}`;
-      fact.append(glint());
-    });
-    const first = plate("", names[0], main, element("i", "sweep"));
+    for (const fact of facts) fact.classList.add("plate");
+    const first = plate("", names[0], main);
     return [picture, element("div", "text", title, first, plate("lost", names[1], versus), ...facts)];
   },
   strip: ({ picture, title, main, versus, facts, bar }) => [
@@ -139,7 +134,6 @@ const LOOKS = {
     element("div", "box", main, versus),
     element("div", "facts", ...facts),
     bar,
-    glint(),
   ],
   ring({ picture, title, main, facts }) {
     const circle = { cx: 50, cy: 50, r: 46.5 };
@@ -147,7 +141,7 @@ const LOOKS = {
     ring.append(shape("circle", circle), shape("circle", { ...circle, class: "filled", pathLength: 100 }));
     const disc = element("div", "disc", picture);
     return [
-      element("div", "round", disc, ring, glint(), element("i", "wave")),
+      element("div", "round", disc, ring, glint()),
       element("div", "text", title, main, element("div", "facts", ...facts)),
     ];
   },
@@ -212,7 +206,7 @@ function createFace(look) {
     names,
     marks,
     sparks,
-    bar: element("i", "bar"),
+    bar: element("i", "bar", element("i", "filled", glint())),
   };
   const node = element("div", `face ${look}`, ...LOOKS[look](parts));
   let pictured = null;
@@ -323,11 +317,10 @@ export function createWidget(kind) {
     const before = last;
     last = content;
     if (before === null || before.subject !== content.subject) {
-      node.classList.remove("win", "loss", "new-best");
+      node.classList.remove("win", "new-best");
       return;
     }
     if (content.main > before.main) happens("win", CHANGE);
-    if (content.main < before.main || content.versus > before.versus) happens("loss", CHANGE);
     if (before.best > 0 && content.best > before.best) happens("new-best", CELEBRATION);
     if (content.best < before.best) node.classList.remove("new-best");
   }
@@ -352,7 +345,6 @@ export function createWidget(kind) {
       node.style.setProperty("--done", Math.min(1, content.done));
       node.classList.toggle("clear", !settings.ground);
       node.classList.toggle("still", settings.motion === "off");
-      node.classList.toggle("empty", content.done === 0);
       node.classList.toggle("long", content.main > 999 || content.versus > 999);
       face.show(content, settings.heading.trim() || content.title, t);
       keepMoving(node, settings.motion === "always");

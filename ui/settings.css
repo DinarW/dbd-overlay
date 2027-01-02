@@ -1,50 +1,39 @@
+/* The settings cover the whole screen: the game goes dark, and large words lie on it.
+   There is no panel, no icon and no box around anything. */
 body {
-  /* Has to be shorter than DRAWER_CLOSING in layout.rs. */
-  --closing: 200ms;
-  font-size: 15px;
+  /* Has to be shorter than SETTINGS_CLOSING in layout.rs. */
+  --closing: 90ms;
+  font-size: 15.5px;
   line-height: 1.35;
 }
 
+/* --word is the height of the words for the tabs. Everything else stands around them,
+   so the page fits every screen. */
 main {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  --word: clamp(30px, min(4.15vw, 6.7vh), 72px);
+  /* On a very wide screen, the page stands in the middle. */
+  --side: max(clamp(30px, 5vw, 90px), (100vw - 2000px) / 2);
+  --top: clamp(70px, 11.5vh, 124px);
+  --left: calc(var(--side) + 6.1 * var(--word));
+  --width: calc(100vw - var(--left) - var(--side));
+  --action: 23px;
+  position: relative;
   height: 100%;
-  overflow: hidden;
-  padding: 18px 24px;
-  background: var(--panel);
-  border-radius: 0 20px 20px 0;
-  box-shadow: inset 0 0 0 1px rgb(154 162 247 / 16%);
-  transform: translateX(-102%);
-  transition: transform var(--closing) cubic-bezier(0.5, 0, 0.9, 0.4);
+  background: rgb(8 9 11 / 92%);
+  opacity: 0;
+  transition: opacity var(--closing) linear;
 }
 
 .open main {
-  transform: none;
-  transition: transform 300ms var(--ease);
-}
-
-/* The parts follow the drawer one after the other. */
-main > * {
-  opacity: 0;
-  transform: translateX(-26px);
-  transition: opacity 100ms linear;
-}
-
-.open main > * {
   opacity: 1;
-  transform: none;
-  transition:
-    opacity 180ms linear var(--wait, 0ms),
-    transform 320ms var(--ease) var(--wait, 0ms);
+  transition: opacity 110ms linear;
 }
 
-#tabs {
-  --wait: 35ms;
-}
-
-#panes {
-  --wait: 70ms;
+header {
+  position: absolute;
+  top: calc(var(--top) - 34px - 3vh);
+  left: var(--side);
+  width: calc(var(--left) - var(--side) + var(--width));
 }
 
 header,
@@ -55,35 +44,72 @@ header,
   gap: 12px;
 }
 
+header {
+  gap: 0;
+}
+
 h1,
 h2,
 h3,
+h4,
 p {
   margin: 0;
   line-height: 1.2;
 }
 
 h1 {
-  font-size: 21px;
+  flex: 1;
+  color: var(--muted);
+  font: 500 24px / 1 var(--words);
+  letter-spacing: 0.01em;
 }
 
 h2 {
-  font-size: 22px;
-  font-weight: 600;
+  font: 600 42px / 0.95 var(--words);
+}
+
+h3,
+h4 {
+  font: 600 25px / 1.1 var(--words);
 }
 
 h3 {
-  margin-bottom: 6px;
-  color: #aab0fa;
-  font-size: 14px;
-  font-weight: 600;
+  margin-bottom: 8px;
 }
 
+h4 {
+  flex: 1;
+}
+
+h4 > small {
+  display: block;
+  color: var(--muted);
+  font:
+    400 13px / 1.25 Golos,
+    sans-serif;
+}
+
+/* Explanations show after a click on the question mark. */
+.hint {
+  display: none;
+  color: var(--muted);
+  font-size: 14.5px;
+  line-height: 1.4;
+}
+
+.explained .hint,
+.unused > .hint:first-child {
+  display: block;
+}
+
+#panes > section > .hint {
+  padding-bottom: 12px;
+}
+
+/* A part of a tab. Only the space around it sets it apart. */
 .card {
   flex: none;
-  padding: 12px 16px;
-  background: var(--card);
-  border-radius: 14px;
+  padding: 12px 0;
 }
 
 .row {
@@ -95,18 +121,34 @@ h3 {
   line-height: 1.2;
 }
 
+/* The words beside a button make room for it. */
+.row > :is(button, output, [role="switch"]) {
+  flex: none;
+  white-space: nowrap;
+}
+
 button,
 input {
   color: inherit;
   font: inherit;
 }
 
+/* A color changes at once under the mouse, and lets go slowly. */
 button {
   padding: 0;
   background: none;
   border: 0;
   white-space: nowrap;
-  transition: background-color 140ms;
+  transition: color 180ms;
+}
+
+button:hover,
+button:active {
+  transition-duration: 0ms;
+}
+
+button:disabled {
+  opacity: 0.35;
 }
 
 :focus-visible {
@@ -114,141 +156,103 @@ button {
   outline-offset: 2px;
 }
 
+/* Words that do something, such as "Change" and "Look +", and the keys. */
+.action,
+.key,
+summary {
+  flex: none;
+  height: 34px;
+  padding: 0 11px;
+  background: var(--button);
+  color: var(--accent);
+  font: 600 var(--action) / 1 var(--words);
+  white-space: nowrap;
+  transition:
+    background-color 180ms,
+    color 180ms;
+}
+
+:is(.action, .key, summary):hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--on-accent);
+  transition-duration: 0ms;
+}
+
 .plain {
   display: grid;
   place-items: center;
   width: 44px;
   height: 44px;
+  font: 600 27px / 1 var(--words);
+}
+
+.plain:hover,
+#help[aria-pressed="true"] {
+  color: var(--accent);
+}
+
+#close {
   margin-right: -10px;
-  border-radius: 10px;
 }
 
-.plain:hover {
-  background: var(--control);
-}
-
+/* Lies above the tab, where nothing else is. */
 #error {
-  flex: none;
-  padding: 10px 14px;
-  background: #5b2540;
-  border-radius: 10px;
-  line-height: 1.35;
+  position: absolute;
+  top: calc(var(--top) - 34px - 3vh);
+  left: var(--left);
+  display: flex;
+  align-items: center;
+  width: calc(var(--width) - 110px);
+  height: 44px;
+  color: #ff8f80;
 }
 
-/* One row of icons. Only the open tab shows its word. */
 #tabs {
-  position: relative;
-  /* The words under the icons lie over the tab below. */
-  z-index: 1;
+  position: absolute;
+  top: var(--top);
+  left: var(--side);
   display: flex;
-  flex: none;
-  justify-content: space-between;
-  gap: 2px;
-  padding: 4px;
-  background: var(--sunken);
-  border-radius: 12px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: clamp(4px, 2.2vh, 26px);
 }
 
 [role="tab"] {
-  position: relative;
-  display: flex;
-  /* Closer together where the drawer is narrow. */
-  flex: 0 1 46px;
-  align-items: center;
-  justify-content: center;
-  min-width: 30px;
-  height: 40px;
-  border-radius: 9px;
-  color: var(--muted);
-  font-weight: 600;
-  transition:
-    color 160ms,
-    background-color 200ms;
+  height: calc(1.07 * var(--word));
+  color: var(--faint);
+  font: 600 var(--word) / 1 var(--words);
+  letter-spacing: -0.005em;
 }
 
 [role="tab"]:hover {
-  background: rgb(154 162 247 / 10%);
-  color: var(--text);
+  color: #fff;
 }
 
 [role="tab"][aria-selected="true"] {
-  flex: none;
-  padding: 0 11px;
-  background: var(--accent);
-  color: var(--on-accent);
+  color: var(--accent);
 }
 
-[role="tab"] > svg {
-  flex: none;
-  width: 22px;
-  height: 22px;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-/* The word grows out of its icon. */
 [role="tab"] > span {
-  overflow: hidden;
-  width: 0;
-  opacity: 0;
-  interpolate-size: allow-keywords;
-  transition:
-    width 280ms var(--ease),
-    margin 280ms var(--ease),
-    opacity 160ms;
+  display: block;
+  transition: translate 220ms var(--settle);
 }
 
 [role="tab"][aria-selected="true"] > span {
-  width: auto;
-  margin-left: 8px;
-  opacity: 1;
+  translate: 0.2em 0;
 }
 
-/* The word of a closed tab, while the mouse or the keyboard is on it. */
-[role="tab"][aria-selected="false"]::after {
-  position: absolute;
-  top: 48px;
-  left: 50%;
-  padding: 7px 11px;
-  background: var(--control);
-  border-radius: 8px;
-  box-shadow: 0 4px 14px rgb(0 0 0 / 45%);
-  color: var(--text);
-  font-size: 14px;
-  line-height: 1.2;
-  pointer-events: none;
-  opacity: 0;
-  translate: -50% -4px;
-  transition:
-    opacity 120ms,
-    translate 160ms var(--ease);
-  content: attr(aria-label);
-}
-
-[role="tab"]:is(:hover, :focus-visible)::after {
-  opacity: 1;
-  translate: -50% 0;
-}
-
-/* Stays inside the drawer. */
-#more-tab::after {
-  right: 0;
-  left: auto;
-  translate: 0 -4px;
-}
-
-#more-tab:is(:hover, :focus-visible)::after {
-  translate: 0 0;
-}
-
-/* All tabs lie on the same place. The closed ones wait a little to their side. */
+/* All tabs lie on the same place. */
 #panes {
-  position: relative;
-  flex: 1;
-  min-height: 0;
+  position: absolute;
+  inset: var(--top) auto clamp(14px, 3vh, 40px) var(--left);
+  width: var(--width);
+  container-type: size;
+  translate: 0 14px;
+}
+
+.open #panes {
+  translate: none;
+  transition: translate 260ms var(--settle);
 }
 
 #panes > section {
@@ -257,31 +261,92 @@ button {
   inset: -4px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
   overflow: hidden auto;
   padding: 4px;
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
   transition:
-    opacity 200ms linear 60ms,
-    transform 320ms var(--ease);
+    opacity 70ms linear,
+    transform 240ms var(--settle);
 }
 
+/* The closed ones wait where their words stand, above or below. */
 #panes > [inert] {
   opacity: 0;
   visibility: hidden;
-  transition:
-    opacity 120ms,
-    transform 300ms var(--ease),
-    visibility 0s 200ms;
-}
-
-#panes > [inert] {
-  transform: translateX(40px);
+  transform: translateY(16px);
+  transition: none;
 }
 
 #panes > [inert]:has(~ :not([inert])) {
-  transform: translateX(-40px);
+  transform: translateY(-16px);
+}
+
+/* On the left what the player chooses from, on the right how it looks in the game. The
+   right side stays while the left one scrolls. Narrow screens have one column. */
+@media (width >= 1100px) {
+  body {
+    font-size: 16.5px;
+  }
+
+  main {
+    --action: 25px;
+  }
+
+  h3,
+  h4 {
+    font-size: 28px;
+  }
+
+  .row {
+    min-height: 44px;
+  }
+
+  #panes > section {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    align-content: start;
+    column-gap: clamp(36px, 4.5vw, 84px);
+    padding-right: 14px;
+  }
+
+  #panes > section > * {
+    grid-column: 1;
+    min-width: 0;
+  }
+
+  #panes > section > .preview {
+    position: sticky;
+    top: 0;
+    grid-area: 1 / 2 / span 40;
+    align-self: start;
+    padding-top: 0;
+  }
+
+  #panes > section > .card:first-of-type,
+  :is(#timer-list, #duel-card) > .card:first-child {
+    padding-top: 0;
+  }
+
+  /* The last tab has no preview, so it uses both sides. */
+  #more-pane {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+  }
+
+  #more-pane > #about {
+    grid-area: 1 / 2 / span 20;
+    align-self: start;
+  }
+
+  #updates {
+    padding-top: 0;
+  }
+}
+
+@media (1100px <= width < 1400px) {
+  body {
+    font-size: 15px;
+  }
 }
 
 /* A small screen on which the map can be put at nine places. --size and
@@ -290,13 +355,16 @@ button {
   position: relative;
   overflow: hidden;
   width: 100%;
-  max-width: calc(236px * var(--screen, 16 / 9));
   aspect-ratio: var(--screen, 16 / 9);
-  margin: 0 auto 8px;
-  background: linear-gradient(#23243a, #11121f 62%, #1d1c26 62%, #0d0d16);
-  border-radius: 10px;
-  box-shadow: inset 0 0 0 1px var(--edge);
+  margin-bottom: 8px;
+  background: var(--sunken);
   container-type: size;
+}
+
+@media (width < 1100px) {
+  .screen {
+    max-width: 420px;
+  }
 }
 
 #position {
@@ -312,7 +380,6 @@ button {
   height: 100%;
   margin: 0;
   background: radial-gradient(circle, rgb(255 255 255 / 55%) 3.5px, transparent 4.5px);
-  border-radius: 8px;
   appearance: none;
 }
 
@@ -330,25 +397,32 @@ button {
 
 /* The margin matches `layout.rs`. */
 .small-map {
-  --margin: 4cqh;
-  --height: min(var(--size) * 100cqh, 92cqh);
+  --margin: 2cqh;
+  --height: min(var(--size) * 100cqh, 96cqh);
   position: absolute;
   top: var(--margin);
   left: var(--margin);
   display: flex;
+  justify-content: center;
+  align-items: flex-start;
   width: min(var(--height) / 1.1, 100cqw - 2 * var(--margin));
   height: var(--height);
   transition:
-    translate 340ms var(--ease),
-    top 340ms var(--ease),
-    left 340ms var(--ease);
+    translate 220ms var(--settle),
+    top 220ms var(--settle),
+    left 220ms var(--settle);
+}
+
+/* As in map.css, and at the same end of its space as on the real screen. */
+.small-map > .map {
+  width: min(100%, var(--height) * var(--ratio));
+  height: auto;
+  aspect-ratio: var(--ratio);
 }
 
 /* Without a map, a plain area shows its place. */
 .small-map:empty {
-  background: rgb(154 162 247 / 30%);
-  border-radius: 6px;
-  box-shadow: inset 0 0 0 1px var(--accent);
+  background: rgb(255 255 255 / 20%);
 }
 
 [data-place="top"] > .small-map,
@@ -368,11 +442,13 @@ button {
 [data-place="right"] > .small-map {
   --up: -50%;
   top: 50%;
+  align-items: center;
 }
 
 [data-place^="bottom"] > .small-map {
   --up: -100%;
   top: calc(100% - var(--margin));
+  align-items: flex-end;
 }
 
 [data-place$="left"] > .small-map {
@@ -382,17 +458,21 @@ button {
 .sliders {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 22px;
+  gap: 16px;
 }
 
 .sliders label {
   display: grid;
   grid-template-columns: 1fr auto;
+  align-items: end;
   row-gap: 4px;
 }
 
 output {
+  font-size: 15px;
   font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 input[type="range"] {
@@ -406,74 +486,105 @@ input[type="range"] {
 
 /* --value is how far along the slider is. */
 input[type="range"]::-webkit-slider-runnable-track {
-  height: 4px;
-  background: linear-gradient(to right, var(--accent) var(--value), var(--track) var(--value));
-  border-radius: 2px;
+  height: 3px;
+  background: linear-gradient(to right, var(--accent) var(--value), var(--line) var(--value));
 }
 
+/* A thin line to look at, but wide enough to take hold of. */
 input[type="range"]::-webkit-slider-thumb {
   width: 20px;
-  height: 20px;
-  margin-top: -8px;
-  background: #fff;
-  border-radius: 50%;
+  height: 22px;
+  margin-top: -9.5px;
+  background: linear-gradient(#fff 0 0) center / 5px 100% no-repeat;
   appearance: none;
-  transition: transform 120ms;
 }
 
-input[type="range"]:active::-webkit-slider-thumb {
-  transform: scale(1.2);
-}
-
+/* A switch says what it is. settings.js sets --on and --off in the player's language. */
 [role="switch"] {
-  position: relative;
   flex: none;
-  width: 46px;
-  height: 26px;
+  overflow: clip;
+  width: auto;
+  min-width: 46px;
+  height: 30px;
   margin: 0;
-  background: var(--track);
-  border-radius: 13px;
+  color: var(--faint);
+  font: 600 25px / 30px var(--words);
+  text-align: right;
   appearance: none;
-  transition: background-color 160ms;
 }
 
 [role="switch"]::before {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 20px;
-  height: 20px;
-  background: #d6d8ef;
-  border-radius: 50%;
-  content: "";
-  transition:
-    transform 180ms var(--ease),
-    background-color 160ms;
+  display: block;
+  content: var(--off);
+  animation: word-off 130ms var(--settle);
 }
 
 [role="switch"]:checked {
-  background: var(--accent);
+  color: var(--accent);
 }
 
 [role="switch"]:checked::before {
-  background: var(--on-accent);
-  transform: translateX(20px);
+  content: var(--on);
+  animation-name: word-on;
+}
+
+[role="switch"]:hover:not(:disabled) {
+  color: #fff;
+}
+
+/* The one that switches a whole panel stands out from those below it. */
+.row:has(> h4) > [role="switch"] {
+  height: 34px;
+  min-width: 58px;
+  padding: 0 11px;
+  background: var(--sunken);
+  color: var(--text);
+  line-height: 34px;
+  text-align: center;
+}
+
+.row:has(> h4) > [role="switch"]:hover:not(:disabled) {
+  background: var(--button);
+}
+
+.row:has(> h4) > [role="switch"]:checked,
+.row:has(> h4) > [role="switch"]:checked:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+[role="switch"]:disabled {
+  opacity: 0.45;
+}
+
+@keyframes word-on {
+  from {
+    transform: translateY(45%);
+  }
+}
+
+@keyframes word-off {
+  from {
+    transform: translateY(-45%);
+  }
 }
 
 .choice {
   display: flex;
   flex: none;
-  padding: 3px;
-  background: var(--sunken);
-  border-radius: 10px;
+  gap: 16px;
 }
 
 .choice label {
-  padding: 6px 11px;
-  border-radius: 8px;
-  font-size: 14px;
+  color: var(--faint);
+  font: 600 23px / 1.2 var(--words);
   white-space: nowrap;
-  transition: background-color 180ms;
+  transition: color 180ms;
+}
+
+.choice label:hover {
+  color: #fff;
+  transition-duration: 0ms;
 }
 
 .choice input {
@@ -482,9 +593,7 @@ input[type="range"]:active::-webkit-slider-thumb {
 }
 
 .choice label:has(:checked) {
-  background: var(--accent);
-  color: var(--on-accent);
-  font-weight: 600;
+  color: var(--accent);
 }
 
 .choice:has(:disabled) {
@@ -495,48 +604,66 @@ input[type="range"]:active::-webkit-slider-thumb {
   outline: 2px solid #fff;
 }
 
+/* A key never breaks into two lines. */
 .key {
   display: flex;
   align-items: center;
   gap: 5px;
-  min-height: 38px;
-  margin-right: -6px;
-  padding: 0 6px;
-  border-radius: 9px;
-}
-
-.key:hover {
-  background: var(--control);
 }
 
 kbd {
-  display: grid;
-  place-items: center;
-  min-width: 34px;
-  height: 30px;
-  padding: 0 9px;
-  background: var(--control);
-  border-radius: 7px;
-  box-shadow: inset 0 -3px 0 rgb(10 10 22 / 45%);
   font: inherit;
-  font-size: 14px;
-  font-weight: 600;
 }
 
-.key:hover kbd {
-  background: #4c5082;
+.key kbd + kbd::before {
+  margin-right: 5px;
+  content: "+";
 }
 
+/* It blinks like a cursor, until a key is pressed. */
 .key.waiting kbd {
-  background: var(--accent);
-  color: var(--on-accent);
-  animation: waiting 900ms ease-in-out infinite alternate;
+  animation: blink 1s steps(1) infinite;
 }
 
-@keyframes waiting {
-  from {
-    opacity: 0.6;
+@keyframes blink {
+  50% {
+    opacity: 0.25;
   }
+}
+
+input:is([type="search"], [type="text"], [type="number"]) {
+  background: var(--sunken);
+  border: 0;
+}
+
+::placeholder {
+  color: var(--muted);
+}
+
+/* More that can be opened, such as "Look +". */
+summary {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  cursor: pointer;
+  list-style: none;
+}
+
+summary::after {
+  margin-left: 7px;
+  content: "+";
+}
+
+[open] > summary::after {
+  content: "–";
+}
+
+details {
+  margin: 8px 0;
+}
+
+[open] > summary {
+  margin-bottom: 8px;
 }
 
 .dropdown {
@@ -553,26 +680,18 @@ kbd {
   height: 40px;
   padding: 0 14px;
   background: var(--sunken);
-  border-radius: 10px;
-  box-shadow: inset 0 0 0 1px var(--edge);
-  font-weight: 600;
-}
-
-.dropdown > button:hover {
-  background: var(--on-accent);
+  font: 600 23px / 1 var(--words);
 }
 
 /* The arrow. */
 .dropdown > button::after {
+  flex: none;
   width: 7px;
   height: 7px;
   border: solid;
   border-width: 0 2px 2px 0;
   rotate: 45deg;
   translate: 0 -2px;
-  transition:
-    rotate 200ms var(--ease),
-    translate 200ms var(--ease);
   content: "";
 }
 
@@ -591,30 +710,17 @@ kbd {
   max-height: 340px;
   margin: 0;
   padding: 6px;
-  background: #31345a;
-  border-radius: 12px;
-  box-shadow:
-    0 10px 30px rgb(5 5 15 / 55%),
-    0 0 0 1px var(--edge);
+  background: #1b1c1f;
   list-style: none;
   opacity: 0;
   visibility: hidden;
-  transform: scale(0.94) translateY(-6px);
-  transform-origin: 100% 0;
-  transition:
-    opacity 110ms,
-    transform 110ms,
-    visibility 0s 110ms;
 }
 
 .dropdown.open ul {
   outline: none;
   opacity: 1;
   visibility: visible;
-  transform: none;
-  transition:
-    opacity 120ms,
-    transform 220ms var(--ease);
+  transition: opacity 60ms linear;
 }
 
 .dropdown li {
@@ -623,26 +729,15 @@ kbd {
   justify-content: space-between;
   height: 40px;
   padding: 0 14px 0 12px;
-  border-radius: 8px;
 }
 
 .dropdown li.marked {
-  background: rgb(154 162 247 / 20%);
+  background: rgb(255 255 255 / 12%);
 }
 
 .dropdown li[aria-selected="true"] {
+  color: var(--accent);
   font-weight: 600;
-}
-
-/* The check mark. */
-.dropdown li[aria-selected="true"]::after {
-  width: 6px;
-  height: 11px;
-  border: solid var(--accent);
-  border-width: 0 2.4px 2.4px 0;
-  rotate: 42deg;
-  translate: 0 -2px;
-  content: "";
 }
 
 #updates > span > span {
@@ -660,26 +755,27 @@ kbd {
   display: none;
 }
 
-#updates #download-update {
-  background: var(--accent);
-  color: var(--on-accent);
-  font-weight: 600;
-}
-
-#updates #download-update:hover {
-  background: #b4baff;
-}
-
 #quit {
-  flex: none;
-  height: 40px;
-  margin: auto 0 0 auto;
-  padding: 0 14px;
-  border-radius: 10px;
-  color: var(--muted);
+  justify-self: start;
+  margin: 12px auto 0 0;
 }
 
-#quit:hover {
-  background: var(--control);
-  color: var(--text);
+/* While the player drags something that shows in the game, all else is gone. */
+.see-through main {
+  visibility: hidden;
+}
+
+.see-through .held {
+  visibility: visible;
+}
+
+.sliders > .held {
+  background: var(--plate);
+  box-shadow: 0 0 0 12px var(--plate);
+}
+
+:is(.screen, #aim).held {
+  background: none;
+  outline: 1px solid #fff;
+  opacity: 0.35;
 }

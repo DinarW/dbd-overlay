@@ -1,10 +1,12 @@
 //! Notices that a match is over. The screens after a match, and no others that
 //! belong to one, have a button to continue in the bottom right corner. It is
-//! found by its shape, as `title` finds the names of the maps.
+//! found by its shape, as `title` finds the names of the maps. A web page of the
+//! player may cover it. Then the button for the game's settings tells the same, which
+//! only these screens have in the bottom left corner.
 
 use crate::shape::{Lettering, Shape, Size, Strip};
 use ab_glyph::FontRef;
-use std::sync::LazyLock;
+use std::{f32::consts::FRAC_PI_4, sync::LazyLock};
 
 /// The words on the button in the game's languages, one in each line.
 const WORDS: &str = include_str!("../fonts/continue.txt");
@@ -94,6 +96,82 @@ fn likeness(prepared: &[u8], width: usize, game: i32) -> f64 {
     best
 }
 
+/// How far the gear on the other button reaches from its middle to each side, and
+/// where that is, from the left and the bottom of `reader::Spot::Sign`.
+const GEAR: i32 = 16;
+const GEAR_LEFT: f32 = 120.0;
+const GEAR_BOTTOM: f32 = 78.7;
+/// A 16:9 picture of that corner has this width.
+const USUAL_CORNER: usize = 300;
+/// Real gears reach 0.87 to 0.91, and everything else there up to 0.34.
+const LEAST_ALIKE: f32 = 0.7;
+
+/// The gear, white on black: a ring with eight teeth. It is moved so the average is
+/// 0, and the squares add up to 1.
+static GEAR_SHAPE: LazyLock<Vec<f32>> = LazyLock::new(|| {
+    let covered = |x: i32, y: i32| {
+        let (x, y) = (x as f32, y as f32);
+        let distance = x.hypot(y);
+        let between = FRAC_PI_4;
+        let angle = y.atan2(x);
+        let angle = angle - (angle / between).round() * between;
+        let (along, beside) = (distance * angle.cos(), (distance * angle.sin()).abs());
+        let tooth = beside < 2.6 && along < 14.6;
+        f32::from(u8::from(distance > 4.8 && (distance < 9.8 || tooth)))
+    };
+    let side = || -GEAR..=GEAR;
+    let mut shape: Vec<_> = side()
+        .flat_map(|y| side().map(move |x| covered(x, y)))
+        .collect();
+    let strength = center(&mut shape);
+    shape.iter_mut().for_each(|value| *value /= strength);
+    shape
+});
+
+/// Moves the values so their average is 0. Returns how much they then differ from
+/// it.
+fn center(values: &mut [f32]) -> f32 {
+    let average = values.iter().sum::<f32>() / values.len() as f32;
+    values.iter_mut().for_each(|value| *value -= average);
+    values.iter().map(|value| value * value).sum::<f32>().sqrt()
+}
+
+/// Whether the picture has the gear that follows a match. `bgra` shows
+/// `reader::Spot::Sign`.
+pub fn has_gear(bgra: &[u8], width: usize) -> bool {
+    let (pixels, _) = bgra.as_chunks::<4>();
+    let height = pixels.len() / width.max(1);
+    let light = |x: f32, y: f32| {
+        let (x, y) = (x.round() as usize, y.round() as usize);
+        let pixel = (x < width && y < height).then(|| pixels[y * width + x]);
+        // Roughly as bright as the eye sees it.
+        pixel.map_or(0.0, |[b, g, r, _]| {
+            0.1 * f32::from(b) + 0.6 * f32::from(g) + 0.3 * f32::from(r)
+        })
+    };
+    let alike = |left: f32, top: f32, scale: f32| {
+        let side = || (-GEAR..=GEAR).map(|own| own as f32 * scale);
+        let mut seen: Vec<_> = side()
+            .flat_map(|y| side().map(move |x| (left + x, top + y)))
+            .map(|(x, y)| light(x, y))
+            .collect();
+        let strength = center(&mut seen);
+        let common: f32 = seen.iter().zip(&*GEAR_SHAPE).map(|(a, b)| a * b).sum();
+        common / strength.max(1.0)
+    };
+    // As for the other button, only on the left.
+    let beside = width.saturating_sub(USUAL_CORNER);
+    let starts = if beside > 0 { vec![0, beside] } else { vec![0] };
+    let slack = || (-3i8..=3).map(f32::from);
+    starts.iter().any(|start| {
+        SCALES.iter().any(|scale| {
+            let left = *start as f32 + GEAR_LEFT * scale;
+            let top = height as f32 - GEAR_BOTTOM * scale;
+            slack().any(|y| slack().any(|x| alike(left + x, top + y, *scale) >= LEAST_ALIKE))
+        })
+    })
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
@@ -117,6 +195,46 @@ pub(crate) mod tests {
             }
         }
         prepared
+    }
+
+    /// The bottom left corner after a match, dark on white like a prepared picture.
+    pub(crate) fn corner(width: usize, start: usize, scale: f32) -> Vec<u8> {
+        const ROWS: usize = 160;
+        let (left, top) = (
+            start as f32 + GEAR_LEFT * scale,
+            ROWS as f32 - GEAR_BOTTOM * scale,
+        );
+        let pixel = |i: usize| {
+            let (x, y) = ((i % width) as f32 - left, (i / width) as f32 - top);
+            let (x, y) = ((x / scale).round() as i32, (y / scale).round() as i32);
+            let (column, row) = (x + GEAR, y + GEAR);
+            let inside = (0..=2 * GEAR).contains(&column) && (0..=2 * GEAR).contains(&row);
+            let place = (row * (2 * GEAR + 1) + column) as usize;
+            if inside && GEAR_SHAPE[place] > 0.0 {
+                0
+            } else {
+                255
+            }
+        };
+        (0..width * ROWS).map(pixel).collect()
+    }
+
+    #[test]
+    fn finds_the_gear_in_every_size() {
+        let seen = |picture: &[u8], width| {
+            let bgra: Vec<_> = picture.iter().flat_map(|dark| [255 - dark; 4]).collect();
+            has_gear(&bgra, width)
+        };
+        for scale in SCALES {
+            assert!(seen(&corner(300, 0, scale), 300), "{scale}");
+        }
+        // On a wide screen it may be beside a 16:9 picture or in the corner.
+        assert!(seen(&corner(600, 0, 1.0), 600));
+        assert!(seen(&corner(600, 300, 1.0), 600));
+        assert!(!seen(&corner(600, 150, 1.0), 600));
+        assert!(!seen(&[255; 300 * 160], 300));
+        assert!(!seen(&[0; 300 * 160], 300));
+        assert!(!seen(&[], 300));
     }
 
     #[test]

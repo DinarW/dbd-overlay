@@ -6,7 +6,8 @@ import { drawScene } from "./scene.js";
 const $ = (selector) => document.querySelector(selector);
 const stage = $("#stage");
 const SCREEN = { width: 1700, height: 812 };
-const DRAWER = { width: "500px", height: "956px" };
+/** Of the map in the story, which is square. */
+const RATIO = 1;
 
 const timer = (effect, seconds) => ({
   effect,
@@ -59,6 +60,10 @@ const state = {
     auto_open: "briefly",
     timers: [timer("off_the_record", 40), timer("decisive_strike", 60)],
     timer_seconds: false,
+    match_reminder: true,
+    other_killers: true,
+    streak_by_killer: true,
+    crosshair_by_killer: true,
     killer: "huntress",
     crosshairs: {},
   },
@@ -135,7 +140,7 @@ window.app = {
 function placeMap() {
   const margin = SCREEN.height * 0.02;
   const map = SCREEN.height * (state.settings.size / 100);
-  const width = Math.max(map / 1.1, SCREEN.height * 0.36) + 2 * margin;
+  const width = SCREEN.height * 0.76;
   const height = map + 2 * margin;
   state.unit = SCREEN.height / 100 / height;
   Object.assign(mapWindow.style, {
@@ -146,13 +151,14 @@ function placeMap() {
   });
   // As in timers.rs, all in percent of the screen height.
   const percent = SCREEN.height / 100;
+  const below = margin + map / 1.1 / RATIO + percent;
   const [timerWidth, timerHeight] = [10.8, 10.8];
   const size = { width: 4 * timerWidth + 2, height: timerHeight + 2 };
   Object.assign(timersWindow.style, {
     width: `${size.width * percent}px`,
     height: `${size.height * percent}px`,
     left: `${SCREEN.width - (size.width + 1) * percent}px`,
-    top: `${height - percent}px`,
+    top: `${below - percent}px`,
   });
   const fromRight = (index) => (state.settings.timers.length - index) * timerWidth;
   for (const timer of state.timers) {
@@ -162,7 +168,7 @@ function placeMap() {
   }
   state.timer_places = state.settings.timers.map((_, index) => ({
     x: ((SCREEN.width / percent - 2 - fromRight(index)) / (SCREEN.width / percent - timerWidth)) * 1000,
-    y: (height / (SCREEN.height - timerHeight * percent)) * 1000,
+    y: (below / (SCREEN.height - timerHeight * percent)) * 1000,
   }));
 }
 
@@ -183,8 +189,9 @@ const mapWindow = openWindow("map");
 const timersWindow = openWindow("timers");
 const crosshairWindow = openWindow("crosshair");
 const widgetsWindow = openWindow("widgets");
-/** Larger than at first in the app, because the picture is shown smaller. */
-const CROSSHAIR = { window: 320, unit: (2.4 * SCREEN.height) / 100 };
+/** Larger than at first in the app, because the picture is shown smaller. The places
+    where the hatchet lands stay true. */
+const CROSSHAIR = { window: 320, size: 220, unit: (2.2 * SCREEN.height) / 100 };
 Object.assign(crosshairWindow.style, {
   width: `${CROSSHAIR.window}px`,
   height: `${CROSSHAIR.window}px`,
@@ -192,8 +199,8 @@ Object.assign(crosshairWindow.style, {
   top: `${(SCREEN.height - CROSSHAIR.window) / 2}px`,
 });
 Object.assign(widgetsWindow.style, { width: "100%", height: "100%", left: 0, top: 0 });
-const drawer = openWindow("settings");
-Object.assign(drawer.style, { ...DRAWER, left: 0, top: 0 });
+const settingsWindow = openWindow("settings");
+settingsWindow.className = "settings";
 placeMap();
 
 drawScene($("#stage canvas"));
@@ -245,8 +252,9 @@ const title = (shown) => stage.toggleAttribute("data-title", shown);
 
 /** The throw of the Huntress: `round` is another one for each throw. */
 const crosshair = (round) => ({
-  ...{ shape: "steps", color: "white", opacity: 100, unit: CROSSHAIR.unit / CROSSHAIR.window },
-  ...{ follows: true, charge: 1900, throw: round, waits: round === null },
+  ...{ shape: "landing", color: "white", opacity: 100, unit: CROSSHAIR.unit / CROSSHAIR.window },
+  ...{ size: CROSSHAIR.size, sides: true, fov: 103, charge: 1900 },
+  ...{ follows: false, throw: round, waits: false },
 });
 
 /** The panel with the streak, at the top and left of the middle. */
@@ -280,13 +288,13 @@ const story = [
   },
   {
     run: () => {
-      caption("Shows when your throw is ready", "F3");
+      caption("Shows where your hatchet lands", "F3");
       rounds += 1;
       set({ crosshair: crosshair(rounds), closing: null });
     },
     step: 80,
-    hold: 2000,
-    every: 200,
+    hold: 3200,
+    every: 80,
     first: true,
   },
   {
@@ -327,9 +335,11 @@ window.film = {
   step,
 };
 
-/** Four tabs of the settings beside each other. */
+/** Four tabs of the settings, two in a row. */
 window.showSettings = async () => {
   stage.classList.add("tabs");
+  // The small screens have the shape of a whole one.
+  SCREEN.height = (SCREEN.width / 16) * 9;
   mapWindow.remove();
   for (const frame of [timersWindow, crosshairWindow, widgetsWindow]) frame.remove();
   // The screens read the settings when they open.
@@ -337,14 +347,14 @@ window.showSettings = async () => {
   state.streaks = streaks(7);
   for (const kind of ["streak", "score"]) widgets[kind].shown = true;
   const others = ["timers-tab", "crosshair-tab", "streaks-tab"];
-  const drawers = [drawer, ...others.map(() => openWindow("settings"))];
+  const windows = [settingsWindow, ...others.map(() => openWindow("settings"))];
   await Promise.all(
-    drawers.slice(1).map((frame) => new Promise((resolve) => frame.addEventListener("load", resolve))),
+    windows.slice(1).map((frame) => new Promise((resolve) => frame.addEventListener("load", resolve))),
   );
   await settle();
-  drawers.forEach((frame, index) => {
-    const left = `${50 + index * 530}px`;
-    Object.assign(frame.style, { ...DRAWER, left, top: "30px" });
+  windows.forEach((frame, index) => {
+    frame.className = "settings";
+    Object.assign(frame.style, { left: `${(index % 2) * 1624}px`, top: `${Math.floor(index / 2) * 924}px` });
   });
   set({
     settings_open: true,
@@ -352,7 +362,7 @@ window.showSettings = async () => {
     can_undo: true,
   });
   await settle();
-  others.forEach((tab, index) => openTab(drawers[index + 1], tab));
+  others.forEach((tab, index) => openTab(windows[index + 1], tab));
   await settle();
 };
 

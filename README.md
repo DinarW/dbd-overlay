@@ -10,18 +10,18 @@
 
 Free · Windows 10 and 11 · 6 languages
 
-[Install](#install) · [Keys](#keys) · [Guide](docs/guide.md) · [Help](docs/guide.md#if-something-doesnt-work) · [Is it safe?](#is-it-safe)
+[Install](#install) · [Keys](#keys) · [Guide](docs/guide.md) · [OBS](docs/obs-guide.md) · [Help](docs/guide.md#if-something-doesnt-work) · [Is it safe?](#is-it-safe)
 
 <p>
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/demo-still.webp">
-  <img src="docs/demo.webp" alt="A match starts and its map opens at the top right. F2 starts two perk timers below the map. F3 shows a crosshair that turns green when the throw is ready. F6 counts a won match, and the streak goes from 12 to 13, a new best.">
+  <img src="docs/demo.webp" alt="A match starts and its map opens at the top right. F2 starts two perk timers below the map. F3 shows where the hatchet of the Huntress lands, and the crosshair turns green when the throw is at full charge. F6 counts a won match, and the streak goes from 12 to 13, a new best.">
 </picture>
 </p>
 
 <a href="docs/guide.md#maps"><img src="docs/card-maps.webp" width="410" alt="Callout maps: 45 maps. The right one opens by itself. Key: M"></a>
 <a href="docs/guide.md#perk-timers"><img src="docs/card-timers.webp" width="410" alt="Perk timers: 15 ready to use, or make your own. Key: F2"></a>
-<a href="docs/guide.md#crosshairs"><img src="docs/card-crosshairs.webp" width="410" alt="Killer crosshairs: for 16 killers. Two follow your throw. Key: F3"></a>
+<a href="docs/guide.md#crosshairs"><img src="docs/card-crosshairs.webp" width="410" alt="Killer crosshairs: for 16 killers. See where your hatchet will land. Key: F3"></a>
 <a href="docs/guide.md#streaks"><img src="docs/card-streaks.webp" width="410" alt="Win streaks: seven animated looks. One key counts a win. Key: F6"></a>
 <a href="docs/guide.md#1v1-timer"><img src="docs/card-duel.webp" width="410" alt="1v1 timer: two chases, and the longer one gets the point. Key: F4"></a>
 <a href="docs/guide.md#reshade-presets"><img src="docs/card-reshade.webp" width="410" alt="ReShade presets: they change by themselves with the map."></a>
@@ -29,6 +29,8 @@ Free · Windows 10 and 11 · 6 languages
 <a href="docs/guide.md#web-pages"><img src="docs/card-pages.webp" width="410" alt="Any web page: your stats, your song, and everything else with a link."></a>
 
 Click a picture to read more about it in the guide.
+
+**Streaming?** Viewers can see the overlay in OBS, without the rest of your screen. The [OBS guide](docs/obs-guide.md) shows how.
 
 </div>
 
@@ -78,7 +80,7 @@ You can change every key in the settings. The maps and the timers work from the 
 ## Is it safe?
 
 - **It stays out of the game.** The overlay doesn't read the game's memory or files, inject code or send key presses. It draws its own window on top. Only if you switch on ReShade presets does it change files, and those are ReShade's own.
-- **Its pictures stay on your computer.** To find the map's name and the end of a match, it takes pictures of three spots at the bottom of the screen about once a second while the game is active, checks them on your computer and discards them. You can turn this off.
+- **Its pictures stay on your computer.** To find the names of the map and your killer, and the end of a match, it takes pictures of a few spots at the bottom of the screen about once a second while the game is active, checks them on your computer and discards them. You can turn this off.
 - **It only goes online when you want it to.** That is for [web pages](docs/guide.md#web-pages) that you add, for [world records](docs/guide.md#world-records), and when you click **Check for updates**. It opens the pages as a browser would, and tells nobody anything about your matches or your settings.
 - **Use it at your own risk.** No overlay can promise that you won't be banned.
 
@@ -86,11 +88,12 @@ You can change every key in the settings. The maps and the timers work from the 
 <summary><b>What it does on your computer, in detail</b></summary>
 
 - **Window.** About once a second it checks whether the game is the window you are using.
-- **Screen.** The three spots are the bottom left, the lower middle and the bottom right corner.
+- **Screen.** The spots are the bottom left, the lower middle, the bottom right corner, and the place beside it that shows your killer's name in the lobby. The overlay only looks there if your streak or your crosshair switches to the killer you play.
 - **Keyboard.** It watches the keyboard without holding keys back. The one exception is the settings key, which Windows reserves for the overlay while it runs.
 - **Mouse.** It only watches the mouse buttons while you use a crosshair that follows your throws, and the game still gets every click.
 - **ReShade.** If you switch on its presets, the overlay also reads and changes ReShade's own files in the folder of the game.
-- **Internet.** Without web pages and world records, the overlay connects to nothing, except to GitHub when you click **Check for updates**. A page that you add loads while you play or have the settings open. Its website sees what it would see of any visitor, such as your internet address, and can keep cookies. If you sign in to it, you stay signed in until you press **Sign out** in the **Web** tab. It can't use the overlay, and it can only open a window for its own sign-in, when you click. If you load world records, the overlay opens `dbdstreaks.com` once a day in a window that you don't see, reads the numbers and closes it again.
+- **Streams.** If you switch on **Show the overlay in OBS**, the overlay opens a page that only programs on your own computer can load. While OBS shows it, the overlay also passes on what its own web pages play. The [OBS guide](docs/obs-guide.md) explains it.
+- **Internet.** Without web pages and world records, the overlay connects to nothing, except to GitHub when you click **Check for updates**. A page that you add loads while you play or have the settings open. Its website sees what it would see of any visitor, such as your internet address, and can keep cookies. YouTube also learns that its player runs in this app, because it asks for that. If you sign in to it, you stay signed in until you press **Sign out** in the **Web** tab. It can't use the overlay, and it can only open a window for its own sign-in, when you click. If you load world records, the overlay opens `dbdstreaks.com` once a day in a window that you don't see, reads the numbers and closes it again.
 
 </details>
 
@@ -102,4 +105,4 @@ Found a bug or have an idea? [Open an issue](https://github.com/DinarW/dbd-overl
 
 ## Licence
 
-The code is under the [MIT licence](LICENSE), which doesn't cover the map pictures or the pictures from the game in `ui/game-icons`. Those belong to Behaviour Interactive and its partners. The fonts [Onest](https://github.com/googlefonts/onest) and [Tektur](https://github.com/hyvyys/Tektur) are under the [SIL Open Font License](ui/fonts/OFL.txt). The icons of the tabs in the settings are from [Lucide](https://lucide.dev), under the [ISC License](ui/tab-icons.svg). The letters that the overlay compares titles with are a changed part of the font [Roboto](https://github.com/googlefonts/roboto-2), which is under the [Apache License 2.0](crates/core/fonts/LICENSE-roboto.txt).
+The code is under the [MIT licence](LICENSE), which doesn't cover the map pictures or the pictures from the game in `ui/game-icons`. Those belong to Behaviour Interactive and its partners. The fonts [Alumni Sans](https://github.com/googlefonts/alumni), [Golos Text](https://github.com/googlefonts/golos-text) and [Onest](https://github.com/googlefonts/onest) are under the [SIL Open Font License](ui/fonts/OFL.txt). The letters that the overlay compares titles with are a changed part of the font [Roboto](https://github.com/googlefonts/roboto-2), which is under the [Apache License 2.0](crates/core/fonts/LICENSE-roboto.txt).

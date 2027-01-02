@@ -164,11 +164,16 @@ export function createWidgetCards(kinds, cards, screen, { change, correct, numbe
     const shown = element("input", { type: "checkbox" });
     shown.setAttribute("role", "switch");
     shown.addEventListener("change", () => set(kind, { shown: shown.checked }));
-    const heading = element("h4", {}, text("span", kind), text("small", `${kind}Note`));
+    const heading = element(
+      "h4",
+      {},
+      text("span", kind),
+      text("small", `${kind}Note`, { className: "hint" }),
+    );
     const numbers = ownNumbers ?? element("div", { className: "numbers-row" });
     numbers.append(...WIDGETS[kind].map((name) => numberInput(kind, name)));
     if (kind === "score") {
-      const again = text("button", "startAgain", { type: "button", className: "small-button" });
+      const again = text("button", "startAgain", { type: "button", className: "action" });
       again.addEventListener("click", () => correct({ score: { won: 0, lost: 0 } }));
       numbers.append(again);
     }
@@ -325,7 +330,7 @@ export function createWidgetCards(kinds, cards, screen, { change, correct, numbe
     item.style.setProperty("--h", height);
     item.setAttribute("aria-label", `${t.move}: ${t[kind]}`);
     if (item.hidden) return;
-    // The drawer is only hidden when it is closed.
+    // The page is only hidden when it is closed.
     const motion = state.settings_open || values.motion === "off" ? values.motion : "matches";
     widget.show({ ...values, motion }, { ...state, settings });
   }

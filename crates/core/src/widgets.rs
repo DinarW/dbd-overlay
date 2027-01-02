@@ -254,6 +254,83 @@ pub struct WidgetPlace {
 pub struct WidgetsPlace {
     pub window: Rect,
     pub widgets: Vec<WidgetPlace>,
+    /// Where the parts that only show between matches go, if they were asked for.
+    /// They never show at the same time, so they can have the same place.
+    pub reminder: Option<Attached>,
+    pub others: Option<Others>,
+}
+
+/// What is shown below a widget, or above it, and looks like it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Attached {
+    pub beside: WidgetKind,
+    /// At the right edge of the widget instead of the left one.
+    pub right: bool,
+    pub drawn: Rect,
+    /// As in `WidgetPlace`.
+    pub unit: f64,
+}
+
+/// The list with the streaks of other killers.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Others {
+    pub place: Attached,
+    /// How many of them it shows at once.
+    pub rows: usize,
+}
+
+/// Which parts need room beside the widgets.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Extras {
+    /// The keys that count a match.
+    pub reminder: bool,
+    /// The number of other killers with a streak.
+    pub others: usize,
+}
+
+/// Width and height of the reminder, and the distance of any part from its widget, in
+/// percent of the screen height. The size is also in ui/reminder.css.
+pub const REMINDER_SPACE: (f64, f64) = (28.0, 3.6);
+const GAP: f64 = 0.6;
+/// The same for the list, where each row also has some space below it. Also in
+/// ui/other-killers.css.
+pub const OTHERS_WIDTH: f64 = 33.0;
+pub const OTHERS_ROW: (f64, f64) = (2.9, 0.3);
+const MOST_ROWS: usize = 3;
+
+/// Puts something of this size below a widget, or above it if there is no room.
+fn attach(
+    screen: Rect,
+    full: &[Rect],
+    widget: &WidgetPlace,
+    (width, height): (f64, f64),
+) -> Option<Attached> {
+    let pixels = |units: f64| (units * widget.unit).round() as i32;
+    let (width, height, gap) = (pixels(width), pixels(height), pixels(GAP));
+    let beside = widget.drawn;
+    // The side that is closer to the edge of the screen.
+    let right = beside.x + beside.width / 2 > screen.x + screen.width / 2;
+    let x = if right {
+        beside.x + beside.width - width
+    } else {
+        beside.x
+    };
+    let ways = [beside.y + beside.height + gap, beside.y - height - gap];
+    let places = ways.map(|y| Rect {
+        x,
+        y,
+        width,
+        height,
+    });
+    let is_free = |place: &Rect| {
+        place.within(screen) == *place && !full.iter().any(|other| other.overlaps(*place))
+    };
+    places.into_iter().find(is_free).map(|drawn| Attached {
+        beside: widget.kind,
+        right,
+        drawn,
+        unit: widget.unit,
+    })
 }
 
 /// The place nearest to this one that hides none of the parts of the screen that
@@ -278,13 +355,14 @@ pub(crate) fn beside(drawn: Rect, screen: Rect, read: &[Rect]) -> Rect {
 }
 
 /// Where the shown widgets go. `read` are the parts of the screen that are read,
-/// and `taken` is the width that the settings cover on the left. Returns `None`
-/// if no widget is shown.
+/// and `moving` means that the player is moving the widgets. There is also room for
+/// the `extras`. Returns `None` if no widget is shown.
 pub fn place_widgets(
     screen: Rect,
     read: &[Rect],
-    taken: i32,
+    moving: bool,
     widgets: &Widgets,
+    extras: Extras,
 ) -> Option<WidgetsPlace> {
     let shown = widgets.all().into_iter().filter(|(_, widget)| widget.shown);
     // The 1v1 comes last and makes room for the others.
@@ -299,27 +377,47 @@ pub fn place_widgets(
         } else {
             read
         };
-        let mut drawn = beside(put, screen, others);
-        // Beside the settings, so the player sees it.
-        drawn.x = drawn.x.max(screen.x + taken);
+        let drawn = beside(put, screen, others);
         full.push(drawn.grown(screen.height / 100));
         WidgetPlace { kind, drawn, unit }
     });
     let widgets: Vec<_> = places.collect();
-    let around = widgets.iter().map(|widget| widget.drawn);
+    let drawn = widgets.iter().map(|widget| widget.drawn);
+    let full: Vec<_> = drawn.clone().chain(read.iter().copied()).collect();
+    let mut counting = widgets.iter().filter(|w| w.kind != WidgetKind::Duel);
+    let reminder = extras.reminder.then(|| {
+        let mut places = counting.clone();
+        places.find_map(|widget| attach(screen, &full, widget, REMINDER_SPACE))
+    });
+    let reminder = reminder.flatten();
+    let others = counting
+        .find(|widget| widget.kind == WidgetKind::Streak)
+        .and_then(|widget| {
+            (1..=extras.others.min(MOST_ROWS)).rev().find_map(|rows| {
+                let (row, space) = OTHERS_ROW;
+                let height = rows as f64 * (row + space) - space;
+                let place = attach(screen, &full, widget, (OTHERS_WIDTH, height))?;
+                Some(Others { place, rows })
+            })
+        });
+    // The window always has room for them, because the widgets would jump if the window
+    // changed.
+    let extra = [reminder, others.map(|others| others.place)];
+    let around = drawn.chain(extra.into_iter().flatten().map(|place| place.drawn));
     let around = around.reduce(Rect::around)?;
     let margin = (f64::from(screen.height) * MARGIN / 2.0).round() as i32;
-    let window = if taken > 0 {
-        // The player may be moving widgets, and the window shouldn't change then.
-        Rect {
-            x: screen.x + taken,
-            width: screen.width - taken,
-            ..screen
-        }
+    let window = if moving {
+        // It shouldn't change then.
+        screen
     } else {
         around.grown(margin).within(screen)
     };
-    Some(WidgetsPlace { window, widgets })
+    Some(WidgetsPlace {
+        window,
+        widgets,
+        reminder,
+        others,
+    })
 }
 
 #[cfg(test)]
@@ -342,6 +440,12 @@ mod tests {
         widgets
     }
 
+    /// Room for everything that can be beside the widgets.
+    const ALL: Extras = Extras {
+        reminder: true,
+        others: 40,
+    };
+
     #[test]
     fn at_first_they_stand_clear_of_the_menus_and_the_map() {
         // 16:9, 16:10, 4:3 and 21:9.
@@ -355,7 +459,8 @@ mod tests {
             for look in WidgetLook::ALL {
                 let mut widgets = all_shown();
                 widgets.streak.look = look;
-                let place = place_widgets(screen, &read, 0, &widgets).unwrap();
+                let place =
+                    place_widgets(screen, &read, false, &widgets, Extras::default()).unwrap();
                 let [streak, score] = [0, 1].map(|n| place.widgets[n].drawn);
                 let what = format!("{width}x{height} {look:?} {streak:?} {score:?}");
                 assert!(streak.y > 0 && score.y > 0, "{what}");
@@ -369,6 +474,18 @@ mod tests {
                 }
                 // The first player in the table after a match.
                 assert!((streak.y + streak.height) * 100 < height * 21, "{what}");
+                let with = place_widgets(screen, &read, false, &widgets, ALL).unwrap();
+                assert_eq!(with.widgets, place.widgets, "{what}");
+                // On 4:3, the score can take the place below a low streak.
+                if width * 10 >= height * 16 {
+                    let others = with.others.unwrap();
+                    assert_eq!(others.rows, 3, "{what}");
+                    assert!(with.window.holds(others.place.drawn), "{what}");
+                    assert!(others.place.drawn.y > streak.y, "{what}");
+                }
+                let reminder = with.reminder.unwrap().drawn;
+                assert!(with.window.holds(reminder), "{what}");
+                assert!((reminder.y + reminder.height) * 100 < height * 21, "{what}");
                 let around = streak.around(score);
                 assert!(place.window.holds(around), "{what}");
                 // The window is no larger than needed, because it is always there.
@@ -376,6 +493,53 @@ mod tests {
                 assert!(place.window.height < around.height + height / 25);
             }
         }
+    }
+
+    #[test]
+    fn the_extras_find_a_free_place_beside_any_widget() {
+        let read = Spot::ALL.map(|spot| spot.area(HD));
+        for look in WidgetLook::ALL {
+            for (x, y) in [0, 250, 500, 750, 1000]
+                .into_iter()
+                .flat_map(|x| [0, 300, 600, 1000].map(|y| (x, y)))
+            {
+                let mut widgets = Widgets::default();
+                widgets.streak.shown = true;
+                widgets.streak.look = look;
+                widgets.streak.place = FreePlace { x, y };
+                let place = place_widgets(HD, &read, false, &widgets, ALL).unwrap();
+                let others = place.others.unwrap();
+                assert_eq!(others.rows, 3);
+                for extra in [place.reminder.unwrap(), others.place] {
+                    let streak = place.widgets[0];
+                    let what = format!("{look:?} {x} {y} {streak:?} {extra:?}");
+                    assert!(!extra.drawn.overlaps(streak.drawn), "{what}");
+                    assert!(!read.iter().any(|r| r.overlaps(extra.drawn)), "{what}");
+                    assert!(HD.holds(extra.drawn), "{what}");
+                    assert!(place.window.holds(extra.drawn), "{what}");
+                    assert_eq!(extra.right, x > 500 || extra.right && x == 500);
+                }
+            }
+        }
+        let mut widgets = Widgets::default();
+        widgets.duel.shown = true;
+        let place = place_widgets(HD, &read, false, &widgets, ALL).unwrap();
+        assert_eq!(place.reminder, None, "the 1v1 timer counts no matches");
+        assert_eq!(place.others, None);
+        (widgets.duel.shown, widgets.score.shown) = (false, true);
+        let place = place_widgets(HD, &read, false, &widgets, ALL).unwrap();
+        assert!(place.reminder.is_some());
+        assert_eq!(place.others, None, "they belong to the win streak");
+
+        // Something else leaves room for only two killers.
+        let mut widgets = all_shown();
+        widgets.streak.place = FreePlace { x: 0, y: 0 };
+        widgets.score.place = FreePlace { x: 0, y: 180 };
+        let place = place_widgets(HD, &read, false, &widgets, ALL).unwrap();
+        assert_eq!(place.others.map(|others| others.rows), Some(2));
+        let few = Extras { others: 1, ..ALL };
+        let place = place_widgets(HD, &read, false, &widgets, few).unwrap();
+        assert_eq!(place.others.map(|others| others.rows), Some(1));
     }
 
     #[test]
@@ -426,7 +590,10 @@ mod tests {
     fn the_1v1_stands_in_the_middle_unless_another_panel_does() {
         let mut widgets = Widgets::default();
         widgets.duel.shown = true;
-        let alone = place_widgets(HD, &[], 0, &widgets).unwrap().widgets[0].drawn;
+        let alone = place_widgets(HD, &[], false, &widgets, Extras::default())
+            .unwrap()
+            .widgets[0]
+            .drawn;
         assert!(
             (alone.x * 2 + alone.width - HD.width).abs() <= 2,
             "{alone:?}"
@@ -439,7 +606,7 @@ mod tests {
                 widgets.streak.look = other;
                 widgets.duel.look = look;
                 widgets.duel.shown = true;
-                let place = place_widgets(HD, &read, 0, &widgets).unwrap();
+                let place = place_widgets(HD, &read, false, &widgets, Extras::default()).unwrap();
                 let (duel, others) = place.widgets.split_last().unwrap();
                 let what = format!("{look:?} {other:?} {duel:?}");
                 assert_eq!((duel.kind, others.len()), (WidgetKind::Duel, 2));
@@ -461,10 +628,13 @@ mod tests {
     #[test]
     fn only_shown_ones_have_a_place() {
         let mut widgets = Widgets::default();
-        assert_eq!(place_widgets(HD, &[], 0, &widgets), None);
+        assert_eq!(
+            place_widgets(HD, &[], false, &widgets, Extras::default()),
+            None
+        );
         assert!(!widgets.any());
         widgets.score.shown = true;
-        let place = place_widgets(HD, &[], 0, &widgets).unwrap();
+        let place = place_widgets(HD, &[], false, &widgets, Extras::default()).unwrap();
         assert_eq!(place.widgets.len(), 1);
         assert_eq!(place.widgets[0].kind, WidgetKind::Score);
         assert!(widgets.any());
@@ -490,7 +660,8 @@ mod tests {
                     let mut widgets = all_shown();
                     widgets.streak.place = FreePlace { x, y };
                     widgets.streak.size = size;
-                    let place = place_widgets(screen, &read, 0, &widgets).unwrap();
+                    let place =
+                        place_widgets(screen, &read, false, &widgets, Extras::default()).unwrap();
                     let drawn = place.widgets[0].drawn;
                     let what = format!("{screen:?} {x} {y} {size} {drawn:?}");
                     assert!(screen.holds(drawn), "{what}");
@@ -505,12 +676,11 @@ mod tests {
     }
 
     #[test]
-    fn beside_the_settings_the_window_stays() {
+    fn the_window_stays_while_the_player_moves_widgets() {
         let mut widgets = all_shown();
-        let before = place_widgets(HD, &[], 500, &widgets).unwrap();
-        assert!(before.widgets.iter().all(|w| w.drawn.x >= 500));
+        let before = place_widgets(HD, &[], true, &widgets, Extras::default()).unwrap();
         widgets.score.place = FreePlace { x: 900, y: 0 };
-        let after = place_widgets(HD, &[], 500, &widgets).unwrap();
+        let after = place_widgets(HD, &[], true, &widgets, Extras::default()).unwrap();
         assert_eq!(before.window, after.window);
         assert_ne!(before.widgets, after.widgets);
     }

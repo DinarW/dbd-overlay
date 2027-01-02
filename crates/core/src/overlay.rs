@@ -8,20 +8,21 @@ use crate::{
     crosshair::{Crosshair, Killer},
     duel::{Duel, DuelChange, ShownDuel},
     keys::{DuelKey, ThrowButton},
-    layout::{glide, place_drawer, place_map, MapPlace, Rect, DRAWER_CLOSING, MAP_CLOSING},
+    layout::{glide, place_map, MapPlace, Rect, MAP_CLOSING, SETTINGS_CLOSING},
     maps,
-    pages::{place_page, PageState, WantedPage, MOST_PAGES},
+    pages::{place_page, place_preview, PageState, Preview, WantedPage, MOST_PAGES},
     presets::Presets,
     reader::{Readable, Sighting, Sightings, Spot},
     records::Records,
     reshade::Known,
     settings::{Language, Settings},
-    streaks::{Change, Outcome, Streaks, Tally},
+    streaks::{Change, Followed, Outcome, Streaks, Tally, WRONG_KEY},
+    stream::{self, Area, Panes, Scene},
     timers::{
         free_place, place_timers, FreePlace, PerkTimer, Surroundings, TimerPlace, TimersPlace,
     },
     visible::{Announcement, Closing, Show, Visible},
-    widgets::{place_widgets, Third, Widget, WidgetKind, WidgetsPlace},
+    widgets::{place_widgets, Attached, Extras, Others, Third, Widget, WidgetKind, WidgetsPlace},
 };
 use serde::Serialize;
 use std::{
@@ -29,10 +30,18 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// Width of the settings drawer before screen scaling.
-const DRAWER_WIDTH: f64 = 500.0;
 /// Windows can tell the new scale of a screen a moment after its new size.
 const SCREEN_SETTLING: Duration = Duration::from_millis(500);
+/// How long the keys for a match are shown after it. Also in the texts of ui/i18n.js.
+pub const REMINDER: Duration = Duration::from_secs(10);
+/// The streaks of the other killers go away after this time, in case nothing was seen of
+/// the next match.
+const LONGEST_REST: Duration = Duration::from_secs(900);
+/// A match that is over so soon after the map's name was canceled while it loaded.
+/// Nobody wins or loses that fast.
+const SHORTEST_MATCH: Duration = Duration::from_secs(120);
+/// Players also press the key before the match is over, for example once they escaped.
+const JUST_COUNTED: Duration = Duration::from_secs(180);
 
 /// The window that the player is using. The app decides what `W` is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -83,6 +92,8 @@ pub enum Action<W> {
     TranslateMenu(Language),
     /// Keep what `streaks` returns for the next start.
     SaveStreaks,
+    /// The same for `settings`.
+    SaveSettings,
     /// Call `Overlay::time_is_up` after this time.
     Wait(Duration, Timer),
 }
@@ -102,6 +113,14 @@ pub enum Timer {
     CountdownOver(u32),
     /// It has shown that for long enough.
     CountdownGone(u32),
+    /// The player was reminded for long enough. Has the value of
+    /// `Overlay::reminders`.
+    Reminded(u32),
+    /// Nothing was seen for very long. Has the value of `Overlay::rests`.
+    Rested(u32),
+    /// The last match can't be corrected anymore, so the streak of the next killer
+    /// goes on. Has the value of `Overlay::streak_changes`.
+    NextStreak(u32),
 }
 
 /// The way of a pane to a new place.
@@ -177,6 +196,8 @@ struct PagePane {
     failed: bool,
     /// See `ShownPage`.
     later: Option<FreePlace>,
+    /// Where the settings show it, while they have room for it.
+    preview: Option<Preview>,
 }
 
 /// A timer on the screen.
@@ -231,10 +252,34 @@ pub struct ShownWidget {
     pub unit: f64,
 }
 
+/// A part that is shown between matches. Its place is as in `ShownWidget`.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct ShownExtra {
+    /// The widget that it is next to and looks like.
+    pub beside: WidgetKind,
+    /// See `Attached`.
+    pub right: bool,
+    pub x: f64,
+    pub y: f64,
+    pub unit: f64,
+}
+
+/// The list with the streaks of other killers.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ShownOthers {
+    #[serde(flatten)]
+    pub place: ShownExtra,
+    /// How many of them it shows at once.
+    pub rows: usize,
+    pub killers: Vec<String>,
+}
+
 /// How a web page is doing, for the settings.
 #[derive(Clone, Copy, Debug, Serialize)]
 pub struct ShownPage {
     pub state: PageState,
+    /// See `WantedPage`.
+    pub is_player: bool,
     /// Like `timer_places`.
     pub place: Option<FreePlace>,
 }
@@ -267,6 +312,10 @@ pub struct View {
     pub timer_places: Vec<FreePlace>,
     pub crosshair: Option<ShownCrosshair>,
     pub widgets: Vec<ShownWidget>,
+    /// The keys that count a match, and the streaks of the other killers. Only one of
+    /// them is there.
+    pub reminder: Option<ShownExtra>,
+    pub others: Option<ShownOthers>,
     /// Like `timer_places`, for the widgets that are switched on.
     pub widget_places: BTreeMap<WidgetKind, FreePlace>,
     pub streaks: Streaks,
@@ -283,6 +332,10 @@ pub struct View {
     pub duel: ShownDuel,
     /// `None` without ReShade.
     pub reshade: Option<Known>,
+    /// The address of the page for streams.
+    pub stream_address: &'static str,
+    /// Another program already uses that address.
+    pub stream_failed: bool,
 }
 
 pub struct Overlay<W> {
@@ -294,6 +347,16 @@ pub struct Overlay<W> {
     /// The map was read since the last match ended. A map that the player chooses
     /// before that is meant for the next match.
     in_match: bool,
+    /// When the map of this match was read from the screen, unless it was missed.
+    started: Option<Instant>,
+    /// The player is asked now how the last match went.
+    reminding: bool,
+    /// Counts how often that happened.
+    reminders: u32,
+    /// The player is surely between two matches.
+    resting: bool,
+    /// Counts how often that started.
+    rests: u32,
     /// See `View`.
     pictures: BTreeMap<String, u32>,
     /// Counts the pictures that came since the start.
@@ -308,6 +371,8 @@ pub struct Overlay<W> {
     map_unit: f64,
     /// Height of the space for the map's name, as a share of the same height.
     map_caption: f64,
+    /// The width of the map's picture divided by its height, once it is drawn.
+    map_shape: Option<f64>,
     countdowns: Countdowns,
     timers_place: Place,
     /// Where the timers are, unless there are none.
@@ -326,6 +391,12 @@ pub struct Overlay<W> {
     /// since the screen changed.
     game: Option<Rect>,
     tally: Tally,
+    /// Counts what `Timer::NextStreak` waits for, so only the newest one matters.
+    streak_changes: u32,
+    killer_sightings: Sightings,
+    /// The killer that was found in the lobby since the last match. What the player
+    /// chooses after that stays.
+    lobby_killer: Option<&'static str>,
     records: Records,
     /// The last time that they were loaded.
     records_failed: bool,
@@ -349,6 +420,8 @@ pub struct Overlay<W> {
     left: Option<(Option<W>, bool)>,
     /// See `View`.
     reshade: Option<Known>,
+    /// See `View`.
+    stream_failed: bool,
 }
 
 impl<W> Overlay<W> {
@@ -358,6 +431,11 @@ impl<W> Overlay<W> {
             map: None,
             map_is_old: false,
             in_match: false,
+            started: None,
+            reminding: false,
+            reminders: 0,
+            resting: false,
+            rests: 0,
             pictures: BTreeMap::new(),
             new_pictures: 0,
             sightings: Sightings::default(),
@@ -367,6 +445,7 @@ impl<W> Overlay<W> {
             map_place: Place::default(),
             map_unit: 0.0,
             map_caption: 0.0,
+            map_shape: None,
             countdowns: Countdowns::default(),
             timers_place: Place::default(),
             timers_layout: None,
@@ -379,6 +458,9 @@ impl<W> Overlay<W> {
             watches_mouse: false,
             game: None,
             tally: Tally::default(),
+            streak_changes: 0,
+            killer_sightings: Sightings::default(),
+            lobby_killer: None,
             records: Records::default(),
             records_failed: false,
             duel: Duel::default(),
@@ -392,6 +474,7 @@ impl<W> Overlay<W> {
             previous: None,
             left: None,
             reshade: None,
+            stream_failed: false,
         }
     }
 
@@ -474,6 +557,8 @@ impl<W> Overlay<W> {
             timer_places: self.timer_places.clone(),
             crosshair: self.crosshair,
             widgets: self.shown_widgets(),
+            reminder: self.shown_reminder(),
+            others: self.shown_others(),
             widget_places: self.widget_places.clone(),
             streaks: self.streaks().clone(),
             can_undo: self.tally.can_undo(),
@@ -482,7 +567,45 @@ impl<W> Overlay<W> {
             records_failed: self.records_failed && self.shows_records(),
             duel: self.duel.shown(self.settings.duel.first_to),
             reshade: self.reshade.clone(),
+            stream_address: stream::ADDRESS,
+            stream_failed: self.stream_failed && self.settings.stream,
         }
+    }
+
+    /// The page for streams can be opened now, or not.
+    pub fn see_stream(&mut self, failed: bool) -> Vec<Action<W>> {
+        self.stream_failed = failed;
+        vec![Action::Redraw]
+    }
+
+    /// What streams show after `lay_out` for this screen, or nothing new. They never
+    /// show the settings. While the player uses another program, they keep the widgets:
+    /// the picture of the game stays there too. `last` is what they showed before.
+    pub fn scene(&self, screen: Option<(Rect, f64)>, last: &Option<Scene>) -> Option<Scene> {
+        let (screen, scale) = screen.filter(|_| !self.visible.settings())?;
+        let spot = |place: &Place| place.target.map(|window| Area::on(screen, window));
+        let mut scene = Scene {
+            width: screen.width,
+            height: screen.height,
+            scale,
+            panes: Panes {
+                map: spot(&self.map_place),
+                timers: spot(&self.timers_place),
+                crosshair: spot(&self.crosshair_place),
+                widgets: spot(&self.widgets_place),
+            },
+            state: self.view(),
+        };
+        // Links can be private.
+        scene.state.settings.pages.clear();
+        scene.state.pages.clear();
+        if let Some(last) = last.as_ref().filter(|_| !self.game_is_active) {
+            let shown = |widget: &ShownWidget| self.settings.widgets.get(widget.kind).shown;
+            let widgets = last.state.widgets.iter().filter(|widget| shown(widget));
+            scene.state.widgets = widgets.cloned().collect();
+            scene.panes.widgets = last.panes.widgets;
+        }
+        Some(scene)
     }
 
     /// The chosen map.
@@ -508,8 +631,8 @@ impl<W> Overlay<W> {
     }
 
     /// The places in the settings of the timers on the screen. That are the
-    /// running ones, and beside the settings all of them, so the player sees
-    /// what they look like.
+    /// running ones, and with the settings all of them, so the player sees what
+    /// they look like.
     fn shown(&self) -> Vec<usize> {
         if self.visible.settings() {
             return (0..self.settings.timers.len()).collect();
@@ -542,7 +665,10 @@ impl<W> Overlay<W> {
     }
 
     fn shown_widgets(&self) -> Vec<ShownWidget> {
-        let Some(WidgetsPlace { window, widgets }) = &self.widgets_layout else {
+        let Some(WidgetsPlace {
+            window, widgets, ..
+        }) = &self.widgets_layout
+        else {
             return vec![];
         };
         let share = |part: i32, whole: i32| f64::from(part) / f64::from(whole);
@@ -554,6 +680,71 @@ impl<W> Overlay<W> {
             unit: place.unit / f64::from(window.height),
         });
         show.collect()
+    }
+
+    /// Whether the player wants to be reminded, and the keys do something.
+    fn reminds(&self) -> bool {
+        let settings = &self.settings;
+        let has_keys = settings.won_key.is_some() || settings.lost_key.is_some();
+        settings.match_reminder && has_keys && settings.widgets.count_matches()
+    }
+
+    /// What may show beside the widgets.
+    fn extras(&self) -> Extras {
+        let streaks = self.tally.streaks();
+        Extras {
+            reminder: self.reminds(),
+            others: if self.settings.other_killers {
+                streaks.other_killers().len()
+            } else {
+                0
+            },
+        }
+    }
+
+    /// Where the reminder and the other killers are shown now, of these places. With
+    /// the settings, the player sees one of them at any time.
+    fn now_shown(&self, layout: &WidgetsPlace) -> (Option<Attached>, Option<Others>) {
+        let settings = self.visible.settings();
+        let others = (layout.others).filter(|_| settings || (self.resting && !self.reminding));
+        let reminder =
+            (layout.reminder).filter(|_| self.reminding || (settings && others.is_none()));
+        (reminder, others.filter(|_| reminder.is_none()))
+    }
+
+    fn shown_extra(&self, place: Attached) -> Option<ShownExtra> {
+        let window = self.widgets_layout.as_ref()?.window;
+        let share = |part: i32, whole: i32| f64::from(part) / f64::from(whole);
+        Some(ShownExtra {
+            beside: place.beside,
+            right: place.right,
+            x: share(place.drawn.x - window.x, window.width),
+            y: share(place.drawn.y - window.y, window.height),
+            unit: place.unit / f64::from(window.height),
+        })
+    }
+
+    fn shown_reminder(&self) -> Option<ShownExtra> {
+        let (reminder, _) = self.now_shown(self.widgets_layout.as_ref()?);
+        self.shown_extra(reminder?)
+    }
+
+    fn shown_others(&self) -> Option<ShownOthers> {
+        let (_, others) = self.now_shown(self.widgets_layout.as_ref()?);
+        let Others { place, rows } = others?;
+        let killers = self.tally.streaks().other_killers();
+        Some(ShownOthers {
+            place: self.shown_extra(place)?,
+            rows,
+            killers: killers.into_iter().map(str::to_owned).collect(),
+        })
+    }
+
+    /// The player is in the lobby or looks at the score.
+    fn rest(&mut self) -> Action<W> {
+        self.resting = true;
+        self.rests += 1;
+        Action::Wait(LONGEST_REST, Timer::Rested(self.rests))
     }
 
     /// Tells which window the player is using. The widgets are only there while
@@ -591,10 +782,60 @@ impl<W> Overlay<W> {
         if !self.tally.press(outcome, now) {
             return vec![];
         }
-        vec![Action::Redraw, Action::SaveStreaks]
+        self.reminding = false;
+        let next = self.tally.waits_for_next();
+        let next = next.then(|| self.wait_for_next_streak(WRONG_KEY));
+        let counted = [Action::Redraw, Action::SaveStreaks].into_iter();
+        counted.chain(next).collect()
+    }
+
+    fn wait_for_next_streak(&mut self, time: Duration) -> Action<W> {
+        self.streak_changes += 1;
+        Action::Wait(time, Timer::NextStreak(self.streak_changes))
+    }
+
+    /// Whether the killer in the lobby changes the streak, and the crosshair. Both
+    /// only if the player uses them.
+    fn follows_killer(&self) -> (bool, bool) {
+        let settings = &self.settings;
+        (
+            settings.streak_by_killer && settings.widgets.count_matches(),
+            settings.crosshair_by_killer && settings.killer.is_some(),
+        )
+    }
+
+    /// The name of a killer was found in the lobby, so that is the one the player has.
+    /// Also returns how it was seen.
+    pub fn see_killer(&mut self, killer: &'static str, now: Instant) -> (Sighting, Vec<Action<W>>) {
+        let sighting = self.killer_sightings.see(killer, now);
+        if sighting != Sighting::New || self.lobby_killer.replace(killer) == Some(killer) {
+            return (sighting, vec![]);
+        }
+        let (streak, crosshair) = self.follows_killer();
+        // The app may have been started in the lobby.
+        let mut actions: Vec<_> = (!self.resting).then(|| self.rest()).into_iter().collect();
+        if streak {
+            match self.tally.follow(killer, now) {
+                Followed::Nothing => {}
+                Followed::Now => actions.push(Action::SaveStreaks),
+                Followed::Later(time) => actions.push(self.wait_for_next_streak(time)),
+            }
+        }
+        let aimed = Some(Killer::of(killer));
+        if crosshair && self.settings.killer != aimed {
+            self.settings.killer = aimed;
+            actions.push(Action::SaveSettings);
+        }
+        if !actions.is_empty() {
+            actions.insert(0, Action::Redraw);
+        }
+        (sighting, actions)
     }
 
     pub fn change_streaks(&mut self, change: Change) -> Vec<Action<W>> {
+        if matches!(change, Change::Won | Change::Lost) {
+            self.reminding = false;
+        }
         self.tally.change(change);
         vec![Action::Redraw]
     }
@@ -666,11 +907,11 @@ impl<W> Overlay<W> {
         vec![Action::Redraw]
     }
 
-    /// The crosshair to show during a throw, if it only comes then.
+    /// The crosshair on the screen, if it changes with the throws.
     fn follows(&self) -> Option<(Killer, Crosshair)> {
         let killer = self.settings.killer?;
         let look = self.settings.crosshair()?;
-        (self.aiming && !self.visible.settings() && look.follows).then_some((killer, look))
+        (self.aiming && !self.visible.settings() && look.moves()).then_some((killer, look))
     }
 
     /// The player pressed a button or let it go. The game gets it too, and the
@@ -747,16 +988,52 @@ impl<W> Overlay<W> {
         vec![Action::Redraw, Action::ShowSettings]
     }
 
+    /// The player holds something in the settings, or lets it go. Meanwhile they see
+    /// the game with everything that the overlay shows.
+    pub fn look_through_settings(&mut self, see_through: bool) -> Vec<Action<W>> {
+        self.visible.look_through(see_through);
+        vec![Action::Redraw]
+    }
+
+    /// Where the settings have room for the web pages now, by their place in the
+    /// settings.
+    pub fn show_previews(&mut self, previews: &[Option<Preview>]) -> Vec<Action<W>> {
+        for (index, pane) in self.pages.iter_mut().enumerate() {
+            pane.preview = previews.get(index).copied().flatten();
+        }
+        vec![Action::Redraw]
+    }
+
+    /// Where the windows of the pages are that the settings show now.
+    pub fn pages_in_settings(&self) -> [Option<Rect>; MOST_PAGES] {
+        let covered = self.visible.covered();
+        std::array::from_fn(|page| self.pages[page].place.window.filter(|_| covered))
+    }
+
+    /// The map was drawn with this width divided by its height. The timers stand
+    /// right beside it.
+    pub fn see_map_shape(&mut self, shape: f64) -> Vec<Action<W>> {
+        let shape = Some(shape).filter(|shape| shape.is_finite() && *shape > 0.0);
+        if shape == self.map_shape {
+            return vec![];
+        }
+        self.map_shape = shape;
+        vec![Action::Redraw]
+    }
+
     pub fn close_settings(&mut self) -> Vec<Action<W>> {
         if !self.visible.set_settings(false) {
             return vec![];
         }
+        for pane in &mut self.pages {
+            pane.preview = None;
+        }
         let mut actions = vec![Action::ResumeKeys];
-        // Hand focus back before the drawer slides away, so the game never waits
+        // Hand focus back before the settings fade away, so the game never waits
         // for it. Only the active window may do that.
         actions.extend(self.previous.take().map(Action::Activate));
         actions.push(Action::Redraw);
-        actions.push(Action::Wait(DRAWER_CLOSING, Timer::SettingsClosed));
+        actions.push(Action::Wait(SETTINGS_CLOSING, Timer::SettingsClosed));
         actions
     }
 
@@ -876,7 +1153,15 @@ impl<W> Overlay<W> {
         if spot == Spot::Title {
             self.title_area = Some(area);
         }
+        if spot == Spot::Killer && self.follows_killer() == (false, false) {
+            return false;
+        }
         // These would cover the name, or be read themselves.
+        self.settings.read_screen && !self.drawn().any(|drawn| drawn.overlaps(area))
+    }
+
+    /// Everything that the overlay has on the screen.
+    fn drawn(&self) -> impl Iterator<Item = Rect> + '_ {
         let panes = [
             &self.map_place,
             &self.timers_place,
@@ -884,8 +1169,19 @@ impl<W> Overlay<W> {
             &self.widgets_place,
         ];
         let panes = (panes.into_iter()).chain(self.pages.iter().map(|page| &page.place));
-        let mut drawn = panes.flat_map(|pane| &pane.drawn);
-        self.settings.read_screen && !drawn.any(|drawn| drawn.overlaps(area))
+        panes.flat_map(|pane| &pane.drawn).copied()
+    }
+
+    /// The left side of an area, up to the first thing that the overlay has there.
+    pub fn uncovered(&self, area: Rect) -> Rect {
+        let covers = self.drawn().filter(|drawn| drawn.overlaps(area));
+        let end = covers
+            .map(|drawn| drawn.x)
+            .fold(area.x + area.width, i32::min);
+        Rect {
+            width: (end - area.x).max(0),
+            ..area
+        }
     }
 
     /// A map was found on the screen. Also returns how it was seen.
@@ -901,7 +1197,8 @@ impl<W> Overlay<W> {
         if spot == Spot::Details && self.map.as_deref() == Some(map) {
             self.in_match = true;
             let was_old = std::mem::take(&mut self.map_is_old);
-            let redraw = was_old.then_some(Action::Redraw);
+            let was_resting = std::mem::take(&mut self.resting);
+            let redraw = (was_old || was_resting).then_some(Action::Redraw);
             return (Sighting::Known, redraw.into_iter().collect());
         }
         let sighting = self.sightings.see(map, now);
@@ -911,6 +1208,10 @@ impl<W> Overlay<W> {
         self.map = Some(map.to_owned());
         self.map_is_old = false;
         self.in_match = true;
+        self.started = Some(now);
+        self.reminding = false;
+        self.resting = false;
+        self.tally.match_starts();
         let announcement = self.visible.announce(self.settings.auto_open);
         if announcement.is_some() {
             // Nobody pressed a key, so this may be the first time that the
@@ -925,20 +1226,34 @@ impl<W> Overlay<W> {
     /// be the wrong one.
     pub fn miss_map(&mut self) -> Vec<Action<W>> {
         self.map_is_old = self.in_match;
+        self.resting = false;
         vec![Action::Redraw]
     }
 
     /// The match is over. Its map and timers would be wrong in the next
-    /// one, and there is nothing to aim at.
-    pub fn end_match(&mut self) -> Vec<Action<W>> {
+    /// one, and there is nothing to aim at. A player with streaks is reminded to
+    /// count it.
+    pub fn end_match(&mut self, now: Instant) -> Vec<Action<W>> {
+        let started = self.started.take();
+        let was_canceled = started.is_some_and(|at| now.duration_since(at) < SHORTEST_MATCH);
+        let is_counted = self.tally.was_pressed(JUST_COUNTED, now);
+        self.reminding = self.reminds() && !was_canceled && !is_counted;
+        let remind = self.reminding.then(|| {
+            self.reminders += 1;
+            Action::Wait(REMINDER, Timer::Reminded(self.reminders))
+        });
         self.map = None;
         self.map_is_old = false;
         self.in_match = false;
         self.sightings = Sightings::default();
+        self.killer_sightings = Sightings::default();
+        self.lobby_killer = None;
+        self.tally.match_ends();
         self.visible.match_over();
         self.countdowns.clear();
         self.aiming = false;
-        vec![Action::Redraw]
+        let rest = self.rest();
+        [Action::Redraw, rest].into_iter().chain(remind).collect()
     }
 
     pub fn time_is_up(&mut self, timer: Timer) -> Vec<Action<W>> {
@@ -974,6 +1289,25 @@ impl<W> Overlay<W> {
                 self.countdowns.remove(round);
                 vec![Action::Redraw]
             }
+            Timer::Rested(number) => {
+                if number != self.rests || !std::mem::take(&mut self.resting) {
+                    return vec![];
+                }
+                vec![Action::Redraw]
+            }
+            Timer::Reminded(number) => {
+                // Another match may have ended meanwhile.
+                if number != self.reminders || !std::mem::take(&mut self.reminding) {
+                    return vec![];
+                }
+                vec![Action::Redraw]
+            }
+            Timer::NextStreak(number) => {
+                if number != self.streak_changes || !self.tally.go_on() {
+                    return vec![];
+                }
+                vec![Action::Redraw, Action::SaveStreaks]
+            }
         }
     }
 
@@ -996,27 +1330,20 @@ impl<W> Overlay<W> {
     /// Finds the places of all panes on a screen, which has these bounds and this
     /// scale. Returns what to do about those that are new.
     pub fn lay_out(&mut self, screen: Option<(Rect, f64)>) -> Vec<Action<W>> {
-        let (settings, shown) = (self.visible.settings(), self.shown());
-        self.timer_places = match screen {
-            Some((screen, _)) if settings => {
-                let (_, timers) = self.places(screen, 0, &shown);
-                let timers = timers.into_iter().flat_map(|timers| timers.timers);
-                timers.map(|t| free_place(screen, t.drawn)).collect()
-            }
-            _ => vec![],
-        };
-        let places = screen.map(|(screen, scale)| {
-            let taken = if settings {
-                drawer(screen, scale).width
-            } else {
-                0
-            };
-            self.places(screen, taken, &shown)
-        });
+        let shown = self.shown();
+        let places = screen.map(|(screen, _)| self.places(screen, &shown));
         let (map, timers) = match places {
             Some((map, timers)) => (Some(map), timers),
             None => (None, None),
         };
+        self.timer_places = match (screen, &timers) {
+            (Some((screen, _)), Some(timers)) if self.visible.settings() => {
+                let timers = timers.timers.iter();
+                timers.map(|t| free_place(screen, t.drawn)).collect()
+            }
+            _ => vec![],
+        };
+        let timers = timers.filter(|_| !self.visible.covered());
         let map = map.filter(|_| self.visible.show() != Show::Nothing);
         if let Some(map) = map {
             self.map_unit = map.unit;
@@ -1042,10 +1369,10 @@ impl<W> Overlay<W> {
         panes.chain(watch).collect()
     }
 
-    /// Beside the settings the crosshair is visible too, so the player sees what
-    /// it looks like and can move it to where something hit.
+    /// When the player looks through the settings, the crosshair is visible too, so
+    /// they can move it to where something hit.
     fn place_crosshair(&mut self, screen: Option<Rect>) -> Option<(Rect, Vec<Rect>)> {
-        let wanted = self.aiming || self.visible.settings();
+        let wanted = (self.aiming || self.visible.settings()) && !self.visible.covered();
         let follows = self.follows().is_some();
         self.throw = self.throw.filter(|_| follows);
         let look = self.settings.crosshair().filter(|_| wanted);
@@ -1056,7 +1383,7 @@ impl<W> Overlay<W> {
         self.crosshair = place.map(|(look, place)| ShownCrosshair {
             look,
             unit: place.unit / f64::from(place.window.height),
-            waits: follows && self.throw.is_none(),
+            waits: follows && look.follows && self.throw.is_none(),
             throw: self.throw.map(|throw| throw.number),
         });
         place.map(|(_, place)| (place.window, vec![place.drawn]))
@@ -1065,31 +1392,37 @@ impl<W> Overlay<W> {
     fn lay_out_widgets(&mut self, screen: Option<(Rect, f64)>) -> Option<Action<W>> {
         let settings = self.visible.settings();
         let screen = screen.filter(|_| settings || self.game_is_active);
-        let taken = screen
-            .filter(|_| settings)
-            .map(|(screen, scale)| drawer(screen, scale).width);
-        let place = |taken: i32| {
-            let (screen, _) = screen?;
-            let read = Spot::ALL.map(|spot| spot.area(screen));
-            let read = &read[..if self.settings.read_screen {
-                read.len()
-            } else {
-                0
-            }];
-            place_widgets(screen, read, taken, &self.settings.widgets)
-        };
-        let layout = place(taken.unwrap_or(0));
-        let later = taken.and_then(|_| place(0));
-        self.widget_places = match (screen, later) {
-            (Some((screen, _)), Some(later)) => {
-                let widgets = later.widgets.iter();
+        let layout = screen.and_then(|(screen, _)| {
+            let mut read = vec![];
+            if self.settings.read_screen {
+                read.extend(Spot::ALL);
+                // They are also there in the lobby.
+                let follows = self.follows_killer() != (false, false);
+                read.extend(follows.then_some(Spot::Killer));
+            }
+            let read: Vec<_> = read.iter().map(|spot| spot.area(screen)).collect();
+            place_widgets(
+                screen,
+                &read,
+                settings,
+                &self.settings.widgets,
+                self.extras(),
+            )
+        });
+        self.widget_places = match (screen, &layout) {
+            (Some((screen, _)), Some(layout)) if settings => {
+                let widgets = layout.widgets.iter();
                 let places = widgets.map(|place| (place.kind, free_place(screen, place.drawn)));
                 places.collect()
             }
             _ => BTreeMap::new(),
         };
+        let layout = layout.filter(|_| !self.visible.covered());
         let target = layout.as_ref().map(|layout| {
+            let (reminder, others) = self.now_shown(layout);
+            let extra = reminder.or(others.map(|others| others.place));
             let drawn = layout.widgets.iter().map(|widget| widget.drawn);
+            let drawn = drawn.chain(extra.map(|extra| extra.drawn));
             (layout.window, drawn.collect())
         });
         self.widgets_layout = layout;
@@ -1098,32 +1431,35 @@ impl<W> Overlay<W> {
 
     /// The pages stay loaded while they are hidden, so they are there at once.
     fn lay_out_pages(&mut self, screen: Option<(Rect, f64)>) -> Vec<Action<W>> {
-        let settings = self.visible.settings();
-        let visible = settings || self.game_is_active;
+        let (settings, covered) = (self.visible.settings(), self.visible.covered());
         let mut actions = vec![];
         for (index, pane) in self.pages.iter_mut().enumerate() {
             let page = self.settings.pages.get(index).filter(|page| page.shown);
             let placed = page.zip(screen).and_then(|(page, (screen, scale))| {
-                let read = Spot::ALL.map(|spot| spot.area(screen));
+                let read = Spot::NEEDED.map(|spot| spot.area(screen));
                 let read = if self.settings.read_screen {
                     &read[..]
                 } else {
                     &[]
                 };
-                let taken = if settings {
-                    drawer(screen, scale).width
+                let later = place_page(screen, read, page);
+                let place = free_place(screen, later.drawn);
+                // The player can use it where the settings show it.
+                let preview = pane.preview.filter(|_| covered);
+                let now = preview.map_or(later, |room| place_preview(screen, page, room));
+                let visible = if covered {
+                    preview.is_some()
                 } else {
-                    0
+                    settings || self.game_is_active
                 };
-                let now = place_page(screen, read, taken, page);
-                let later = place_page(screen, read, 0, page).drawn;
-                let wanted = WantedPage::new(page, &now, scale, settings, visible)?;
-                Some((now.drawn, wanted, free_place(screen, later)))
+                let wanted = WantedPage::new(page, &now, scale, preview.is_some(), visible)?;
+                Some((now.drawn, wanted, place))
             });
             let (drawn, wanted, later) = match placed {
                 Some((drawn, wanted, later)) => (Some(drawn), Some(wanted), Some(later)),
                 None => (None, None, None),
             };
+            let visible = wanted.as_ref().is_some_and(|wanted| wanted.seen);
             let address = |wanted: &Option<WantedPage>| wanted.as_ref().map(|w| w.address.clone());
             if address(&pane.wanted) != address(&wanted) {
                 // Until the new page is there.
@@ -1205,27 +1541,27 @@ impl<W> Overlay<W> {
             } else {
                 PageState::Loading
             },
+            is_player: page.is_player(),
             place: pane.later.filter(|_| self.visible.settings()),
         });
         show.collect()
     }
 
     /// Where the map goes, whether it is visible or not, and where the timers go.
-    /// `taken` is the width that the settings cover, and `shown` are the timers
-    /// that are visible.
-    fn places(&self, screen: Rect, taken: i32, shown: &[usize]) -> (MapPlace, Option<TimersPlace>) {
+    /// `shown` are the timers that are visible.
+    fn places(&self, screen: Rect, shown: &[usize]) -> (MapPlace, Option<TimersPlace>) {
         let settings = &self.settings;
         let (size, position) = (settings.size, settings.position);
         // The question whether the map is old stands beside its name.
         let named = settings.show_name || (self.map.is_some() && self.map_is_old);
-        let map = place_map(screen, size, position, named, taken);
+        let map = place_map(screen, size, position, named, self.map_shape);
         let read = Spot::ALL.map(|spot| spot.area(screen));
         let around = Surroundings {
             screen,
-            map: map.drawn,
+            map: map.filled,
             position,
             read: &read,
-            taken,
+            moving: self.visible.settings(),
             seconds: settings.timer_seconds,
         };
         (map, place_timers(around, &settings.timers, shown))
@@ -1249,11 +1585,6 @@ impl<W> Overlay<W> {
         self.title_area
             .is_some_and(|title| drawn.any(|map| map.overlaps(title)))
     }
-}
-
-/// Where the settings go on a screen with these bounds and this scale.
-pub fn drawer(screen: Rect, scale: f64) -> Rect {
-    place_drawer(screen, DRAWER_WIDTH * scale)
 }
 
 /// Draws an announcement, and ends it once its time is over.
@@ -1306,12 +1637,14 @@ pub(crate) mod tests {
         timer_window: Option<Rect>,
         crosshair: Option<Rect>,
         widget_window: Option<Rect>,
-        pages: [Option<Rect>; MOST_PAGES],
+        pub(crate) pages: [Option<Rect>; MOST_PAGES],
         settings: Option<Rect>,
         focus: &'static str,
         screen: (Rect, f64),
         /// The streaks in the file.
         saved: Streaks,
+        /// The settings in the file, if the overlay changed them by itself.
+        kept: Option<Settings>,
         watches_mouse: bool,
     }
 
@@ -1341,6 +1674,7 @@ pub(crate) mod tests {
                 focus: GAME.window,
                 screen: SCREEN,
                 saved: Streaks::default(),
+                kept: None,
                 watches_mouse: false,
             }
         }
@@ -1371,17 +1705,18 @@ pub(crate) mod tests {
                     }
                     Action::Hide(pane) => *self.window(pane) = None,
                     Action::ShowSettings => {
-                        self.settings = Some(drawer(self.screen.0, self.screen.1));
+                        self.settings = Some(self.screen.0);
                         self.focus = "settings";
                     }
                     Action::MoveSettings => {
-                        self.settings = Some(drawer(self.screen.0, self.screen.1));
+                        self.settings = Some(self.screen.0);
                     }
                     Action::HideSettings => self.settings = None,
                     Action::Activate(window) => self.focus = window,
                     Action::Wait(time, timer) => self.timers.push((self.now + time, timer)),
                     Action::SaveStreaks => self.saved = self.overlay.streaks().clone(),
                     Action::WatchMouse(watch) => self.watches_mouse = watch,
+                    Action::SaveSettings => self.kept = Some(self.overlay.settings().clone()),
                     Action::ResumeKeys | Action::TranslateMenu(_) => {}
                 }
             }
@@ -1484,6 +1819,12 @@ pub(crate) mod tests {
             timers.iter().map(|t| (t.settings.effect, t.over)).collect()
         }
 
+        /// The player takes hold of something in the settings, or lets it go.
+        fn look_through(&mut self, holds: bool) {
+            let actions = self.overlay.look_through_settings(holds);
+            self.act(actions);
+        }
+
         fn press_settings_key(&mut self, active: Active<&'static str>) {
             let actions = self.overlay.press_settings_key(Some(active));
             self.act(actions);
@@ -1493,6 +1834,20 @@ pub(crate) mod tests {
             let (sighting, actions) = self.overlay.see_map(spot, map, Some(GAME), self.now);
             self.act(actions);
             sighting
+        }
+
+        pub(crate) fn see_killer(&mut self, killer: &'static str) -> Sighting {
+            let (sighting, actions) = self.overlay.see_killer(killer, self.now);
+            self.act(actions);
+            sighting
+        }
+
+        /// The player waits in the lobby with this killer.
+        fn wait_in_lobby(&mut self, killer: &'static str) {
+            for _ in 0..5 {
+                self.see_killer(killer);
+                self.wait(1_000);
+            }
         }
 
         /// The title is on screen long enough for two looks at it.
@@ -1513,7 +1868,7 @@ pub(crate) mod tests {
         }
 
         pub(crate) fn end_match(&mut self) {
-            let actions = self.overlay.end_match();
+            let actions = self.overlay.end_match(self.now);
             self.act(actions);
         }
 
@@ -1526,6 +1881,93 @@ pub(crate) mod tests {
             let view = self.overlay.view();
             (view.map, view.map_is_old)
         }
+    }
+
+    #[test]
+    fn the_killer_in_the_lobby_has_the_next_streak_and_crosshair() {
+        let mut app = App::new(|settings| {
+            settings.widgets.streak.shown = true;
+            settings.killer = Some(Killer::Huntress);
+        });
+        let chosen = |app: &App| {
+            let view = app.overlay.view();
+            (view.streaks.playing, view.settings.killer)
+        };
+        assert_eq!(app.see_killer("slasher"), Sighting::Unsure);
+        assert_eq!(chosen(&app), ("solo".into(), Some(Killer::Huntress)));
+        app.wait_in_lobby("slasher");
+        assert_eq!(chosen(&app), ("slasher".into(), Some(Killer::Jason)));
+        assert_eq!(app.saved.playing, "slasher");
+        assert_eq!(app.kept.take().unwrap().killer, Some(Killer::Jason));
+        // What the player chooses there stays.
+        app.press_settings_key(GAME);
+        let actions = app.overlay.change_streaks(Change::Play("solo".into()));
+        app.act(actions);
+        app.wait(60_000);
+        app.press_settings_key(GAME);
+        app.wait_in_lobby("slasher");
+        assert_eq!(chosen(&app).0, "solo");
+        // After another match, the killer counts again.
+        app.read_title("coal-tower");
+        app.end_match();
+        app.wait_in_lobby("slasher");
+        assert_eq!(chosen(&app).0, "slasher");
+    }
+
+    #[test]
+    fn a_win_counts_for_the_last_killer_while_the_next_one_waits() {
+        let mut app = App::new(|settings| settings.widgets.streak.shown = true);
+        app.wait_in_lobby("lich");
+        app.read_title("coal-tower");
+        app.end_match();
+        app.wait_in_lobby("pig");
+        app.press_match_key(Outcome::Won, GAME);
+        let streaks = app.overlay.streaks();
+        assert_eq!(
+            (streaks.playing.as_str(), streaks.streaks["lich"].now),
+            ("lich", 1)
+        );
+        app.wait(5_000);
+        app.press_match_key(Outcome::Lost, GAME);
+        app.wait(9_000);
+        assert_eq!(app.overlay.streaks().playing, "lich");
+        app.wait(2_000);
+        assert_eq!(app.saved.playing, "pig");
+        assert!(!app.saved.streaks.contains_key("pig"));
+        assert_eq!(app.saved.streaks["lich"].now, 0);
+    }
+
+    #[test]
+    fn only_looks_for_the_killer_if_that_changes_something() {
+        let area = Spot::Killer.area(SCREEN.0);
+        let wants = |change: fn(&mut Settings)| {
+            let mut app = App::new(change);
+            let wants = app.overlay.wants_reading(Spot::Killer, area);
+            app.wait_in_lobby("huntress");
+            let changed = app.saved.playing == "huntress" || app.kept.is_some();
+            assert_eq!(wants, changed);
+            wants
+        };
+        assert!(!wants(|_| ()));
+        assert!(wants(|s| s.widgets.score.shown = true));
+        assert!(wants(|s| s.killer = Some(Killer::Other)));
+        assert!(!wants(|s| {
+            s.widgets.streak.shown = true;
+            s.killer = Some(Killer::Other);
+            s.streak_by_killer = false;
+            s.crosshair_by_killer = false;
+        }));
+    }
+
+    #[test]
+    fn the_streaks_leave_the_name_of_the_killer_alone() {
+        let mut app = App::new(|settings| {
+            settings.widgets.streak.shown = true;
+            settings.widgets.streak.place = FreePlace { x: 850, y: 970 };
+        });
+        app.see_active(GAME);
+        let area = Spot::Killer.area(SCREEN.0);
+        assert!(app.overlay.wants_reading(Spot::Killer, area));
     }
 
     fn some(map: &str) -> Option<String> {
@@ -1648,6 +2090,8 @@ pub(crate) mod tests {
     fn the_settings_show_the_crosshair_where_it_will_be() {
         let mut app = App::new(|s| s.killer = Some(Killer::Huntress));
         app.press_settings_key(GAME);
+        assert_eq!(app.aim(), None);
+        app.look_through(true);
         assert_eq!(app.aim(), Some((960, 540)));
         let look = Crosshair {
             y: 100,
@@ -1728,6 +2172,7 @@ pub(crate) mod tests {
         app.move_button(ThrowButton::Power, true);
         // The settings show it as it is during a throw.
         app.press_settings_key(GAME);
+        app.look_through(true);
         assert!(!app.watches_mouse);
         assert_eq!(app.throw(), (false, None));
         app.press_settings_key(GAME);
@@ -1736,10 +2181,24 @@ pub(crate) mod tests {
         app.end_match();
         assert!(!app.watches_mouse);
 
-        let mut app = App::new(|s| s.killer = Some(Killer::Huntress));
+        let mut app = App::new(|s| s.killer = Some(Killer::Springtrap));
         app.press_crosshair_key(GAME);
         assert!(!app.watches_mouse, "only if the player wants that");
         assert_eq!(app.throw(), (false, None));
+    }
+
+    #[test]
+    fn the_landing_places_stay_and_change_with_the_charge() {
+        let mut app = App::in_match(|s| s.killer = Some(Killer::Huntress));
+        app.press_crosshair_key(GAME);
+        assert!(app.watches_mouse);
+        assert_eq!(app.throw(), (false, None));
+        app.move_button(ThrowButton::Power, true);
+        assert_eq!(app.throw(), (false, Some(1)));
+        app.move_button(ThrowButton::Power, false);
+        assert_eq!(app.throw(), (false, None));
+        app.press_crosshair_key(GAME);
+        assert!(!app.watches_mouse);
     }
 
     #[test]
@@ -1770,6 +2229,7 @@ pub(crate) mod tests {
         assert_eq!(app.aim(), Some((740, 491)));
         // Opened from another program, nobody knows where the game is.
         app.press_settings_key(BROWSER);
+        app.look_through(true);
         assert_eq!(app.aim(), Some((960, 540)));
     }
 
@@ -1783,6 +2243,7 @@ pub(crate) mod tests {
         assert_eq!(app.aim(), Some((640, 360)));
         // The settings take the focus, and the desktop gets its own size back.
         app.press_settings_key(Active { picture, ..GAME });
+        app.look_through(true);
         app.change_screen(1920, 1080, 1.0);
         app.wait(1_000);
         assert_eq!(app.aim(), Some((960, 540)));
@@ -1867,6 +2328,8 @@ pub(crate) mod tests {
     fn the_settings_show_what_timers_look_like() {
         let mut app = App::new(|_| ());
         app.press_settings_key(GAME);
+        assert_eq!((app.timers(), app.timer_window), (vec![], None));
+        app.look_through(true);
         assert_eq!(app.timers(), [(RECORD, false), (STRIKE, false)]);
         let rounds = app.overlay.view().timers;
         assert!(rounds.iter().all(|timer| timer.round.is_none()));
@@ -1880,6 +2343,7 @@ pub(crate) mod tests {
 
         app.press_timer_key(1, GAME);
         app.press_settings_key(GAME);
+        app.look_through(true);
         let is_running = |app: &App| {
             let timers = app.overlay.view().timers;
             timers.iter().map(|t| t.round.is_some()).collect::<Vec<_>>()
@@ -1901,6 +2365,63 @@ pub(crate) mod tests {
     fn score(app: &App) -> [(u16, u16); 2] {
         let streaks = [app.overlay.streaks(), &app.saved];
         streaks.map(|streaks| (streaks.score.won, streaks.score.lost))
+    }
+
+    #[test]
+    fn streams_keep_the_widgets_beside_another_program() {
+        let mut app = App::new(|s| s.widgets.streak.shown = true);
+        let scene = |app: &App, last: &Option<Scene>| app.overlay.scene(Some(SCREEN), last);
+        app.see_active(GAME);
+        let game = scene(&app, &None);
+        let shown = game.clone().unwrap();
+        assert!(shown.panes.widgets.is_some());
+        assert_eq!(shown.state.widgets.len(), 1);
+
+        app.see_active(BROWSER);
+        app.wait(200);
+        assert_eq!(app.widget_window, None, "the player doesn't want it there");
+        let browser = scene(&app, &game);
+        let kept = browser.clone().unwrap();
+        assert_eq!(kept.panes.widgets, shown.panes.widgets);
+        assert_eq!(kept.state.widgets, shown.state.widgets);
+        assert!(scene(&app, &None).unwrap().state.widgets.is_empty());
+
+        let mut settings = app.overlay.settings().clone();
+        settings.widgets.streak.shown = false;
+        let actions = app.overlay.take_settings(settings);
+        app.act(actions);
+        assert!(scene(&app, &browser).unwrap().state.widgets.is_empty());
+    }
+
+    #[test]
+    fn streams_never_show_the_settings_or_links() {
+        let mut app = App::new(|s| s.pages = vec![page("https://example.com/secret")]);
+        app.see_active(GAME);
+        let scene = |app: &App| app.overlay.scene(Some(SCREEN), &None);
+        let text = serde_json::to_string(&scene(&app)).unwrap();
+        assert!(!text.contains("secret"));
+        let actions = app.overlay.open_settings(Some(GAME));
+        app.act(actions);
+        assert!(scene(&app).is_none());
+        let actions = app.overlay.close_settings();
+        app.act(actions);
+        assert!(scene(&app).is_some());
+    }
+
+    #[test]
+    fn streams_get_places_on_the_screen() {
+        let second = Rect {
+            x: 1920,
+            ..SCREEN.0
+        };
+        let mut app = App::new(|_| ());
+        app.screen.0 = second;
+        app.read_title("coal-tower");
+        let map = app.map.unwrap();
+        let scene = app.overlay.scene(Some((second, 1.0)), &None).unwrap();
+        let spot = scene.panes.map.unwrap();
+        assert_eq!((spot.x, spot.y), (map.x - 1920, map.y));
+        assert_eq!((spot.width, spot.height), (map.width, map.height));
     }
 
     #[test]
@@ -1936,6 +2457,7 @@ pub(crate) mod tests {
         });
         // The settings open by themselves at the start.
         app.press_settings_key(GAME);
+        app.look_through(true);
         assert!(app.settings.is_some());
         assert_eq!((app.crosshair, app.widget_window), (None, None));
         app.load(Pane::Widgets);
@@ -1959,7 +2481,10 @@ pub(crate) mod tests {
             picture: None,
         };
         app.see_active(settings);
-        assert!(app.widget_window.unwrap().x >= 500, "beside the settings");
+        app.wait(200);
+        assert_eq!(app.widget_window, None, "the settings cover it");
+        app.look_through(true);
+        assert_eq!(app.widget_window, Some(SCREEN.0));
         let first = Settings::default().widgets.score.place;
         let places = app.overlay.view().widget_places;
         assert_eq!(places[&WidgetKind::Score], first);
@@ -1971,6 +2496,7 @@ pub(crate) mod tests {
         // They also show what they look like when there is no game.
         let mut app = App::new(|s| s.widgets.score.shown = true);
         app.press_settings_key(BROWSER);
+        app.look_through(true);
         assert!(app.widget_window.is_some());
         app.press_settings_key(settings);
         app.wait(200);
@@ -2010,7 +2536,7 @@ pub(crate) mod tests {
         load_page(&mut app, true);
         let actions = app.overlay.open_settings(Some(GAME));
         app.act(actions);
-        assert!(app.pages[0].is_some());
+        assert!(app.pages[0].is_none());
         let actions = app.overlay.leave_for_sign_in();
         let gives_focus = |action: &Action<_>| matches!(action, Action::Activate(_));
         assert!(!actions.iter().any(gives_focus));
@@ -2024,7 +2550,7 @@ pub(crate) mod tests {
         assert!(app.overlay.leave_for_sign_in().is_empty());
         let actions = app.overlay.return_from_sign_in();
         app.act(actions);
-        assert!(app.pages[0].is_some() && app.settings.is_some());
+        assert!(app.settings.is_some());
         // The game gets the focus back in the end.
         let actions = app.overlay.close_settings();
         assert!(actions.iter().any(gives_focus));
@@ -2036,14 +2562,33 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_web_page_gets_clicks_beside_the_settings() {
+    fn a_web_page_gets_clicks_where_the_settings_show_it() {
         let mut app = with_page("example.com/song");
         let actions = app.overlay.open_settings(Some(GAME));
         app.act(actions);
         load_page(&mut app, true);
         let wanted = app.overlay.wanted_pages()[0].clone().unwrap();
-        assert!(wanted.clicks);
-        assert!(!app.pages[0].unwrap().overlaps(app.settings.unwrap()));
+        assert!(!wanted.clicks && !wanted.seen);
+        assert_eq!(app.pages[0], None);
+        let room = Preview {
+            x: 1100,
+            y: 500,
+            width: 200,
+        };
+        let actions = app.overlay.show_previews(&[Some(room)]);
+        app.act(actions);
+        let wanted = app.overlay.wanted_pages()[0].clone().unwrap();
+        assert!(wanted.clicks && wanted.seen);
+        let shown = app.pages[0].unwrap();
+        assert_eq!((shown.x, shown.y), (1100, 500));
+        assert_eq!((shown.width, shown.height), (200, 60));
+        // It goes to its place while the player moves it.
+        app.look_through(true);
+        assert_eq!(app.pages[0].unwrap().x, 0);
+        assert!(!app.overlay.wanted_pages()[0].as_ref().unwrap().clicks);
+        app.look_through(false);
+        assert_eq!(app.pages[0], Some(shown));
+        assert_eq!(app.overlay.pages_in_settings()[0], Some(shown));
         // Where it goes once they are closed.
         let place = app.overlay.view().pages[0].place;
         assert_eq!(place, Some(FreePlace { x: 0, y: 0 }));
@@ -2188,6 +2733,182 @@ pub(crate) mod tests {
         assert_eq!(score(&app), [(0, 0); 2], "nothing would show it");
     }
 
+    /// An app at the end of a match that went on for some minutes.
+    fn after_a_match(change: impl FnOnce(&mut Settings)) -> App {
+        let mut app = App::new(change);
+        app.see_active(GAME);
+        app.read_title("badham-preschool");
+        app.wait(600_000);
+        app.end_match();
+        app
+    }
+
+    fn reminds(app: &App) -> bool {
+        app.overlay.view().reminder.is_some()
+    }
+
+    #[test]
+    fn after_a_match_the_keys_for_it_are_shown() {
+        let mut app = after_a_match(|s| s.widgets.streak.shown = true);
+        assert!(reminds(&app));
+        assert_eq!(app.overlay.widgets_place.drawn.len(), 2);
+        let window = app.widget_window;
+        app.wait(9_900);
+        assert!(reminds(&app));
+        app.wait(200);
+        assert!(!reminds(&app), "long enough");
+        assert_eq!(app.overlay.widgets_place.drawn.len(), 1);
+        assert_eq!(app.widget_window, window, "the streak would jump");
+
+        let mut app = after_a_match(|s| s.widgets.score.shown = true);
+        app.wait(3_000);
+        app.press_match_key(Outcome::Lost, GAME);
+        assert!(!reminds(&app), "it is counted");
+        assert_eq!(score(&app)[0], (0, 1));
+    }
+
+    #[test]
+    fn an_old_reminder_does_not_end_the_next_one() {
+        let mut app = after_a_match(|s| s.widgets.streak.shown = true);
+        app.wait(6_000);
+        app.end_match();
+        app.wait(6_000);
+        assert!(reminds(&app));
+        app.read_title("the-game");
+        assert!(!reminds(&app), "the next match has started");
+    }
+
+    #[test]
+    fn nobody_is_reminded_without_a_reason() {
+        assert!(!reminds(&after_a_match(|_| ())), "no streak is shown");
+        let app = after_a_match(|s| s.widgets.duel.shown = true);
+        assert!(!reminds(&app), "the 1v1 timer counts no matches");
+        let app = after_a_match(|s| {
+            s.widgets.streak.shown = true;
+            s.match_reminder = false;
+        });
+        assert!(!reminds(&app));
+        let app = after_a_match(|s| {
+            s.widgets.streak.shown = true;
+            (s.won_key, s.lost_key) = (None, None);
+        });
+        assert!(!reminds(&app), "there are no keys");
+        let app = after_a_match(|s| {
+            s.widgets.streak.shown = true;
+            s.won_key = None;
+        });
+        assert!(reminds(&app), "one key is enough");
+
+        let mut app = App::new(|s| s.widgets.streak.shown = true);
+        app.see_active(GAME);
+        app.read_title("badham-preschool");
+        app.wait(40_000);
+        app.end_match();
+        assert!(!reminds(&app), "it was canceled while it loaded");
+        // The name of the next map was missed.
+        app.wait(40_000);
+        app.press_match_key(Outcome::Won, GAME);
+        app.wait(60_000);
+        app.end_match();
+        assert!(!reminds(&app), "it is counted already");
+        app.wait(600_000);
+        app.end_match();
+        assert!(reminds(&app));
+    }
+
+    /// Counts a match of another killer, so there is one to list.
+    fn with_another_killer(mut app: App) -> App {
+        for killer in ["nurse", "huntress"] {
+            for change in [Change::Play(killer.into()), Change::Won] {
+                let actions = app.overlay.change_streaks(change);
+                app.act(actions);
+            }
+        }
+        app
+    }
+
+    fn others(app: &App) -> Option<Vec<String>> {
+        app.overlay.view().others.map(|others| others.killers)
+    }
+
+    #[test]
+    fn between_matches_the_other_killers_are_listed() {
+        let mut app = with_another_killer(App::new(|s| s.widgets.streak.shown = true));
+        app.see_active(GAME);
+        let window = app.widget_window;
+        assert_eq!(others(&app), None, "a match may be on");
+        app.read_title("badham-preschool");
+        app.wait(600_000);
+        assert_eq!(others(&app), None);
+        app.end_match();
+        assert!(reminds(&app));
+        assert_eq!(others(&app), None, "the keys come first");
+        app.wait(4_000);
+        app.press_match_key(Outcome::Won, GAME);
+        assert_eq!(others(&app), Some(vec!["nurse".to_owned()]));
+        assert_eq!(app.overlay.widgets_place.drawn.len(), 2);
+        assert_eq!(app.widget_window, window, "the streak would jump");
+        app.wait(300_000);
+        // The player chose another killer meanwhile.
+        app.wait_in_lobby("nurse");
+        assert_eq!(others(&app), Some(vec!["huntress".to_owned()]));
+        app.read_title("the-game");
+        assert_eq!(others(&app), None, "the next match has started");
+
+        // The list also goes away if its map wasn't recognised.
+        app.wait(600_000);
+        app.end_match();
+        app.wait(11_000);
+        assert!(others(&app).is_some());
+        app.miss_map();
+        assert_eq!(others(&app), None);
+        app.end_match();
+        app.wait(LONGEST_REST.as_millis() as u64 - 1_000);
+        assert!(others(&app).is_some());
+        app.wait(2_000);
+        assert_eq!(others(&app), None, "nothing was seen for very long");
+    }
+
+    #[test]
+    fn the_list_of_killers_needs_a_reason() {
+        let mut app = after_a_match(|s| s.widgets.streak.shown = true);
+        app.wait(11_000);
+        assert_eq!(others(&app), None, "no other killer has won");
+        app = with_another_killer(app);
+        app.see_active(GAME);
+        assert!(others(&app).is_some());
+        let mut settings = app.overlay.view().settings;
+        settings.other_killers = false;
+        let actions = app.overlay.take_settings(settings);
+        app.act(actions);
+        assert_eq!(others(&app), None, "switched off");
+
+        // The app was started in the lobby.
+        let mut app = with_another_killer(App::new(|s| {
+            s.widgets.streak.shown = true;
+        }));
+        app.see_active(GAME);
+        app.wait_in_lobby("pig");
+        assert!(others(&app).is_some());
+    }
+
+    #[test]
+    fn the_settings_show_where_the_reminder_will_be() {
+        let mut app = App::new(|s| s.widgets.streak.shown = true);
+        app.see_active(GAME);
+        assert!(!reminds(&app));
+        app.press_settings_key(GAME);
+        app.look_through(true);
+        assert!(reminds(&app));
+        app.press_settings_key(GAME);
+        app.wait(1_000);
+        assert!(!reminds(&app));
+        let mut app = with_another_killer(app);
+        app.press_settings_key(GAME);
+        app.look_through(true);
+        assert!(others(&app).is_some() && !reminds(&app));
+    }
+
     #[test]
     fn the_1v1_timer_runs_in_the_game() {
         let mut app = App::new(|settings| settings.widgets.duel.shown = true);
@@ -2260,9 +2981,14 @@ pub(crate) mod tests {
         let view = app.overlay.view();
         assert_eq!(view.timer_places[1], corner);
         assert!(view.timer_places[0].x > 800, "below the map");
-        // Beside the settings meanwhile.
-        let drawn = &app.overlay.timers_place.drawn;
-        assert!(drawn.iter().all(|timer| timer.x >= 500), "{drawn:?}");
+        // They stand right below a map that is wider than high.
+        let actions = app.overlay.see_map_shape(1.8);
+        app.act(actions);
+        let higher = app.overlay.view();
+        assert!(higher.timer_places[0].y < view.timer_places[0].y);
+        let actions = app.overlay.see_map_shape(f64::NAN);
+        app.act(actions);
+        assert_eq!(app.overlay.view().timer_places, view.timer_places);
     }
 
     #[test]
@@ -2341,7 +3067,7 @@ pub(crate) mod tests {
         let mut app = App::new(|_| ());
         app.press_settings_key(BROWSER);
         assert!(app.settings.is_some());
-        assert_eq!((app.show(), app.focus), (Show::Map, "settings"));
+        assert_eq!((app.show(), app.focus), (Show::Nothing, "settings"));
         assert_eq!(app.overlay.screen_point(), BROWSER.center);
         // Opened again from the menu beside the clock, they still return to
         // where the player came from.
@@ -2369,7 +3095,7 @@ pub(crate) mod tests {
                 Action::ResumeKeys,
                 Action::Activate("game"),
                 Action::Redraw,
-                Action::Wait(DRAWER_CLOSING, Timer::SettingsClosed),
+                Action::Wait(SETTINGS_CLOSING, Timer::SettingsClosed),
             ]
         );
     }
@@ -2378,6 +3104,7 @@ pub(crate) mod tests {
     fn leaving_the_settings_keeps_the_focus_away_from_the_game() {
         let mut app = App::new(|s| s.widgets.streak.shown = true);
         app.press_settings_key(GAME);
+        app.look_through(true);
         assert!(app.widget_window.is_some());
         app.focus = "browser";
         let actions = app.overlay.leave_settings();
@@ -2401,11 +3128,11 @@ pub(crate) mod tests {
         app.change_screen(3840, 2160, 1.5);
         app.wait(1_000);
         let settings = app.settings.unwrap();
-        assert_eq!((settings.width, settings.height), (750, 2160));
-        assert!(app.map.unwrap().x > 2560);
+        assert_eq!((settings.width, settings.height), (3840, 2160));
+        assert_eq!(app.map, None);
         assert_eq!(app.focus, "settings");
 
-        // It takes it back while the settings slide away.
+        // It takes it back while the settings fade away.
         app.press_settings_key(GAME);
         app.change_screen(2560, 1440, 1.0);
         assert_eq!(app.focus, GAME.window);
@@ -2425,7 +3152,7 @@ pub(crate) mod tests {
         app.settings = old;
         app.wait(100);
         let settings = app.settings.unwrap();
-        assert_eq!((settings.width, settings.height), (750, 2160));
+        assert_eq!((settings.width, settings.height), (3840, 2160));
     }
 
     #[test]
@@ -2465,7 +3192,7 @@ pub(crate) mod tests {
         let mut app = App::in_match(|_| ());
         app.press_settings_key(GAME);
         assert_eq!(app.overlay.press_map_key(Some(GAME)), []);
-        assert_eq!(app.show(), Show::Map);
+        assert_eq!(app.show(), Show::Nothing);
     }
 
     #[test]
@@ -2647,6 +3374,7 @@ pub(crate) mod tests {
         };
         let mut overlay = loaded();
         overlay.open_settings(None);
+        overlay.look_through_settings(true);
         let first = place(&mut overlay, Position::TopRight, 40);
         assert!(!first.glides(), "it wasn't on screen before");
         let right = overlay.step(first, 1.0).unwrap();
@@ -2670,6 +3398,7 @@ pub(crate) mod tests {
     fn without_a_screen_the_map_is_hidden() {
         let mut overlay = loaded();
         overlay.open_settings(None);
+        overlay.look_through_settings(true);
         assert_eq!(overlay.lay_out(None), []);
         assert_eq!(overlay.lay_out(Some(SCREEN)).len(), 2);
         let closing = [Pane::Map, Pane::Timers]

@@ -10,8 +10,6 @@
   --map-number: #fff;
   --map-landmark: #fff;
   --map-area: #fff;
-  /* Lines and dots that belong to the realm in the settings. */
-  --realm-color: oklch(67% calc(0.1 * var(--tint)) var(--hue));
 }
 
 [data-realm="autohaven-wreckers"] {

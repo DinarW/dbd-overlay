@@ -1,5 +1,6 @@
 Copyright 2021 The Onest Project Authors (https://github.com/googlefonts/onest)
-Copyright 2023 The Tektur Project Authors (https://www.github.com/hyvyys/Tektur)
+Copyright 2015 The Alumni Sans Project Authors (https://github.com/googlefonts/alumni)
+Copyright 2019 The Golos Text Project Authors (https://github.com/googlefonts/golos-text)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
